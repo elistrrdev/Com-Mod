@@ -1,3 +1,4 @@
 dependencies {
     api "com.google.code.gson:gson:${rootProject.property('gsonVersion')}"
+    compileOnly "org.lwjgl.lwjgl:lwjgl:2.9.4-nightly-20150209"
 }

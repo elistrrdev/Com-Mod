@@ -8,6 +8,7 @@ configurations {
 dependencies {
     implementation project(':common')
     compileOnly "net.minecraft:launchwrapper:${rootProject.property('launchwrapperVersion')}"
+    compileOnly "org.lwjgl.lwjgl:lwjgl:2.9.4-nightly-20150209"
     shade "org.spongepowered:mixin:${rootProject.property('mixinVersion')}"
     shade "org.ow2.asm:asm-all:${rootProject.property('asmVersion')}"
     shade "com.google.code.gson:gson:${rootProject.property('gsonVersion')}"
