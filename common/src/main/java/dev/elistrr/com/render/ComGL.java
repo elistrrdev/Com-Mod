@@ -395,6 +395,38 @@ public final class ComGL {
         GL11.glDisable(GL11.GL_LINE_SMOOTH);
     }
 
+    public static void drawChevron(float cx, float cy, float size, boolean right, int argb) {
+        float dir = right ? 1.0f : -1.0f;
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glLineWidth(1.2f);
+        GL11.glEnable(GL11.GL_LINE_SMOOTH);
+        color(argb);
+        GL11.glBegin(GL11.GL_LINE_STRIP);
+        GL11.glVertex2f(cx - dir * size * 0.45f, cy - size);
+        GL11.glVertex2f(cx + dir * size * 0.55f, cy);
+        GL11.glVertex2f(cx - dir * size * 0.45f, cy + size);
+        GL11.glEnd();
+        GL11.glDisable(GL11.GL_LINE_SMOOTH);
+    }
+
+    public static void drawResetIcon(float cx, float cy, float radius, int argb) {
+        drawArc(cx, cy, radius, 1.0f, -60.0f, 290.0f, argb);
+        double tipRad = Math.toRadians(-60.0);
+        float tx = cx + (float) Math.cos(tipRad) * radius;
+        float ty = cy + (float) Math.sin(tipRad) * radius;
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glLineWidth(1.0f);
+        GL11.glEnable(GL11.GL_LINE_SMOOTH);
+        color(argb);
+        GL11.glBegin(GL11.GL_LINES);
+        GL11.glVertex2f(tx, ty);
+        GL11.glVertex2f(tx - radius * 0.85f, ty - radius * 0.25f);
+        GL11.glVertex2f(tx, ty);
+        GL11.glVertex2f(tx - radius * 0.1f, ty - radius * 0.9f);
+        GL11.glEnd();
+        GL11.glDisable(GL11.GL_LINE_SMOOTH);
+    }
+
     public static void drawModuleBadgeIcon(float cx, float cy, float radius, int argb) {
         drawArc(cx, cy, radius * 0.78f, 1.4f, -150.0f, 300.0f, argb);
         drawRect(cx - 1.2f, cy - 1.2f, 2.4f, 2.4f, argb);

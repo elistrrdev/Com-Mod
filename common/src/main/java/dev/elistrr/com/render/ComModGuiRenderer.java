@@ -39,35 +39,43 @@ public final class ComModGuiRenderer {
         renamingProfileIdx = -1;
         renameBuffer = "";
         draggingScale = false;
+        ComSettingsRenderer.resetFocus();
     }
 
     public static boolean isTyping() {
-        return searchFocused || renamingProfileIdx >= 0;
+        return searchFocused || renamingProfileIdx >= 0 || ComSettingsRenderer.isCapturingInput();
     }
 
     public static void render(int scaledW, int scaledH, int displayW, int displayH, int mouseX, int mouseY) {
+        ComGuiState.View view = ComGuiState.getView();
+        ComSettings settings = ComRuntime.getProfiles().getActiveProfile().settings;
         int wheel = Mouse.getDWheel();
         if (wheel != 0) {
-            scrollY = clamp(scrollY - Math.signum(wheel) * 26.0f, 0.0f, maxScrollY);
+            if (view == ComGuiState.View.SETTINGS) {
+                ComSettingsRenderer.handleWheel(wheel);
+            } else {
+                float step = 26.0f * (Math.max(25, settings.scrollingSpeed) / 100.0f);
+                scrollY = clamp(scrollY - Math.signum(wheel) * step, 0.0f, maxScrollY);
+            }
         }
 
         Panel p = computePanel(scaledW, scaledH);
         ComGL.beginOverlay(scaledW, scaledH);
 
-        ComGL.drawRect(0.0f, 0.0f, scaledW, scaledH, 0x3A0B0D11);
-        ComGL.drawRoundedRect(p.x, p.y, p.w, p.h, 6.0f, 0xE222262C);
+        int panelBg = settings.uiTransparency ? 0xE222262C : 0xFF22262C;
+        int headerBg = settings.uiTransparency ? 0xE8323740 : 0xFF323740;
+        ComGL.drawRect(0.0f, 0.0f, scaledW, scaledH, settings.uiTransparency ? 0x3A0B0D11 : 0x660B0D11);
+        ComGL.drawRoundedRect(p.x, p.y, p.w, p.h, 6.0f, panelBg);
         ComGL.drawRoundedOutline(p.x, p.y, p.w, p.h, 6.0f, 1.0f, 0x45FFFFFF);
 
-        ComGL.drawRoundedRect(p.x, p.y, p.w, HEADER_H, 6.0f, 0xE8323740);
-        ComGL.drawRect(p.x, p.y + HEADER_H - 6.0f, p.w, 6.0f, 0xE8323740);
+        ComGL.drawRoundedRect(p.x, p.y, p.w, HEADER_H, 6.0f, headerBg);
+        ComGL.drawRect(p.x, p.y + HEADER_H - 6.0f, p.w, 6.0f, headerBg);
         ComGL.drawRect(p.x, p.y + HEADER_H, p.w, 1.0f, 0x24FFFFFF);
 
         float gapDeg = RingAnimator.getGapAngleDegrees(System.currentTimeMillis());
         ComGL.drawOscillatingRing(p.x + 15.0f, p.y + HEADER_H * 0.5f, 7.2f, 1.2f, gapDeg, ComConstants.COLOR_ACCENT);
         ComGL.drawLogo(p.x + 15.0f, p.y + HEADER_H * 0.5f, 9.5f, ComConstants.COLOR_ACCENT);
         ComFont.semibold().drawString("COM CLIENT", p.x + 27.0f, p.y + (HEADER_H - 10.0f) * 0.5f, 10.0f, 0xFFFFFFFF);
-
-        ComGuiState.View view = ComGuiState.getView();
         drawHeaderTab(p.tabModsX, p.tabY, p.tabW, p.tabH, "MODS", view == ComGuiState.View.MODS || view == ComGuiState.View.MODULE_SETTINGS, false, mouseX, mouseY);
         drawHeaderTab(p.tabSettingsX, p.tabY, p.tabW, p.tabH, "SETTINGS", view == ComGuiState.View.SETTINGS, false, mouseX, mouseY);
         drawHeaderTab(p.tabWaypointsX, p.tabY, p.tabWaypointsW, p.tabH, "WAYPOINTS", false, true, mouseX, mouseY);
@@ -505,6 +513,9 @@ public final class ComModGuiRenderer {
     }
 
     public static boolean handleKeyTyped(char typedChar, int keyCode) {
+        if (ComGuiState.getView() == ComGuiState.View.SETTINGS && ComSettingsRenderer.handleKeyTyped(typedChar, keyCode)) {
+            return true;
+        }
         if (renamingProfileIdx >= 0) {
             if (keyCode == 28 || keyCode == 156) {
                 List<ProfileData> list = ComRuntime.getProfiles().getProfiles();
