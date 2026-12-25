@@ -21,6 +21,7 @@ public final class ComGuiState {
         view = nextView;
         selectedModuleId = null;
         ComHudEditorRenderer.resetInteraction();
+        ComModGuiRenderer.resetFocus();
     }
 
     public static void setView(View nextView) {
@@ -29,12 +30,14 @@ public final class ComGuiState {
             selectedModuleId = null;
         }
         ComHudEditorRenderer.resetInteraction();
+        ComModGuiRenderer.resetFocus();
     }
 
     public static void openModuleSettings(String moduleId) {
         selectedModuleId = moduleId;
         view = View.MODULE_SETTINGS;
         ComHudEditorRenderer.resetInteraction();
+        ComModGuiRenderer.resetFocus();
     }
 
     public static String getSelectedModuleId() {
@@ -54,22 +57,27 @@ public final class ComGuiState {
         view = View.NONE;
         selectedModuleId = null;
         ComHudEditorRenderer.resetInteraction();
+        ComModGuiRenderer.resetFocus();
     }
 
-    public static void render(int scaledW, int scaledH, int mouseX, int mouseY) {
+    public static void render(int scaledW, int scaledH, int displayW, int displayH, int mouseX, int mouseY) {
         if (view == View.HUD_EDITOR) {
             ComHudEditorRenderer.render(scaledW, scaledH, mouseX, mouseY);
         } else if (view == View.MODS || view == View.SETTINGS || view == View.MODULE_SETTINGS) {
-            ComGL.beginOverlay(scaledW, scaledH);
-            ComGL.drawRect(0.0f, 0.0f, scaledW, scaledH, 0x450E1014);
-            ComFont.semibold().drawCenteredString("COM CLIENT - " + view.name(), scaledW * 0.5f, scaledH * 0.5f - 6.0f, 11.0f, 0xFFFFFFFF);
-            ComGL.endOverlay();
+            ComModGuiRenderer.render(scaledW, scaledH, displayW, displayH, mouseX, mouseY);
         }
     }
 
     public static boolean mouseClicked(int scaledW, int scaledH, int mouseX, int mouseY, int button) {
         if (view == View.HUD_EDITOR) {
-            return ComHudEditorRenderer.mouseClicked(scaledW, scaledH, mouseX, mouseY, button);
+            ComHudEditorRenderer.mouseClicked(scaledW, scaledH, mouseX, mouseY, button);
+            return false;
+        }
+        if (view == View.MODS || view == View.SETTINGS || view == View.MODULE_SETTINGS) {
+            if (button == 0 && ComModGuiRenderer.isCloseButtonHit(scaledW, scaledH, mouseX, mouseY)) {
+                return true;
+            }
+            ComModGuiRenderer.mouseClicked(scaledW, scaledH, mouseX, mouseY, button);
         }
         return false;
     }
@@ -83,7 +91,16 @@ public final class ComGuiState {
     public static void mouseReleased(int mouseX, int mouseY, int button) {
         if (view == View.HUD_EDITOR) {
             ComHudEditorRenderer.mouseReleased();
+        } else if (view == View.MODS || view == View.SETTINGS || view == View.MODULE_SETTINGS) {
+            ComModGuiRenderer.mouseReleased();
         }
+    }
+
+    public static boolean handleKeyTyped(char typedChar, int keyCode) {
+        if (view == View.MODS || view == View.SETTINGS || view == View.MODULE_SETTINGS) {
+            return ComModGuiRenderer.handleKeyTyped(typedChar, keyCode);
+        }
+        return false;
     }
 
     public static boolean shouldCloseOnKey(int keyCode, int modMenuKeyCode) {

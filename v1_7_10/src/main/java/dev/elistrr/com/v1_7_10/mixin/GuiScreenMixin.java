@@ -18,6 +18,8 @@ public abstract class GuiScreenMixin {
     private static Field fWidth;
     private static Field fHeight;
     private static Field fMc;
+    private static Field fDisplayW;
+    private static Field fDisplayH;
     private static Method mDisplayGui;
 
     private static void ensureReflect() throws Exception {
@@ -30,6 +32,8 @@ public abstract class GuiScreenMixin {
         fHeight = guiScreen.getField("m");
         fMc = guiScreen.getDeclaredField("k");
         fMc.setAccessible(true);
+        fDisplayW = mcClass.getField("d");
+        fDisplayH = mcClass.getField("e");
         mDisplayGui = mcClass.getMethod("a", guiScreen);
         comScreenInit = true;
     }
@@ -41,7 +45,15 @@ public abstract class GuiScreenMixin {
         }
         try {
             ensureReflect();
-            ComGuiState.render(fWidth.getInt(this), fHeight.getInt(this), mouseX, mouseY);
+            Object mc = fMc.get(this);
+            ComGuiState.render(
+                fWidth.getInt(this),
+                fHeight.getInt(this),
+                fDisplayW.getInt(mc),
+                fDisplayH.getInt(mc),
+                mouseX,
+                mouseY
+            );
             ci.cancel();
         } catch (Throwable ignored) {
         }
@@ -54,7 +66,12 @@ public abstract class GuiScreenMixin {
         }
         try {
             ensureReflect();
-            ComGuiState.mouseClicked(fWidth.getInt(this), fHeight.getInt(this), mouseX, mouseY, button);
+            boolean shouldClose = ComGuiState.mouseClicked(fWidth.getInt(this), fHeight.getInt(this), mouseX, mouseY, button);
+            if (shouldClose) {
+                Object mc = fMc.get(this);
+                ComGuiState.close();
+                mDisplayGui.invoke(mc, new Object[]{null});
+            }
             ci.cancel();
         } catch (Throwable ignored) {
         }
@@ -89,6 +106,10 @@ public abstract class GuiScreenMixin {
         }
         try {
             ensureReflect();
+            if (ComGuiState.handleKeyTyped(typedChar, keyCode)) {
+                ci.cancel();
+                return;
+            }
             int modKey = Keyboard.getKeyIndex(ComRuntime.getProfiles().getActiveProfile().settings.keyModMenu);
             if (ComGuiState.shouldCloseOnKey(keyCode, modKey)) {
                 Object mc = fMc.get(this);

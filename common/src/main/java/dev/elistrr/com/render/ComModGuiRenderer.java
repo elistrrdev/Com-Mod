@@ -1,0 +1,705 @@
+package dev.elistrr.com.render;
+
+import dev.elistrr.com.ComConstants;
+import dev.elistrr.com.ComRuntime;
+import dev.elistrr.com.animation.RingAnimator;
+import dev.elistrr.com.config.ComProfileIO;
+import dev.elistrr.com.config.ComSettings;
+import dev.elistrr.com.config.ProfileData;
+import dev.elistrr.com.config.ProfileManager;
+import dev.elistrr.com.hud.HudElement;
+import dev.elistrr.com.module.ModuleCategory;
+import dev.elistrr.com.module.ModuleMeta;
+import dev.elistrr.com.module.ModuleRegistry;
+import org.lwjgl.input.Mouse;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+
+public final class ComModGuiRenderer {
+    private static final float HEADER_H = 28.0f;
+    private static final float SIDEBAR_W = 104.0f;
+
+    private static ModuleCategory activeCategory = ModuleCategory.ALL;
+    private static String searchText = "";
+    private static boolean searchFocused = false;
+    private static int renamingProfileIdx = -1;
+    private static String renameBuffer = "";
+    private static float scrollY = 0.0f;
+    private static float maxScrollY = 0.0f;
+    private static boolean draggingScale = false;
+
+    private ComModGuiRenderer() {
+    }
+
+    public static void resetFocus() {
+        searchFocused = false;
+        renamingProfileIdx = -1;
+        renameBuffer = "";
+        draggingScale = false;
+    }
+
+    public static boolean isTyping() {
+        return searchFocused || renamingProfileIdx >= 0;
+    }
+
+    public static void render(int scaledW, int scaledH, int displayW, int displayH, int mouseX, int mouseY) {
+        int wheel = Mouse.getDWheel();
+        if (wheel != 0) {
+            scrollY = clamp(scrollY - Math.signum(wheel) * 26.0f, 0.0f, maxScrollY);
+        }
+
+        Panel p = computePanel(scaledW, scaledH);
+        ComGL.beginOverlay(scaledW, scaledH);
+
+        ComGL.drawRect(0.0f, 0.0f, scaledW, scaledH, 0x3A0B0D11);
+        ComGL.drawRoundedRect(p.x, p.y, p.w, p.h, 6.0f, 0xE222262C);
+        ComGL.drawRoundedOutline(p.x, p.y, p.w, p.h, 6.0f, 1.0f, 0x45FFFFFF);
+
+        ComGL.drawRoundedRect(p.x, p.y, p.w, HEADER_H, 6.0f, 0xE8323740);
+        ComGL.drawRect(p.x, p.y + HEADER_H - 6.0f, p.w, 6.0f, 0xE8323740);
+        ComGL.drawRect(p.x, p.y + HEADER_H, p.w, 1.0f, 0x24FFFFFF);
+
+        float gapDeg = RingAnimator.getGapAngleDegrees(System.currentTimeMillis());
+        ComGL.drawOscillatingRing(p.x + 15.0f, p.y + HEADER_H * 0.5f, 7.2f, 1.2f, gapDeg, ComConstants.COLOR_ACCENT);
+        ComGL.drawLogo(p.x + 15.0f, p.y + HEADER_H * 0.5f, 9.5f, ComConstants.COLOR_ACCENT);
+        ComFont.semibold().drawString("COM CLIENT", p.x + 27.0f, p.y + (HEADER_H - 10.0f) * 0.5f, 10.0f, 0xFFFFFFFF);
+
+        ComGuiState.View view = ComGuiState.getView();
+        drawHeaderTab(p.tabModsX, p.tabY, p.tabW, p.tabH, "MODS", view == ComGuiState.View.MODS || view == ComGuiState.View.MODULE_SETTINGS, false, mouseX, mouseY);
+        drawHeaderTab(p.tabSettingsX, p.tabY, p.tabW, p.tabH, "SETTINGS", view == ComGuiState.View.SETTINGS, false, mouseX, mouseY);
+        drawHeaderTab(p.tabWaypointsX, p.tabY, p.tabWaypointsW, p.tabH, "WAYPOINTS", false, true, mouseX, mouseY);
+
+        boolean hoverClose = hit(mouseX, mouseY, p.closeX, p.closeY, p.closeS, p.closeS);
+        ComGL.drawRoundedRect(p.closeX, p.closeY, p.closeS, p.closeS, 3.0f, hoverClose ? 0xD8C23B52 : 0x701B1E24);
+        ComGL.drawCloseIcon(p.closeX + p.closeS * 0.5f, p.closeY + p.closeS * 0.5f, 3.0f, 1.4f, 0xFFFFFFFF);
+
+        drawSidebar(p, mouseX, mouseY);
+
+        if (view == ComGuiState.View.MODS) {
+            drawModsTab(p, scaledW, scaledH, displayW, displayH, mouseX, mouseY);
+        } else if (view == ComGuiState.View.MODULE_SETTINGS) {
+            drawModuleSettings(p, scaledW, scaledH, displayW, displayH, mouseX, mouseY);
+        } else if (view == ComGuiState.View.SETTINGS) {
+            ComSettingsRenderer.render(p.contentX, p.contentY, p.contentW, p.contentH, scaledW, scaledH, displayW, displayH, mouseX, mouseY);
+        }
+
+        ComGL.endOverlay();
+    }
+
+    private static void drawHeaderTab(float x, float y, float w, float h, String label, boolean active, boolean disabled, int mx, int my) {
+        boolean hover = !disabled && hit(mx, my, x, y, w, h);
+        int bg = active ? 0xFF474E59 : (hover ? 0xFF3E4550 : 0x4A1E2228);
+        int fg = disabled ? 0x66A8B0BE : (active ? 0xFFFFFFFF : (hover ? 0xFFEAEFF7 : 0xFFB8C0CE));
+        ComGL.drawRoundedRect(x, y, w, h, 3.0f, bg);
+        ComGL.drawRoundedOutline(x, y, w, h, 3.0f, 0.7f, active ? 0x55FFFFFF : 0x22FFFFFF);
+        ComFont.medium().drawCenteredString(label, x + w * 0.5f, y + (h - 7.5f) * 0.5f, 7.5f, fg);
+    }
+
+    private static void drawSidebar(Panel p, int mx, int my) {
+        ComGL.drawRect(p.x, p.y + HEADER_H + 1.0f, SIDEBAR_W, p.h - HEADER_H - 1.0f, 0x7016191E);
+        ComGL.drawRect(p.x + SIDEBAR_W, p.y + HEADER_H + 1.0f, 1.0f, p.h - HEADER_H - 1.0f, 0x20FFFFFF);
+
+        ProfileManager pm = ComRuntime.getProfiles();
+        List<ProfileData> list = pm.getProfiles();
+        ProfileData active = pm.getActiveProfile();
+        float py = p.y + HEADER_H + 6.0f;
+        for (int i = 0; i < list.size() && i < 6; i++) {
+            ProfileData prof = list.get(i);
+            boolean isActive = prof == active;
+            boolean hover = hit(mx, my, p.x + 5.0f, py, SIDEBAR_W - 10.0f, 16.0f);
+            int bg = isActive ? 0x99353B46 : (hover ? 0x552E333C : 0x00000000);
+            if (bg != 0) {
+                ComGL.drawRoundedRect(p.x + 5.0f, py, SIDEBAR_W - 10.0f, 16.0f, 2.5f, bg);
+            }
+            if (isActive) {
+                ComGL.drawRect(p.x + 5.0f, py + 3.0f, 2.0f, 10.0f, ComConstants.COLOR_ACCENT);
+            }
+            String text = (renamingProfileIdx == i) ? (renameBuffer + "_") : prof.name;
+            ComFont.medium().drawString(truncate(text, 13), p.x + 11.0f, py + 4.2f, 7.5f, isActive ? 0xFFFFFFFF : 0xFFC5CCD8);
+
+            float pencilX = p.x + SIDEBAR_W - 15.0f;
+            float pencilY = py + 4.0f;
+            if (hover || isActive) {
+                ComGL.drawPencilIcon(pencilX + 3.5f, pencilY + 3.5f, 3.0f, hit(mx, my, pencilX, pencilY, 8.0f, 8.0f) ? 0xFFFFFFFF : 0xFF9EA6B5);
+            }
+            py += 19.0f;
+        }
+
+        String status = ComProfileIO.getActiveStatus();
+        if (!status.isEmpty()) {
+            ComFont.medium().drawCenteredString(status, p.x + SIDEBAR_W * 0.5f, p.btnExportY - 12.0f, 6.8f, ComConstants.COLOR_ACCENT_LIGHT);
+        }
+
+        drawSidebarButton(p.btnX, p.btnExportY, p.btnW, 13.0f, "EXPORT PROFILE", false, hit(mx, my, p.btnX, p.btnExportY, p.btnW, 13.0f));
+        drawSidebarButton(p.btnX, p.btnImportY, p.btnW, 12.0f, "IMPORT FILE", false, hit(mx, my, p.btnX, p.btnImportY, p.btnW, 12.0f));
+        drawSidebarButton(p.btnX, p.btnNewProfY, p.btnW, 13.0f, "SAVE AS NEW PROFILE", false, hit(mx, my, p.btnX, p.btnNewProfY, p.btnW, 13.0f));
+        drawSidebarButton(p.btnX, p.btnEditHudY, p.btnW, 15.0f, "EDIT HUD LAYOUT", true, hit(mx, my, p.btnX, p.btnEditHudY, p.btnW, 15.0f));
+    }
+
+    private static void drawSidebarButton(float x, float y, float w, float h, String label, boolean accent, boolean hover) {
+        int bg = accent
+            ? (hover ? 0xFF8AB0EF : ComConstants.COLOR_ACCENT)
+            : (hover ? 0xC83A404B : 0x9023272E);
+        int border = accent ? 0x60FFFFFF : 0x26FFFFFF;
+        ComGL.drawRoundedRect(x, y, w, h, 2.5f, bg);
+        ComGL.drawRoundedOutline(x, y, w, h, 2.5f, 0.7f, border);
+        ComFont.medium().drawCenteredString(label, x + w * 0.5f, y + (h - 6.8f) * 0.5f, 6.8f, accent ? 0xFFFFFFFF : (hover ? 0xFFFFFFFF : 0xFFCDD4E0));
+    }
+
+    private static void drawModsTab(Panel p, int scaledW, int scaledH, int displayW, int displayH, int mx, int my) {
+        float px = p.contentX;
+        float py = p.contentY;
+        ModuleCategory[] cats = ModuleCategory.values();
+        float cx = px;
+        for (ModuleCategory cat : cats) {
+            float cw = Math.max(28.0f, ComFont.medium().getWidth(cat.getLabel(), 7.2f) + 12.0f);
+            boolean active = activeCategory == cat;
+            boolean hover = hit(mx, my, cx, py, cw, 14.0f);
+            int bg = active ? ComConstants.COLOR_ACCENT : (hover ? 0xFF566B8E : 0xFF41516C);
+            ComGL.drawRoundedRect(cx, py, cw, 14.0f, 2.5f, bg);
+            ComFont.medium().drawCenteredString(cat.getLabel(), cx + cw * 0.5f, py + 3.4f, 7.2f, 0xFFFFFFFF);
+            cx += cw + 4.0f;
+        }
+
+        boolean compact = ComRuntime.getProfiles().getActiveProfile().compactView;
+        float dotsX = cx + 2.0f;
+        boolean hoverDots = hit(mx, my, dotsX, py, 14.0f, 14.0f);
+        if (hoverDots) {
+            ComGL.drawRoundedRect(dotsX, py, 14.0f, 14.0f, 2.5f, 0x30FFFFFF);
+        }
+        drawViewDotsIcon(dotsX + 7.0f, py + 7.0f, compact, hoverDots ? 0xFFFFFFFF : 0xFFD8DEE8);
+
+        float searchX = dotsX + 18.0f;
+        float searchW = Math.max(60.0f, (p.contentX + p.contentW) - searchX);
+        ComGL.drawRoundedRect(searchX, py, searchW, 14.0f, 3.0f, searchFocused ? 0xFF2B3038 : 0xB820242B);
+        ComGL.drawRoundedOutline(searchX, py, searchW, 14.0f, 3.0f, 0.7f, searchFocused ? ComConstants.COLOR_ACCENT : 0x2AFFFFFF);
+        ComGL.drawSearchIcon(searchX + 7.0f, py + 6.5f, 2.6f, 0xFFB0B8C5);
+        String shown = searchText.isEmpty() ? (searchFocused ? "_" : "search...") : (searchText + (searchFocused ? "_" : ""));
+        ComFont.regular().drawString(shown, searchX + 14.0f, py + 3.2f, 7.2f, searchText.isEmpty() ? 0xFF8C95A5 : 0xFFFFFFFF);
+
+        float listY = py + 20.0f;
+        float listH = p.contentH - 20.0f;
+        List<ModuleMeta> filtered = getFilteredModules();
+
+        ComGL.enableScissor(px, listY, p.contentW, listH, scaledW, scaledH, displayW, displayH);
+
+        int cols = 3;
+        float gap = 5.0f;
+        float cardW = (p.contentW - gap * (cols - 1) - 6.0f) / cols;
+        float cardH = compact ? 22.0f : 72.0f;
+        int rows = (filtered.size() + cols - 1) / cols;
+        float totalH = rows * cardH + Math.max(0, rows - 1) * gap;
+        maxScrollY = Math.max(0.0f, totalH - listH + 4.0f);
+        scrollY = clamp(scrollY, 0.0f, maxScrollY);
+
+        for (int i = 0; i < filtered.size(); i++) {
+            ModuleMeta meta = filtered.get(i);
+            int col = i % cols;
+            int row = i / cols;
+            float x = px + col * (cardW + gap);
+            float y = listY + row * (cardH + gap) - scrollY;
+            if (y + cardH < listY || y > listY + listH) {
+                continue;
+            }
+            if (compact) {
+                drawCompactCard(meta, x, y, cardW, cardH, mx, my, listY, listY + listH);
+            } else {
+                drawGridCard(meta, x, y, cardW, cardH, mx, my, listY, listY + listH);
+            }
+        }
+
+        ComGL.disableScissor();
+
+        if (maxScrollY > 1.0f) {
+            float barX = p.contentX + p.contentW - 3.0f;
+            float thumbH = Math.max(18.0f, listH * (listH / totalH));
+            float thumbY = listY + (scrollY / maxScrollY) * (listH - thumbH);
+            ComGL.drawRoundedRect(barX, listY, 2.5f, listH, 1.0f, 0x22FFFFFF);
+            ComGL.drawRoundedRect(barX, thumbY, 2.5f, thumbH, 1.0f, 0x88FFFFFF);
+        }
+    }
+
+    private static void drawGridCard(ModuleMeta meta, float x, float y, float w, float h, int mx, int my, float clipTop, float clipBot) {
+        boolean inView = my >= clipTop && my <= clipBot;
+        boolean enabled = ComRuntime.isModuleEnabled(meta.getId());
+        boolean fav = ComRuntime.isFavorite(meta.getId());
+        float optY = y + h - 28.0f;
+        float togY = y + h - 14.0f;
+
+        boolean hoverCard = inView && hit(mx, my, x, y, w, h);
+        boolean hoverOpt = inView && hit(mx, my, x, optY, w, 14.0f);
+        boolean hoverTog = inView && hit(mx, my, x, togY, w, 14.0f);
+
+        ComGL.drawRoundedRect(x, y, w, h, 3.5f, hoverCard && !hoverOpt && !hoverTog ? 0xD0353B45 : 0xB8252930);
+        ComGL.drawRoundedOutline(x, y, w, h, 3.5f, 0.7f, 0x2CFFFFFF);
+
+        if (hoverCard || fav) {
+            float starX = x + 8.0f;
+            float starY = y + 8.0f;
+            int starCol = fav ? 0xFFF5C542 : (hit(mx, my, x + 3.0f, y + 3.0f, 10.0f, 10.0f) ? 0xFFFFFFFF : 0xFFB8C0CC);
+            ComGL.drawStarIcon(starX, starY, 3.6f, fav, starCol);
+        }
+
+        ComGL.drawModuleBadgeIcon(x + w * 0.5f, y + 19.0f, 7.2f, 0xFFEAEFF7);
+        ComFont.medium().drawCenteredString(truncate(meta.getName(), 16), x + w * 0.5f, y + 32.0f, 7.3f, 0xFFCCD4E0);
+
+        ComGL.drawRect(x + 1.0f, optY, w - 2.0f, 14.0f, hoverOpt ? 0xE0474F5C : 0xC0323740);
+        ComGL.drawRect(x + 1.0f, optY, w - 2.0f, 0.6f, 0x28FFFFFF);
+        ComGL.drawRect(x + w - 16.0f, optY, 0.6f, 14.0f, 0x28FFFFFF);
+        ComFont.medium().drawCenteredString("OPTIONS", x + (w - 16.0f) * 0.5f, optY + 3.4f, 6.8f, 0xFFFFFFFF);
+        ComGL.drawGearIcon(x + w - 8.0f, optY + 7.0f, 3.4f, hoverOpt ? 0xFFFFFFFF : 0xFFDCE2EC);
+
+        int togBg = enabled
+            ? (hoverTog ? 0xFF4AD07F : ComConstants.COLOR_ENABLED)
+            : (hoverTog ? 0xFFDE4E68 : ComConstants.COLOR_DISABLED);
+        ComGL.drawRoundedRect(x + 1.0f, togY, w - 2.0f, 13.0f, 2.5f, togBg);
+        ComFont.semibold().drawCenteredString(enabled ? "ENABLED" : "DISABLED", x + w * 0.5f, togY + 2.9f, 6.8f, 0xFFFFFFFF);
+    }
+
+    private static void drawCompactCard(ModuleMeta meta, float x, float y, float w, float h, int mx, int my, float clipTop, float clipBot) {
+        boolean inView = my >= clipTop && my <= clipBot;
+        boolean enabled = ComRuntime.isModuleEnabled(meta.getId());
+        boolean fav = ComRuntime.isFavorite(meta.getId());
+        boolean hover = inView && hit(mx, my, x, y, w, h);
+
+        int border = enabled ? ComConstants.COLOR_ENABLED : ComConstants.COLOR_DISABLED;
+        ComGL.drawRoundedRect(x, y, w, h, 2.5f, hover ? 0xD0343A44 : 0xB8252930);
+        ComGL.drawRoundedOutline(x, y, w, h, 2.5f, 0.85f, border);
+
+        if (hover || fav) {
+            ComGL.drawStarIcon(x + 8.0f, y + h * 0.5f, 3.2f, fav, fav ? 0xFFF5C542 : 0xFFD0D6E0);
+        } else {
+            ComGL.drawModuleBadgeIcon(x + 9.0f, y + h * 0.5f, 4.2f, 0xFFC5CCD8);
+        }
+        ComFont.medium().drawString(truncate(meta.getName(), 13), x + 17.0f, y + (h - 7.0f) * 0.5f, 7.0f, 0xFFF0F3F8);
+        float gearX = x + w - 12.0f;
+        boolean hoverGear = inView && hit(mx, my, gearX, y + 3.0f, 11.0f, h - 6.0f);
+        ComGL.drawGearIcon(gearX + 5.0f, y + h * 0.5f, 3.2f, hoverGear ? 0xFFFFFFFF : 0xFFC0C8D6);
+    }
+
+    private static void drawModuleSettings(Panel p, int scaledW, int scaledH, int displayW, int displayH, int mx, int my) {
+        String id = ComGuiState.getSelectedModuleId();
+        ModuleMeta meta = id == null ? null : ModuleRegistry.findById(id);
+        float px = p.contentX;
+        float py = p.contentY;
+
+        boolean hoverBack = hit(mx, my, px, py, 16.0f, 16.0f);
+        ComGL.drawRoundedRect(px, py, 16.0f, 16.0f, 8.0f, hoverBack ? 0xFF474E5A : 0x8023272E);
+        ComGL.drawBackArrow(px + 8.0f, py + 8.0f, 3.8f, 0xFFFFFFFF);
+
+        String title = meta != null ? meta.getName().toUpperCase() : "MODULE";
+        String desc = meta != null ? meta.getDescription() : "";
+        ComFont.semibold().drawString(title, px + 22.0f, py + 2.5f, 9.5f, 0xFFFFFFFF);
+        ComFont.regular().drawString(desc, px + 2.0f, py + 20.0f, 7.2f, 0xFFB0B8C8);
+
+        boolean enabled = meta != null && ComRuntime.isModuleEnabled(meta.getId());
+        float togX = px + 2.0f;
+        float togY = py + 38.0f;
+        ComSettingsRenderer.drawToggleRow(togX, togY, "Enabled", enabled, hit(mx, my, togX, togY, 38.0f, 12.0f));
+
+        HudElement hudEl = findHudElement(id);
+        if (hudEl != null) {
+            float sY = py + 58.0f;
+            float sliderX = px + 76.0f;
+            float sliderW = 140.0f;
+            float norm = (hudEl.getScale() - 0.5f) / 2.5f;
+            if (draggingScale) {
+                float pct = clamp((mx - sliderX) / sliderW, 0.0f, 1.0f);
+                hudEl.setScale(0.5f + pct * 2.5f);
+                norm = pct;
+            }
+            ComFont.medium().drawString("Scale", px + 2.0f, sY + 1.0f, 7.8f, 0xFFE5EAF2);
+            ComFont.regular().drawString(String.format("%.2f", hudEl.getScale()), px + 50.0f, sY + 1.5f, 7.0f, 0xFFB8C0CE);
+            ComGL.drawRoundedRect(sliderX, sY + 4.5f, sliderW, 2.5f, 1.2f, 0xFF1A1D22);
+            ComGL.drawRoundedRect(sliderX, sY + 4.5f, sliderW * norm, 2.5f, 1.2f, ComConstants.COLOR_ACCENT);
+            ComGL.drawRoundedRect(sliderX + sliderW * norm - 3.5f, sY + 2.0f, 7.0f, 7.0f, 3.5f, ComConstants.COLOR_ACCENT);
+        }
+
+        ComSettings settings = ComRuntime.getProfiles().getActiveProfile().settings;
+        float noteY = hudEl != null ? py + 84.0f : py + 62.0f;
+        ComFont.medium().drawString("Text Color", px + 2.0f, noteY, 7.8f, 0xFFE5EAF2);
+        ComGL.drawRoundedRect(px + 90.0f, noteY - 1.0f, 9.0f, 9.0f, 2.0f, 0xFFFFFFFF);
+        ComFont.regular().drawString(settings.globalTextColor, px + 104.0f, noteY + 0.5f, 7.2f, 0xFFB0B8C8);
+
+        ComFont.regular().drawString("Placeholder module - full options are added in 5-module batches.", px + 2.0f, noteY + 24.0f, 7.0f, 0xFF96A0B2);
+    }
+
+    public static boolean mouseClicked(int scaledW, int scaledH, int mouseX, int mouseY, int button) {
+        if (button != 0) {
+            return false;
+        }
+        Panel p = computePanel(scaledW, scaledH);
+
+        if (hit(mouseX, mouseY, p.closeX, p.closeY, p.closeS, p.closeS)) {
+            return false;
+        }
+        if (hit(mouseX, mouseY, p.tabModsX, p.tabY, p.tabW, p.tabH)) {
+            resetFocus();
+            scrollY = 0.0f;
+            ComGuiState.setView(ComGuiState.View.MODS);
+            return true;
+        }
+        if (hit(mouseX, mouseY, p.tabSettingsX, p.tabY, p.tabW, p.tabH)) {
+            resetFocus();
+            scrollY = 0.0f;
+            ComGuiState.setView(ComGuiState.View.SETTINGS);
+            return true;
+        }
+
+        ProfileManager pm = ComRuntime.getProfiles();
+        List<ProfileData> list = pm.getProfiles();
+        float py = p.y + HEADER_H + 6.0f;
+        for (int i = 0; i < list.size() && i < 6; i++) {
+            float pencilX = p.x + SIDEBAR_W - 15.0f;
+            float pencilY = py + 4.0f;
+            if (hit(mouseX, mouseY, pencilX, pencilY, 9.0f, 9.0f)) {
+                renamingProfileIdx = i;
+                renameBuffer = list.get(i).name;
+                searchFocused = false;
+                return true;
+            }
+            if (hit(mouseX, mouseY, p.x + 5.0f, py, SIDEBAR_W - 10.0f, 16.0f)) {
+                pm.setActiveIndex(i);
+                resetFocus();
+                return true;
+            }
+            py += 19.0f;
+        }
+
+        if (hit(mouseX, mouseY, p.btnX, p.btnExportY, p.btnW, 13.0f)) {
+            ComProfileIO.exportActiveAsync();
+            return true;
+        }
+        if (hit(mouseX, mouseY, p.btnX, p.btnImportY, p.btnW, 12.0f)) {
+            ComProfileIO.importAsync();
+            return true;
+        }
+        if (hit(mouseX, mouseY, p.btnX, p.btnNewProfY, p.btnW, 13.0f)) {
+            pm.createProfile("Profile " + (pm.getProfiles().size() + 1));
+            return true;
+        }
+        if (hit(mouseX, mouseY, p.btnX, p.btnEditHudY, p.btnW, 15.0f)) {
+            resetFocus();
+            ComGuiState.setView(ComGuiState.View.HUD_EDITOR);
+            return true;
+        }
+
+        ComGuiState.View view = ComGuiState.getView();
+        if (view == ComGuiState.View.MODS) {
+            return clickModsTab(p, mouseX, mouseY);
+        } else if (view == ComGuiState.View.MODULE_SETTINGS) {
+            return clickModuleSettings(p, mouseX, mouseY);
+        } else if (view == ComGuiState.View.SETTINGS) {
+            return ComSettingsRenderer.mouseClicked(p.contentX, p.contentY, p.contentW, p.contentH, mouseX, mouseY);
+        }
+        return true;
+    }
+
+    private static boolean clickModsTab(Panel p, int mx, int my) {
+        float px = p.contentX;
+        float py = p.contentY;
+        float cx = px;
+        for (ModuleCategory cat : ModuleCategory.values()) {
+            float cw = Math.max(28.0f, ComFont.medium().getWidth(cat.getLabel(), 7.2f) + 12.0f);
+            if (hit(mx, my, cx, py, cw, 14.0f)) {
+                activeCategory = cat;
+                scrollY = 0.0f;
+                return true;
+            }
+            cx += cw + 4.0f;
+        }
+        float dotsX = cx + 2.0f;
+        if (hit(mx, my, dotsX, py, 14.0f, 14.0f)) {
+            ProfileData active = ComRuntime.getProfiles().getActiveProfile();
+            active.compactView = !active.compactView;
+            scrollY = 0.0f;
+            return true;
+        }
+        float searchX = dotsX + 18.0f;
+        float searchW = Math.max(60.0f, (p.contentX + p.contentW) - searchX);
+        if (hit(mx, my, searchX, py, searchW, 14.0f)) {
+            searchFocused = true;
+            renamingProfileIdx = -1;
+            return true;
+        }
+        searchFocused = false;
+
+        float listY = py + 20.0f;
+        float listH = p.contentH - 20.0f;
+        if (!hit(mx, my, px, listY, p.contentW, listH)) {
+            return true;
+        }
+
+        boolean compact = ComRuntime.getProfiles().getActiveProfile().compactView;
+        List<ModuleMeta> filtered = getFilteredModules();
+        int cols = 3;
+        float gap = 5.0f;
+        float cardW = (p.contentW - gap * (cols - 1) - 6.0f) / cols;
+        float cardH = compact ? 22.0f : 72.0f;
+
+        for (int i = 0; i < filtered.size(); i++) {
+            ModuleMeta meta = filtered.get(i);
+            int col = i % cols;
+            int row = i / cols;
+            float x = px + col * (cardW + gap);
+            float y = listY + row * (cardH + gap) - scrollY;
+            if (!hit(mx, my, x, y, cardW, cardH)) {
+                continue;
+            }
+            if (compact) {
+                if (hit(mx, my, x + 2.0f, y + 2.0f, 12.0f, cardH - 4.0f)) {
+                    ComRuntime.toggleFavorite(meta.getId());
+                } else if (hit(mx, my, x + cardW - 13.0f, y + 2.0f, 12.0f, cardH - 4.0f)) {
+                    ComGuiState.openModuleSettings(meta.getId());
+                } else {
+                    ComRuntime.setModuleEnabled(meta.getId(), !ComRuntime.isModuleEnabled(meta.getId()));
+                }
+            } else {
+                float optY = y + cardH - 28.0f;
+                float togY = y + cardH - 14.0f;
+                if (hit(mx, my, x + 2.0f, y + 2.0f, 12.0f, 12.0f)) {
+                    ComRuntime.toggleFavorite(meta.getId());
+                } else if (hit(mx, my, x, optY, cardW, 14.0f)) {
+                    ComGuiState.openModuleSettings(meta.getId());
+                } else if (hit(mx, my, x, togY, cardW, 14.0f)) {
+                    ComRuntime.setModuleEnabled(meta.getId(), !ComRuntime.isModuleEnabled(meta.getId()));
+                }
+            }
+            return true;
+        }
+        return true;
+    }
+
+    private static boolean clickModuleSettings(Panel p, int mx, int my) {
+        String id = ComGuiState.getSelectedModuleId();
+        float px = p.contentX;
+        float py = p.contentY;
+        if (hit(mx, my, px, py, 16.0f, 16.0f)) {
+            ComGuiState.setView(ComGuiState.View.MODS);
+            return true;
+        }
+        if (id != null && hit(mx, my, px + 2.0f, py + 38.0f, 38.0f, 12.0f)) {
+            ComRuntime.setModuleEnabled(id, !ComRuntime.isModuleEnabled(id));
+            return true;
+        }
+        HudElement hudEl = findHudElement(id);
+        if (hudEl != null) {
+            float sliderX = px + 76.0f;
+            float sliderW = 140.0f;
+            if (hit(mx, my, sliderX, py + 56.0f, sliderW, 14.0f)) {
+                draggingScale = true;
+                float pct = clamp((mx - sliderX) / sliderW, 0.0f, 1.0f);
+                hudEl.setScale(0.5f + pct * 2.5f);
+                return true;
+            }
+        }
+        return true;
+    }
+
+    public static void mouseReleased() {
+        draggingScale = false;
+        ComSettingsRenderer.mouseReleased();
+    }
+
+    public static boolean handleKeyTyped(char typedChar, int keyCode) {
+        if (renamingProfileIdx >= 0) {
+            if (keyCode == 28 || keyCode == 156) {
+                List<ProfileData> list = ComRuntime.getProfiles().getProfiles();
+                if (renamingProfileIdx < list.size() && !renameBuffer.trim().isEmpty()) {
+                    list.get(renamingProfileIdx).name = renameBuffer.trim();
+                }
+                renamingProfileIdx = -1;
+                renameBuffer = "";
+                return true;
+            }
+            if (keyCode == 1) {
+                renamingProfileIdx = -1;
+                renameBuffer = "";
+                return true;
+            }
+            if (keyCode == 14 && !renameBuffer.isEmpty()) {
+                renameBuffer = renameBuffer.substring(0, renameBuffer.length() - 1);
+                return true;
+            }
+            if (isPrintable(typedChar) && renameBuffer.length() < 20) {
+                renameBuffer += typedChar;
+                return true;
+            }
+            return true;
+        }
+
+        if (searchFocused) {
+            if (keyCode == 1 || keyCode == 28 || keyCode == 156) {
+                searchFocused = false;
+                return true;
+            }
+            if (keyCode == 14 && !searchText.isEmpty()) {
+                searchText = searchText.substring(0, searchText.length() - 1);
+                scrollY = 0.0f;
+                return true;
+            }
+            if (isPrintable(typedChar) && searchText.length() < 24) {
+                searchText += typedChar;
+                scrollY = 0.0f;
+                return true;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    public static boolean isCloseButtonHit(int scaledW, int scaledH, int mouseX, int mouseY) {
+        Panel p = computePanel(scaledW, scaledH);
+        return hit(mouseX, mouseY, p.closeX, p.closeY, p.closeS, p.closeS);
+    }
+
+    private static List<ModuleMeta> getFilteredModules() {
+        String q = searchText.trim().toLowerCase();
+        List<ModuleMeta> out = new ArrayList<ModuleMeta>();
+        for (ModuleMeta meta : ModuleRegistry.getAll()) {
+            if (activeCategory != ModuleCategory.ALL && meta.getCategory() != activeCategory) {
+                continue;
+            }
+            if (!q.isEmpty() && !meta.getName().toLowerCase().contains(q) && !meta.getDescription().toLowerCase().contains(q)) {
+                continue;
+            }
+            out.add(meta);
+        }
+        Collections.sort(out, new Comparator<ModuleMeta>() {
+            @Override
+            public int compare(ModuleMeta a, ModuleMeta b) {
+                boolean fa = ComRuntime.isFavorite(a.getId());
+                boolean fb = ComRuntime.isFavorite(b.getId());
+                if (fa != fb) {
+                    return fa ? -1 : 1;
+                }
+                return 0;
+            }
+        });
+        return out;
+    }
+
+    private static void drawViewDotsIcon(float cx, float cy, boolean compact, int argb) {
+        if (compact) {
+            for (int r = -1; r <= 1; r++) {
+                for (int c = -1; c <= 1; c++) {
+                    ComGL.drawRect(cx + c * 3.0f - 0.9f, cy + r * 3.0f - 0.9f, 1.8f, 1.8f, argb);
+                }
+            }
+        } else {
+            ComGL.drawRect(cx - 3.6f, cy - 3.6f, 2.8f, 2.8f, argb);
+            ComGL.drawRect(cx + 0.8f, cy - 3.6f, 2.8f, 2.8f, argb);
+            ComGL.drawRect(cx - 3.6f, cy + 0.8f, 2.8f, 2.8f, argb);
+            ComGL.drawRect(cx + 0.8f, cy + 0.8f, 2.8f, 2.8f, argb);
+        }
+    }
+
+    private static HudElement findHudElement(String moduleId) {
+        if (moduleId == null) {
+            return null;
+        }
+        for (HudElement el : ComRuntime.getHud().getAll()) {
+            if (el.getModuleId().equals(moduleId)) {
+                return el;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isPrintable(char c) {
+        return c >= 32 && c <= 126;
+    }
+
+    private static String truncate(String s, int max) {
+        if (s.length() <= max) {
+            return s;
+        }
+        return s.substring(0, Math.max(0, max - 2)) + "..";
+    }
+
+    private static float clamp(float v, float lo, float hi) {
+        return Math.max(lo, Math.min(hi, v));
+    }
+
+    private static boolean hit(int mx, int my, float x, float y, float w, float h) {
+        return mx >= x && mx <= x + w && my >= y && my <= y + h;
+    }
+
+    private static Panel computePanel(int scaledW, int scaledH) {
+        float w = Math.min(440.0f, Math.max(340.0f, scaledW * 0.72f));
+        float h = Math.min(256.0f, Math.max(200.0f, scaledH * 0.70f));
+        float x = (scaledW - w) * 0.5f;
+        float y = (scaledH - h) * 0.5f;
+
+        float tabW = 54.0f;
+        float tabWaypointsW = 62.0f;
+        float tabH = 14.0f;
+        float tabY = y + (HEADER_H - tabH) * 0.5f;
+        float totalTabsW = tabW * 2.0f + tabWaypointsW + 8.0f;
+        float tabModsX = x + (w - totalTabsW) * 0.5f + 16.0f;
+        float tabSettingsX = tabModsX + tabW + 4.0f;
+        float tabWaypointsX = tabSettingsX + tabW + 4.0f;
+
+        float closeS = 14.0f;
+        float closeX = x + w - closeS - 7.0f;
+        float closeY = y + (HEADER_H - closeS) * 0.5f;
+
+        float btnW = SIDEBAR_W - 10.0f;
+        float btnX = x + 5.0f;
+        float btnEditHudY = y + h - 20.0f;
+        float btnNewProfY = btnEditHudY - 16.0f;
+        float btnImportY = btnNewProfY - 15.0f;
+        float btnExportY = btnImportY - 16.0f;
+
+        float contentX = x + SIDEBAR_W + 6.0f;
+        float contentY = y + HEADER_H + 6.0f;
+        float contentW = w - SIDEBAR_W - 12.0f;
+        float contentH = h - HEADER_H - 12.0f;
+
+        return new Panel(x, y, w, h, tabModsX, tabSettingsX, tabWaypointsX, tabY, tabW, tabWaypointsW, tabH, closeX, closeY, closeS, btnX, btnW, btnExportY, btnImportY, btnNewProfY, btnEditHudY, contentX, contentY, contentW, contentH);
+    }
+
+    private static final class Panel {
+        final float x, y, w, h;
+        final float tabModsX, tabSettingsX, tabWaypointsX, tabY, tabW, tabWaypointsW, tabH;
+        final float closeX, closeY, closeS;
+        final float btnX, btnW, btnExportY, btnImportY, btnNewProfY, btnEditHudY;
+        final float contentX, contentY, contentW, contentH;
+
+        Panel(
+            float x, float y, float w, float h,
+            float tabModsX, float tabSettingsX, float tabWaypointsX, float tabY, float tabW, float tabWaypointsW, float tabH,
+            float closeX, float closeY, float closeS,
+            float btnX, float btnW, float btnExportY, float btnImportY, float btnNewProfY, float btnEditHudY,
+            float contentX, float contentY, float contentW, float contentH
+        ) {
+            this.x = x;
+            this.y = y;
+            this.w = w;
+            this.h = h;
+            this.tabModsX = tabModsX;
+            this.tabSettingsX = tabSettingsX;
+            this.tabWaypointsX = tabWaypointsX;
+            this.tabY = tabY;
+            this.tabW = tabW;
+            this.tabWaypointsW = tabWaypointsW;
+            this.tabH = tabH;
+            this.closeX = closeX;
+            this.closeY = closeY;
+            this.closeS = closeS;
+            this.btnX = btnX;
+            this.btnW = btnW;
+            this.btnExportY = btnExportY;
+            this.btnImportY = btnImportY;
+            this.btnNewProfY = btnNewProfY;
+            this.btnEditHudY = btnEditHudY;
+            this.contentX = contentX;
+            this.contentY = contentY;
+            this.contentW = contentW;
+            this.contentH = contentH;
+        }
+    }
+}

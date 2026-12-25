@@ -319,6 +319,105 @@ public final class ComGL {
         drawArc(cx, cy, (innerR + holeR) * 0.5f, innerR - holeR, 0.0f, 360.0f, argb);
     }
 
+    public static void drawStarIcon(float cx, float cy, float outerR, boolean filled, int argb) {
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        color(argb);
+        float innerR = outerR * 0.44f;
+        int points = 10;
+        if (filled) {
+            GL11.glBegin(GL11.GL_TRIANGLE_FAN);
+            GL11.glVertex2f(cx, cy);
+            for (int i = 0; i <= points; i++) {
+                float r = (i % 2 == 0) ? outerR : innerR;
+                double rad = Math.toRadians(-90.0 + i * 36.0);
+                GL11.glVertex2f((float) (cx + Math.cos(rad) * r), (float) (cy + Math.sin(rad) * r));
+            }
+            GL11.glEnd();
+        } else {
+            GL11.glLineWidth(1.0f);
+            GL11.glEnable(GL11.GL_LINE_SMOOTH);
+            GL11.glBegin(GL11.GL_LINE_LOOP);
+            for (int i = 0; i < points; i++) {
+                float r = (i % 2 == 0) ? outerR : innerR;
+                double rad = Math.toRadians(-90.0 + i * 36.0);
+                GL11.glVertex2f((float) (cx + Math.cos(rad) * r), (float) (cy + Math.sin(rad) * r));
+            }
+            GL11.glEnd();
+            GL11.glDisable(GL11.GL_LINE_SMOOTH);
+        }
+    }
+
+    public static void drawSearchIcon(float cx, float cy, float r, int argb) {
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glLineWidth(1.1f);
+        GL11.glEnable(GL11.GL_LINE_SMOOTH);
+        color(argb);
+        GL11.glBegin(GL11.GL_LINE_LOOP);
+        for (int i = 0; i < 16; i++) {
+            double rad = Math.PI * 2.0 * i / 16.0;
+            GL11.glVertex2f((float) (cx + Math.cos(rad) * r), (float) (cy + Math.sin(rad) * r));
+        }
+        GL11.glEnd();
+        GL11.glBegin(GL11.GL_LINES);
+        GL11.glVertex2f(cx + r * 0.7f, cy + r * 0.7f);
+        GL11.glVertex2f(cx + r * 1.55f, cy + r * 1.55f);
+        GL11.glEnd();
+        GL11.glDisable(GL11.GL_LINE_SMOOTH);
+    }
+
+    public static void drawPencilIcon(float cx, float cy, float half, int argb) {
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glLineWidth(1.1f);
+        GL11.glEnable(GL11.GL_LINE_SMOOTH);
+        color(argb);
+        GL11.glBegin(GL11.GL_LINES);
+        GL11.glVertex2f(cx - half, cy + half);
+        GL11.glVertex2f(cx + half * 0.7f, cy - half * 0.7f);
+        GL11.glVertex2f(cx - half * 0.4f, cy + half);
+        GL11.glVertex2f(cx + half, cy - half * 0.4f);
+        GL11.glEnd();
+        GL11.glDisable(GL11.GL_LINE_SMOOTH);
+    }
+
+    public static void drawBackArrow(float cx, float cy, float half, int argb) {
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glLineWidth(1.4f);
+        GL11.glEnable(GL11.GL_LINE_SMOOTH);
+        color(argb);
+        GL11.glBegin(GL11.GL_LINES);
+        GL11.glVertex2f(cx + half, cy);
+        GL11.glVertex2f(cx - half, cy);
+        GL11.glVertex2f(cx - half, cy);
+        GL11.glVertex2f(cx - half * 0.1f, cy - half * 0.8f);
+        GL11.glVertex2f(cx - half, cy);
+        GL11.glVertex2f(cx - half * 0.1f, cy + half * 0.8f);
+        GL11.glEnd();
+        GL11.glDisable(GL11.GL_LINE_SMOOTH);
+    }
+
+    public static void drawModuleBadgeIcon(float cx, float cy, float radius, int argb) {
+        drawArc(cx, cy, radius * 0.78f, 1.4f, -150.0f, 300.0f, argb);
+        drawRect(cx - 1.2f, cy - 1.2f, 2.4f, 2.4f, argb);
+    }
+
+    public static void enableScissor(float x, float y, float w, float h, int scaledW, int scaledH, int displayW, int displayH) {
+        if (scaledW <= 0 || scaledH <= 0 || displayW <= 0 || displayH <= 0) {
+            return;
+        }
+        float sx = displayW / (float) scaledW;
+        float sy = displayH / (float) scaledH;
+        int glX = Math.max(0, Math.round(x * sx));
+        int glW = Math.max(0, Math.round(w * sx));
+        int glH = Math.max(0, Math.round(h * sy));
+        int glY = Math.max(0, displayH - Math.round((y + h) * sy));
+        GL11.glEnable(GL11.GL_SCISSOR_TEST);
+        GL11.glScissor(glX, glY, glW, glH);
+    }
+
+    public static void disableScissor() {
+        GL11.glDisable(GL11.GL_SCISSOR_TEST);
+    }
+
     public static void drawGlobeIcon(float cx, float cy, float radius, float thickness, int argb) {
         GL11.glDisable(GL11.GL_TEXTURE_2D);
         GL11.glLineWidth(thickness);
