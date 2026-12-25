@@ -1,5 +1,6 @@
 package dev.elistrr.com.v1_7_10.mixin;
 
+import dev.elistrr.com.ComDebug;
 import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.render.ComGuiState;
 import org.lwjgl.input.Keyboard;
@@ -18,6 +19,7 @@ import java.lang.reflect.Method;
 public abstract class MinecraftMixin {
     private static boolean comMcInit = false;
     private static boolean comModKeyWasDown = false;
+    private static boolean comInitialFsChecked = false;
     private static Field fWorld;
     private static Field fCurrentScreen;
     private static Field fFullscreen;
@@ -25,6 +27,7 @@ public abstract class MinecraftMixin {
     private static Field fDisplayH;
     private static Method mDisplayGui;
     private static Method mResize;
+    private static Method mUpdateFb;
     private static Method mUpdateDisplay;
     private static Constructor<?> cGuiScreen;
     private static int savedWinW = 1280;
@@ -47,66 +50,92 @@ public abstract class MinecraftMixin {
         mDisplayGui = mcClass.getMethod("a", guiScreen);
         mResize = mcClass.getDeclaredMethod("a", int.class, int.class);
         mResize.setAccessible(true);
+        mUpdateFb = mcClass.getDeclaredMethod("an");
+        mUpdateFb.setAccessible(true);
         mUpdateDisplay = mcClass.getMethod("g");
         cGuiScreen = guiScreen.getConstructor();
         comMcInit = true;
+        ComDebug.log("1.7.10 MinecraftMixin initialized");
+    }
+
+    private static void applyBorderless(Object mc, boolean nextFs) throws Exception {
+        fFullscreen.setBoolean(mc, nextFs);
+        ComDebug.log("1.7.10 borderless nextFs=" + nextFs + " wasDisplayFs=" + Display.isFullscreen());
+        if (Display.isFullscreen()) {
+            Display.setFullscreen(false);
+        }
+        if (nextFs) {
+            DisplayMode dm = Display.getDesktopDisplayMode();
+            if (Display.getWidth() < dm.getWidth() || Display.getHeight() < dm.getHeight()) {
+                savedWinW = Math.max(320, Display.getWidth());
+                savedWinH = Math.max(240, Display.getHeight());
+                savedWinX = Display.getX();
+                savedWinY = Display.getY();
+            }
+            System.setProperty("org.lwjgl.opengl.Window.undecorated", "true");
+            Display.setResizable(false);
+            Display.setDisplayMode(new DisplayMode(dm.getWidth(), dm.getHeight()));
+            Display.setLocation(0, 0);
+            fDisplayW.setInt(mc, dm.getWidth());
+            fDisplayH.setInt(mc, dm.getHeight());
+        } else {
+            System.setProperty("org.lwjgl.opengl.Window.undecorated", "false");
+            Display.setDisplayMode(new DisplayMode(savedWinW, savedWinH));
+            Display.setResizable(true);
+            Display.setLocation(savedWinX, savedWinY);
+            fDisplayW.setInt(mc, savedWinW);
+            fDisplayH.setInt(mc, savedWinH);
+        }
+        if (fCurrentScreen.get(mc) != null) {
+            mResize.invoke(mc, Integer.valueOf(fDisplayW.getInt(mc)), Integer.valueOf(fDisplayH.getInt(mc)));
+        } else {
+            mUpdateFb.invoke(mc);
+        }
+        mUpdateDisplay.invoke(mc);
+        ComDebug.log("1.7.10 borderless complete " + fDisplayW.getInt(mc) + "x" + fDisplayH.getInt(mc));
     }
 
     @Inject(method = "p()V", at = @At("RETURN"), remap = false)
     private void comRunTick(CallbackInfo ci) {
         try {
             ensureReflect();
+            if (!comInitialFsChecked) {
+                comInitialFsChecked = true;
+                if (ComRuntime.getProfiles().getActiveProfile().settings.borderlessFullscreen && (Display.isFullscreen() || fFullscreen.getBoolean(this))) {
+                    applyBorderless(this, true);
+                }
+            }
             String keyName = ComRuntime.getProfiles().getActiveProfile().settings.keyModMenu;
             int keyCode = Keyboard.getKeyIndex(keyName);
             boolean down = keyCode > 0 && Keyboard.isKeyDown(keyCode);
             if (down && !comModKeyWasDown) {
                 if (fWorld.get(this) != null && fCurrentScreen.get(this) == null) {
+                    ComDebug.log("1.7.10 opening HUD editor via " + keyName);
                     Object screen = cGuiScreen.newInstance();
                     ComGuiState.open(screen, ComGuiState.View.HUD_EDITOR);
                     mDisplayGui.invoke(this, screen);
                 }
             }
             comModKeyWasDown = down;
-        } catch (Throwable ignored) {
+        } catch (Throwable ex) {
+            ComDebug.log("1.7.10 runTick error: " + ex);
         }
     }
 
-    @Inject(method = "m()V", at = @At("HEAD"), cancellable = true, remap = false)
+    @Inject(method = "o()V", at = @At("HEAD"), cancellable = true, remap = false)
     private void comToggleFullscreen(CallbackInfo ci) {
         if (!ComRuntime.getProfiles().getActiveProfile().settings.borderlessFullscreen) {
+            ComDebug.log("1.7.10 F11 vanilla fullscreen (borderless disabled)");
             return;
         }
         try {
             ensureReflect();
             boolean nextFs = !fFullscreen.getBoolean(this);
-            fFullscreen.setBoolean(this, nextFs);
-            if (nextFs) {
-                savedWinW = Math.max(320, Display.getWidth());
-                savedWinH = Math.max(240, Display.getHeight());
-                savedWinX = Display.getX();
-                savedWinY = Display.getY();
-                DisplayMode dm = Display.getDesktopDisplayMode();
-                System.setProperty("org.lwjgl.opengl.Window.undecorated", "true");
-                Display.setFullscreen(false);
-                Display.setResizable(false);
-                Display.setDisplayMode(dm);
-                Display.setLocation(0, 0);
-                fDisplayW.setInt(this, dm.getWidth());
-                fDisplayH.setInt(this, dm.getHeight());
-                mResize.invoke(this, Integer.valueOf(dm.getWidth()), Integer.valueOf(dm.getHeight()));
-            } else {
-                System.setProperty("org.lwjgl.opengl.Window.undecorated", "false");
-                Display.setFullscreen(false);
-                Display.setResizable(true);
-                Display.setDisplayMode(new DisplayMode(savedWinW, savedWinH));
-                Display.setLocation(savedWinX, savedWinY);
-                fDisplayW.setInt(this, savedWinW);
-                fDisplayH.setInt(this, savedWinH);
-                mResize.invoke(this, Integer.valueOf(savedWinW), Integer.valueOf(savedWinH));
-            }
-            mUpdateDisplay.invoke(this);
+            applyBorderless(this, nextFs);
             ci.cancel();
-        } catch (Throwable ignored) {
+        } catch (Throwable ex) {
+            ComDebug.log("1.7.10 F11 error: " + ex);
+            ci.cancel();
         }
     }
 }
