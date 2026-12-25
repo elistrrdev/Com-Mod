@@ -17,9 +17,11 @@ public final class ComFont {
     private static final int LAST_CHAR = 126;
     private static final int MAX_CACHED_ATLASES = 18;
 
-    private static final ComFont REGULAR = new ComFont("/assets/com/fonts/DMSans-Regular.ttf");
-    private static final ComFont MEDIUM = new ComFont("/assets/com/fonts/DMSans-Medium.ttf");
-    private static final ComFont SEMIBOLD = new ComFont("/assets/com/fonts/DMSans-SemiBold.ttf");
+    private static final ComFont REGULAR = new ComFont("/assets/com/fonts/Barlow-Regular.ttf");
+    private static final ComFont MEDIUM = new ComFont("/assets/com/fonts/Barlow-Medium.ttf");
+    private static final ComFont SEMIBOLD = new ComFont("/assets/com/fonts/Barlow-SemiBold.ttf");
+    private static final ComFont BOLD = new ComFont("/assets/com/fonts/Barlow-Bold.ttf");
+    private static final ComFont EXTRABOLD = new ComFont("/assets/com/fonts/Barlow-ExtraBold.ttf");
 
     private final String resourcePath;
     private Font baseFont = null;
@@ -52,6 +54,14 @@ public final class ComFont {
 
     public static ComFont semibold() {
         return SEMIBOLD;
+    }
+
+    public static ComFont bold() {
+        return BOLD;
+    }
+
+    public static ComFont extrabold() {
+        return EXTRABOLD;
     }
 
     private Font getBaseFont() {
