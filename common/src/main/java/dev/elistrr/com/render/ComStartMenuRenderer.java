@@ -46,7 +46,7 @@ public final class ComStartMenuRenderer {
         float smallCx = 16.0f;
         float smallCy = TOP_BAR_H * 0.5f;
         ComGL.drawLogo(smallCx, smallCy, 12.0f, 0xFFFFFFFF);
-        ComFont.semibold().drawString(ComConstants.NAME, 28.0f, (TOP_BAR_H - 12.0f) * 0.5f, 12.0f, 0xFFFFFFFF);
+        ComFont.bold().drawString(ComConstants.NAME, 28.0f, (TOP_BAR_H - 12.0f) * 0.5f, 12.0f, 0xFFFFFFFF);
 
         boolean hoverOptions = hit(mx, my, l.optionsX, l.optionsY, l.optionsW, l.optionsH);
         if (hoverOptions) {
@@ -104,8 +104,8 @@ public final class ComStartMenuRenderer {
             modVer = ComConstants.VERSION;
         }
         String leftFooter = ComConstants.NAME + " (" + modVer + ")";
-        ComFont.medium().drawString(leftFooter, 6.0f, uiH - 13.0f, 9.0f, 0xE0FFFFFF);
-        ComFont.medium().drawRightString(ComConstants.COPYRIGHT_LINE, uiW - 6.0f, uiH - 13.0f, 9.0f, 0xE0FFFFFF);
+        ComFont.regular().drawString(leftFooter, 6.0f, uiH - 13.0f, 9.0f, 0xE0FFFFFF);
+        ComFont.regular().drawRightString(ComConstants.COPYRIGHT_LINE, uiW - 6.0f, uiH - 13.0f, 9.0f, 0xE0FFFFFF);
 
         boolean hoverLang = hit(mx, my, l.langX, l.langY, l.langW, l.langH);
         ComGL.drawRoundedRect(l.langX, l.langY, l.langW, l.langH, 2.5f, hoverLang ? 0xD8353941 : 0x80202329);
@@ -119,7 +119,7 @@ public final class ComStartMenuRenderer {
         int border = hover ? 0x45FFFFFF : 0x22FFFFFF;
         ComGL.drawRoundedRect(x, y, w, h, 3.0f, bg);
         ComGL.drawRoundedOutline(x, y, w, h, 3.0f, 0.7f, border);
-        ComFont.medium().drawCenteredString(
+        ComFont.semibold().drawCenteredString(
             label,
             x + w * 0.5f,
             y + (h - 9.0f) * 0.5f,
@@ -179,7 +179,7 @@ public final class ComStartMenuRenderer {
         float spY = cardY + 102.0f;
         float mpY = spY + btnH + 7.0f;
 
-        float optionsX = 29.0f + ComFont.semibold().getWidth(ComConstants.NAME, 12.0f) + 12.0f;
+        float optionsX = 28.0f + ComFont.bold().getWidth(ComConstants.NAME, 12.0f) + 12.0f;
         float optionsW = 46.0f;
         float optionsH = 16.0f;
         float optionsY = (TOP_BAR_H - optionsH) * 0.5f;

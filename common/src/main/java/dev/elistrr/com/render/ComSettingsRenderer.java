@@ -101,7 +101,7 @@ public final class ComSettingsRenderer {
         ComGL.drawRoundedRect(x, y, 38.0f, 12.0f, 2.5f, 0xFF2B3038);
         float knobX = on ? x : x + 15.0f;
         ComGL.drawRoundedRect(knobX, y, 23.0f, 12.0f, 2.5f, pillBg);
-        ComFont.semibold().drawCenteredString(on ? "ON" : "OFF", knobX + 11.5f, y + 2.5f, 6.8f, 0xFFFFFFFF);
+        ComFont.bold().drawCenteredString(on ? "ON" : "OFF", knobX + 11.5f, y + 2.5f, 6.8f, 0xFFFFFFFF);
         ComFont.regular().drawString(label, x + 44.0f, y + 2.2f, 7.5f, 0xFFE5EAF2);
     }
 
@@ -297,7 +297,7 @@ public final class ComSettingsRenderer {
             boolean hover = hit(mx, my, cx, y, tw, PILL_H);
             int bg = active ? ComConstants.COLOR_ACCENT : (hover ? 0xFF566B8E : 0xFF41516C);
             ComGL.drawRoundedRect(cx, y, tw, PILL_H, 2.5f, bg);
-            ComFont.medium().drawCenteredString(tab.label, cx + tw * 0.5f, y + 3.6f, 6.8f, 0xFFFFFFFF);
+            ComFont.semibold().drawCenteredString(tab.label, cx + tw * 0.5f, y + 3.6f, 6.8f, 0xFFFFFFFF);
             cx += tw + 3.5f;
         }
 
@@ -312,7 +312,7 @@ public final class ComSettingsRenderer {
 
     private static void drawRow(SettingRow row, float x, float y, float w, float h, int mx, int my, boolean inClip, long now) {
         if (row.type == RowType.SECTION) {
-            ComFont.semibold().drawString(row.label, x + 1.0f, y + 2.5f, 6.4f, 0xFFA2AAB8);
+            ComFont.bold().drawString(row.label, x + 1.0f, y + 2.5f, 6.4f, 0xFFA2AAB8);
             ComGL.drawRect(x + 1.0f, y + h - 1.5f, w - 2.0f, 0.5f, 0x1CFFFFFF);
             return;
         }
@@ -456,7 +456,7 @@ public final class ComSettingsRenderer {
         float knobW = 18.0f;
         float knobX = on ? x : x + (TOGGLE_W - knobW);
         ComGL.drawRoundedRect(knobX, y, knobW, TOGGLE_H, 2.5f, pillBg);
-        ComFont.semibold().drawCenteredString(on ? "ON" : "OFF", knobX + knobW * 0.5f, y + 2.2f, 5.8f, 0xFFFFFFFF);
+        ComFont.bold().drawCenteredString(on ? "ON" : "OFF", knobX + knobW * 0.5f, y + 2.2f, 5.8f, 0xFFFFFFFF);
         int textMax = Math.max(12, (int) ((maxW - TOGGLE_W - 6.0f) / 3.1f));
         ComFont.regular().drawString(truncate(label, textMax), x + TOGGLE_W + 5.0f, y + 1.7f, 6.5f, hover ? 0xFFFFFFFF : 0xFFE3E8F0);
     }
@@ -468,7 +468,7 @@ public final class ComSettingsRenderer {
         int border = flashed ? 0x60FFFFFF : 0x30FFFFFF;
         ComGL.drawRoundedRect(x, y, APPLY_W, APPLY_H, 2.5f, bg);
         ComGL.drawRoundedOutline(x, y, APPLY_W, APPLY_H, 2.5f, 0.7f, border);
-        ComFont.semibold().drawCenteredString(flashed ? "APPLIED" : "APPLY TO ALL", x + APPLY_W * 0.5f, y + 2.5f, 5.4f, 0xFFFFFFFF);
+        ComFont.bold().drawCenteredString(flashed ? "APPLIED" : "APPLY TO ALL", x + APPLY_W * 0.5f, y + 2.5f, 5.4f, 0xFFFFFFFF);
     }
 
     private static boolean clickRow(SettingRow row, float x, float y, float w, float h, int mx, int my) {

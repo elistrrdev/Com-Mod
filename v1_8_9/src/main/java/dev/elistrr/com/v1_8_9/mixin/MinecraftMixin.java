@@ -127,6 +127,13 @@ public abstract class MinecraftMixin {
             ComDebug.log("1.8.9 F11 vanilla fullscreen (borderless disabled)");
             return;
         }
+        if (!Display.isActive()) {
+            StackTraceElement[] st = Thread.currentThread().getStackTrace();
+            String caller = st.length > 3 ? st[3].toString() : "unknown";
+            ComDebug.log("1.8.9 ignored unfocused toggleFullscreen caller=" + caller);
+            ci.cancel();
+            return;
+        }
         try {
             ensureReflect();
             boolean nextFs = !fFullscreen.getBoolean(this);

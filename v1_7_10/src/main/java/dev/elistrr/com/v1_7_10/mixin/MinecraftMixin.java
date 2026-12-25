@@ -110,7 +110,18 @@ public abstract class MinecraftMixin {
                 boolean wantFs = ComRuntime.getProfiles().getActiveProfile().settings.borderlessFullscreen
                     && (Display.isFullscreen() || fFullscreen.getBoolean(this) || "true".equalsIgnoreCase(System.getProperty("org.lwjgl.opengl.Window.undecorated")));
                 if (wantFs) {
-                    applyBorderless(this, true);
+                    DisplayMode dm = Display.getDesktopDisplayMode();
+                    boolean alreadyClean = !Display.isFullscreen()
+                        && Display.getWidth() == dm.getWidth()
+                        && Display.getHeight() == dm.getHeight()
+                        && Display.getX() == 0
+                        && Display.getY() == 0;
+                    if (alreadyClean) {
+                        fFullscreen.setBoolean(this, true);
+                        ComDebug.log("1.7.10 startup already clean borderless " + dm.getWidth() + "x" + dm.getHeight());
+                    } else {
+                        applyBorderless(this, true);
+                    }
                 }
             }
             boolean active = Display.isActive();
@@ -139,6 +150,13 @@ public abstract class MinecraftMixin {
     private void comToggleFullscreen(CallbackInfo ci) {
         if (!ComRuntime.getProfiles().getActiveProfile().settings.borderlessFullscreen) {
             ComDebug.log("1.7.10 F11 vanilla fullscreen (borderless disabled)");
+            return;
+        }
+        if (!Display.isActive()) {
+            StackTraceElement[] st = Thread.currentThread().getStackTrace();
+            String caller = st.length > 3 ? st[3].toString() : "unknown";
+            ComDebug.log("1.7.10 ignored unfocused toggleFullscreen caller=" + caller);
+            ci.cancel();
             return;
         }
         try {

@@ -73,7 +73,7 @@ public final class ComModGuiRenderer {
         ComGL.drawRect(p.x, p.y + HEADER_H, p.w, 0.8f, 0x24FFFFFF);
 
         ComGL.drawLogo(p.x + 15.0f, p.y + HEADER_H * 0.5f, 11.0f, 0xFFFFFFFF);
-        ComFont.semibold().drawString("COM CLIENT", p.x + 26.0f, p.y + (HEADER_H - 10.0f) * 0.5f, 10.0f, 0xFFFFFFFF);
+        ComFont.bold().drawString("COM CLIENT", p.x + 26.0f, p.y + (HEADER_H - 10.0f) * 0.5f, 10.0f, 0xFFFFFFFF);
         drawHeaderTab(p.tabModsX, p.tabY, p.tabW, p.tabH, "MODS", view == ComGuiState.View.MODS || view == ComGuiState.View.MODULE_SETTINGS, false, mx, my);
         drawHeaderTab(p.tabSettingsX, p.tabY, p.tabW, p.tabH, "SETTINGS", view == ComGuiState.View.SETTINGS, false, mx, my);
         drawHeaderTab(p.tabWaypointsX, p.tabY, p.tabWaypointsW, p.tabH, "WAYPOINTS", false, true, mx, my);
@@ -102,7 +102,7 @@ public final class ComModGuiRenderer {
         int fg = disabled ? 0x66A8B0BE : (active ? 0xFFFFFFFF : (hover ? 0xFFEAEFF7 : 0xFFB8C0CE));
         ComGL.drawRoundedRect(x, y, w, h, 3.0f, bg);
         ComGL.drawRoundedOutline(x, y, w, h, 3.0f, 0.7f, active ? 0x55FFFFFF : 0x22FFFFFF);
-        ComFont.medium().drawCenteredString(label, x + w * 0.5f, y + (h - 7.5f) * 0.5f, 7.5f, fg);
+        ComFont.semibold().drawCenteredString(label, x + w * 0.5f, y + (h - 7.5f) * 0.5f, 7.5f, fg);
     }
 
     private static void drawSidebar(Panel p, int mx, int my) {
@@ -124,11 +124,8 @@ public final class ComModGuiRenderer {
             if (bg != 0) {
                 ComGL.drawRoundedRect(p.x + 5.0f, py, SIDEBAR_W - 10.0f, 16.0f, 2.5f, bg);
             }
-            if (isActive) {
-                ComGL.drawRect(p.x + 5.0f, py + 3.0f, 2.0f, 10.0f, ComConstants.COLOR_ACCENT);
-            }
             String text = (renamingProfileIdx == i) ? (renameBuffer + "_") : prof.name;
-            ComFont.medium().drawString(truncate(text, 13), p.x + 11.0f, py + 4.2f, 7.5f, isActive ? 0xFFFFFFFF : 0xFFC5CCD8);
+            (isActive ? ComFont.semibold() : ComFont.medium()).drawString(truncate(text, 13), p.x + 11.0f, py + 4.2f, 7.5f, isActive ? 0xFFFFFFFF : 0xFFC5CCD8);
 
             float pencilX = p.x + SIDEBAR_W - 15.0f;
             float pencilY = py + 4.0f;
@@ -156,7 +153,7 @@ public final class ComModGuiRenderer {
         int border = accent ? 0x60FFFFFF : 0x26FFFFFF;
         ComGL.drawRoundedRect(x, y, w, h, 2.5f, bg);
         ComGL.drawRoundedOutline(x, y, w, h, 2.5f, 0.7f, border);
-        ComFont.medium().drawCenteredString(label, x + w * 0.5f, y + (h - 6.8f) * 0.5f, 6.8f, accent ? 0xFFFFFFFF : (hover ? 0xFFFFFFFF : 0xFFCDD4E0));
+        ComFont.semibold().drawCenteredString(label, x + w * 0.5f, y + (h - 6.8f) * 0.5f, 6.8f, accent ? 0xFFFFFFFF : (hover ? 0xFFFFFFFF : 0xFFCDD4E0));
     }
 
     private static void drawModsTab(Panel p, float scaledW, float scaledH, int displayW, int displayH, int mx, int my) {
@@ -170,7 +167,7 @@ public final class ComModGuiRenderer {
             boolean hover = hit(mx, my, cx, py, cw, 14.0f);
             int bg = active ? ComConstants.COLOR_ACCENT : (hover ? 0xFF566B8E : 0xFF41516C);
             ComGL.drawRoundedRect(cx, py, cw, 14.0f, 2.5f, bg);
-            ComFont.medium().drawCenteredString(cat.getLabel(), cx + cw * 0.5f, py + 3.4f, 7.2f, 0xFFFFFFFF);
+            ComFont.semibold().drawCenteredString(cat.getLabel(), cx + cw * 0.5f, py + 3.4f, 7.2f, 0xFFFFFFFF);
             cx += cw + 4.0f;
         }
 
@@ -264,14 +261,14 @@ public final class ComModGuiRenderer {
         ComGL.drawRect(x, optY, w, 14.0f, hoverOpt ? 0xE0474F5C : 0xC0323740);
         ComGL.drawRect(x, optY, w, 0.5f, 0x28FFFFFF);
         ComGL.drawRect(x + w - 16.0f, optY, 0.5f, 14.0f, 0x28FFFFFF);
-        ComFont.medium().drawCenteredString("OPTIONS", x + (w - 16.0f) * 0.5f, optY + 3.4f, 6.8f, 0xFFFFFFFF);
+        ComFont.semibold().drawCenteredString("OPTIONS", x + (w - 16.0f) * 0.5f, optY + 3.4f, 6.8f, 0xFFFFFFFF);
         ComGL.drawGearIcon(x + w - 8.0f, optY + 7.0f, 3.4f, hoverOpt ? 0xFFFFFFFF : 0xFFDCE2EC);
 
         int togBg = enabled
             ? (hoverTog ? 0xFF4AD07F : ComConstants.COLOR_ENABLED)
             : (hoverTog ? 0xFFDE4E68 : ComConstants.COLOR_DISABLED);
         ComGL.drawRoundedRectCorners(x, togY, w, 14.0f, 0.0f, 0.0f, 3.5f, 3.5f, togBg);
-        ComFont.semibold().drawCenteredString(enabled ? "ENABLED" : "DISABLED", x + w * 0.5f, togY + 3.2f, 6.8f, 0xFFFFFFFF);
+        ComFont.bold().drawCenteredString(enabled ? "ENABLED" : "DISABLED", x + w * 0.5f, togY + 3.2f, 6.8f, 0xFFFFFFFF);
 
         ComGL.drawRoundedOutline(x, y, w, h, 3.5f, 0.45f, 0x32FFFFFF);
     }
@@ -309,7 +306,7 @@ public final class ComModGuiRenderer {
 
         String title = meta != null ? meta.getName().toUpperCase() : "MODULE";
         String desc = meta != null ? meta.getDescription() : "";
-        ComFont.semibold().drawString(title, px + 22.0f, py + 2.5f, 9.5f, 0xFFFFFFFF);
+        ComFont.bold().drawString(title, px + 22.0f, py + 2.5f, 9.5f, 0xFFFFFFFF);
         ComFont.regular().drawString(desc, px + 2.0f, py + 20.0f, 7.2f, 0xFFB0B8C8);
 
         boolean enabled = meta != null && ComRuntime.isModuleEnabled(meta.getId());
