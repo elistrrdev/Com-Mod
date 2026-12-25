@@ -13,12 +13,12 @@ import java.io.InputStream;
 public final class ComFont {
     private static final int FIRST_CHAR = 32;
     private static final int LAST_CHAR = 126;
-    private static final int ATLAS_WIDTH = 512;
-    private static final int ATLAS_HEIGHT = 512;
+    private static final int ATLAS_WIDTH = 1024;
+    private static final int ATLAS_HEIGHT = 1024;
 
-    private static final ComFont REGULAR = new ComFont("/assets/com/fonts/DMSans-Regular.ttf", 26.0f);
-    private static final ComFont MEDIUM = new ComFont("/assets/com/fonts/DMSans-Medium.ttf", 26.0f);
-    private static final ComFont SEMIBOLD = new ComFont("/assets/com/fonts/DMSans-SemiBold.ttf", 28.0f);
+    private static final ComFont REGULAR = new ComFont("/assets/com/fonts/DMSans-Regular.ttf", 52.0f);
+    private static final ComFont MEDIUM = new ComFont("/assets/com/fonts/DMSans-Medium.ttf", 52.0f);
+    private static final ComFont SEMIBOLD = new ComFont("/assets/com/fonts/DMSans-SemiBold.ttf", 56.0f);
 
     private final String resourcePath;
     private final float baseSize;
@@ -69,13 +69,15 @@ public final class ComFont {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
 
         FontMetrics fm = g.getFontMetrics();
         int ascent = fm.getAscent();
         int charH = fm.getHeight();
         lineHeight = charH;
 
-        int pad = 4;
+        int pad = 8;
         int curX = pad;
         int curY = pad;
         for (int c = FIRST_CHAR; c <= LAST_CHAR; c++) {
@@ -126,11 +128,13 @@ public final class ComFont {
             return;
         }
         float scale = pixelHeight / lineHeight;
+        float ps = Math.max(1.0f, ComGL.getPixelScale());
+        float penX = Math.round(x * ps) / ps;
+        float drawY = Math.round(y * ps) / ps;
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, textureId);
         ComGL.color(argb);
         GL11.glBegin(GL11.GL_QUADS);
-        float penX = x;
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
             if (c < FIRST_CHAR || c > LAST_CHAR) {
@@ -140,13 +144,13 @@ public final class ComFont {
             float gw = glyph.w * scale;
             float gh = glyph.h * scale;
             GL11.glTexCoord2f(glyph.u0, glyph.v0);
-            GL11.glVertex2f(penX, y);
+            GL11.glVertex2f(penX, drawY);
             GL11.glTexCoord2f(glyph.u0, glyph.v1);
-            GL11.glVertex2f(penX, y + gh);
+            GL11.glVertex2f(penX, drawY + gh);
             GL11.glTexCoord2f(glyph.u1, glyph.v1);
-            GL11.glVertex2f(penX + gw, y + gh);
+            GL11.glVertex2f(penX + gw, drawY + gh);
             GL11.glTexCoord2f(glyph.u1, glyph.v0);
-            GL11.glVertex2f(penX + gw, y);
+            GL11.glVertex2f(penX + gw, drawY);
             penX += gw;
         }
         GL11.glEnd();

@@ -128,7 +128,7 @@ public final class ComSettingsRenderer {
         }
     }
 
-    public static void render(float x, float y, float w, float h, int scaledW, int scaledH, int displayW, int displayH, int mx, int my) {
+    public static void render(float x, float y, float w, float h, float scaledW, float scaledH, int displayW, int displayH, int mx, int my) {
         ComSettings s = ComRuntime.getProfiles().getActiveProfile().settings;
         updateMomentum(s);
         drawToolbar(x, y, w, mx, my);
@@ -141,7 +141,7 @@ public final class ComSettingsRenderer {
         maxScrollY = Math.max(0.0f, totalH - listH + 4.0f);
         scrollY = clamp(scrollY, 0.0f, maxScrollY);
 
-        ComGL.enableScissor(x, listY, w, listH, scaledW, scaledH, displayW, displayH);
+        ComGL.enableScissorF(x, listY, w, listH, scaledW, scaledH, displayW, displayH);
 
         float curY = listY - scrollY;
         boolean inClip = my >= listY && my <= listY + listH;

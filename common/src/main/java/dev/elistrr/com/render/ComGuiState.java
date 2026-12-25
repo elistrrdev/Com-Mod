@@ -68,21 +68,21 @@ public final class ComGuiState {
         }
     }
 
-    public static boolean mouseClicked(int scaledW, int scaledH, int mouseX, int mouseY, int button) {
+    public static boolean mouseClicked(int scaledW, int scaledH, int displayW, int displayH, int mouseX, int mouseY, int button) {
         if (view == View.HUD_EDITOR) {
             ComHudEditorRenderer.mouseClicked(scaledW, scaledH, mouseX, mouseY, button);
             return false;
         }
         if (view == View.MODS || view == View.SETTINGS || view == View.MODULE_SETTINGS) {
-            if (button == 0 && ComModGuiRenderer.isCloseButtonHit(scaledW, scaledH, mouseX, mouseY)) {
+            if (button == 0 && ComModGuiRenderer.isCloseButtonHit(scaledW, scaledH, displayW, displayH, mouseX, mouseY)) {
                 return true;
             }
-            ComModGuiRenderer.mouseClicked(scaledW, scaledH, mouseX, mouseY, button);
+            ComModGuiRenderer.mouseClicked(scaledW, scaledH, displayW, displayH, mouseX, mouseY, button);
         }
         return false;
     }
 
-    public static void mouseDragged(int scaledW, int scaledH, int mouseX, int mouseY, int button) {
+    public static void mouseDragged(int scaledW, int scaledH, int displayW, int displayH, int mouseX, int mouseY, int button) {
         if (view == View.HUD_EDITOR) {
             ComHudEditorRenderer.mouseDragged(scaledW, scaledH, mouseX, mouseY, button);
         }

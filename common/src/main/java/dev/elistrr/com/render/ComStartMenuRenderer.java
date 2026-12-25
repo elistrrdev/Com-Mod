@@ -27,23 +27,29 @@ public final class ComStartMenuRenderer {
         int mouseY,
         String username
     ) {
-        ComGL.beginOverlay(scaledW, scaledH);
-        ComGL.blurCurrentFramebuffer(displayW, displayH, scaledW, scaledH);
-        ComGL.drawRect(0.0f, 0.0f, scaledW, scaledH, 0x380E1014);
+        float uiScale = computeUiScale(displayH);
+        float uiW = displayW > 0 ? (displayW / uiScale) : scaledW;
+        float uiH = displayH > 0 ? (displayH / uiScale) : scaledH;
+        float mx = scaledW > 0 ? (mouseX * uiW / scaledW) : mouseX;
+        float my = scaledH > 0 ? (mouseY * uiH / scaledH) : mouseY;
+
+        ComGL.beginOverlayF(uiW, uiH, displayW, displayH);
+        ComGL.blurCurrentFramebufferF(displayW, displayH, uiW, uiH);
+        ComGL.drawRect(0.0f, 0.0f, uiW, uiH, 0x380E1014);
 
         float gapDeg = RingAnimator.getGapAngleDegrees(System.currentTimeMillis());
-        Layout l = computeLayout(scaledW, scaledH);
+        Layout l = computeLayout(uiW, uiH);
 
-        ComGL.drawRect(0.0f, 0.0f, scaledW, TOP_BAR_H, 0xBC101216);
-        ComGL.drawRect(0.0f, TOP_BAR_H, scaledW, 1.0f, 0x22FFFFFF);
+        ComGL.drawRect(0.0f, 0.0f, uiW, TOP_BAR_H, 0xBC101216);
+        ComGL.drawRect(0.0f, TOP_BAR_H, uiW, 1.0f, 0x22FFFFFF);
 
         float smallCx = 16.0f;
         float smallCy = TOP_BAR_H * 0.5f;
-        ComGL.drawOscillatingRing(smallCx, smallCy, 8.2f, 1.3f, gapDeg, ComConstants.COLOR_ACCENT);
+        ComGL.drawOscillatingRing(smallCx, smallCy, 8.2f, 1.3f, 0.0f, ComConstants.COLOR_ACCENT);
         ComGL.drawLogo(smallCx, smallCy, 10.5f, ComConstants.COLOR_ACCENT);
         ComFont.semibold().drawString(ComConstants.NAME, 29.0f, (TOP_BAR_H - 12.0f) * 0.5f, 12.0f, 0xFFFFFFFF);
 
-        boolean hoverOptions = hit(mouseX, mouseY, l.optionsX, l.optionsY, l.optionsW, l.optionsH);
+        boolean hoverOptions = hit(mx, my, l.optionsX, l.optionsY, l.optionsW, l.optionsH);
         if (hoverOptions) {
             ComGL.drawRoundedRect(l.optionsX, l.optionsY, l.optionsW, l.optionsH, 3.0f, 0x26FFFFFF);
         }
@@ -79,10 +85,10 @@ public final class ComStartMenuRenderer {
             0xFFF0F2F5
         );
 
-        boolean hoverClose = hit(mouseX, mouseY, l.closeX, l.closeY, l.closeW, l.closeH);
+        boolean hoverClose = hit(mx, my, l.closeX, l.closeY, l.closeW, l.closeH);
         ComGL.drawRoundedRect(l.closeX, l.closeY, l.closeW, l.closeH, 2.5f, hoverClose ? 0xE6C23B52 : 0xC825282E);
         ComGL.drawRoundedOutline(l.closeX, l.closeY, l.closeW, l.closeH, 2.5f, 0.8f, hoverClose ? 0x80FFFFFF : 0x33FFFFFF);
-        ComGL.drawCloseIcon(l.closeX + l.closeW * 0.5f, l.closeY + l.closeH * 0.5f, 3.3f, 1.5f, 0xFFFFFFFF);
+        ComGL.drawCloseIcon(l.closeX + l.closeW * 0.5f, l.closeY + l.closeH * 0.5f, 3.2f, 1.25f, 0xFFFFFFFF);
 
         ComGL.drawRect(l.cardX, l.cardY, l.cardW, l.cardH, 0x521B1E23);
 
@@ -91,18 +97,18 @@ public final class ComStartMenuRenderer {
         ComGL.drawOscillatingRing(logoCx, logoCy, 32.0f, 3.0f, gapDeg, ComConstants.COLOR_ACCENT);
         ComGL.drawLogo(logoCx, logoCy, 42.0f, ComConstants.COLOR_ACCENT);
 
-        drawCenterButton(l.spX, l.spY, l.spW, l.spH, "SINGLEPLAYER", hit(mouseX, mouseY, l.spX, l.spY, l.spW, l.spH));
-        drawCenterButton(l.mpX, l.mpY, l.mpW, l.mpH, "MULTIPLAYER", hit(mouseX, mouseY, l.mpX, l.mpY, l.mpW, l.mpH));
+        drawCenterButton(l.spX, l.spY, l.spW, l.spH, "SINGLEPLAYER", hit(mx, my, l.spX, l.spY, l.spW, l.spH));
+        drawCenterButton(l.mpX, l.mpY, l.mpW, l.mpH, "MULTIPLAYER", hit(mx, my, l.mpX, l.mpY, l.mpW, l.mpH));
 
         String modVer = System.getProperty("com.mod.version");
         if (modVer == null || modVer.trim().isEmpty()) {
             modVer = ComConstants.VERSION;
         }
         String leftFooter = ComConstants.NAME + " (" + modVer + ")";
-        ComFont.medium().drawString(leftFooter, 6.0f, scaledH - 13.0f, 9.0f, 0xE0FFFFFF);
-        ComFont.medium().drawRightString(ComConstants.COPYRIGHT_LINE, scaledW - 6.0f, scaledH - 13.0f, 9.0f, 0xE0FFFFFF);
+        ComFont.medium().drawString(leftFooter, 6.0f, uiH - 13.0f, 9.0f, 0xE0FFFFFF);
+        ComFont.medium().drawRightString(ComConstants.COPYRIGHT_LINE, uiW - 6.0f, uiH - 13.0f, 9.0f, 0xE0FFFFFF);
 
-        boolean hoverLang = hit(mouseX, mouseY, l.langX, l.langY, l.langW, l.langH);
+        boolean hoverLang = hit(mx, my, l.langX, l.langY, l.langW, l.langH);
         ComGL.drawRoundedRect(l.langX, l.langY, l.langW, l.langH, 2.5f, hoverLang ? 0xD8353941 : 0x80202329);
         ComGL.drawGlobeIcon(l.langX + l.langW * 0.5f, l.langY + l.langH * 0.5f, 5.2f, 1.0f, hoverLang ? 0xFFFFFFFF : 0xDDE5E8EE);
 
@@ -123,34 +129,46 @@ public final class ComStartMenuRenderer {
         );
     }
 
-    public static Action handleClick(int scaledW, int scaledH, int mouseX, int mouseY, int button) {
+    public static Action handleClick(int scaledW, int scaledH, int displayW, int displayH, int mouseX, int mouseY, int button) {
         if (button != 0) {
             return Action.NONE;
         }
-        Layout l = computeLayout(scaledW, scaledH);
-        if (hit(mouseX, mouseY, l.spX, l.spY, l.spW, l.spH)) {
+        float uiScale = computeUiScale(displayH);
+        float uiW = displayW > 0 ? (displayW / uiScale) : scaledW;
+        float uiH = displayH > 0 ? (displayH / uiScale) : scaledH;
+        float mx = scaledW > 0 ? (mouseX * uiW / scaledW) : mouseX;
+        float my = scaledH > 0 ? (mouseY * uiH / scaledH) : mouseY;
+        Layout l = computeLayout(uiW, uiH);
+        if (hit(mx, my, l.spX, l.spY, l.spW, l.spH)) {
             return Action.SINGLEPLAYER;
         }
-        if (hit(mouseX, mouseY, l.mpX, l.mpY, l.mpW, l.mpH)) {
+        if (hit(mx, my, l.mpX, l.mpY, l.mpW, l.mpH)) {
             return Action.MULTIPLAYER;
         }
-        if (hit(mouseX, mouseY, l.optionsX, l.optionsY, l.optionsW, l.optionsH)) {
+        if (hit(mx, my, l.optionsX, l.optionsY, l.optionsW, l.optionsH)) {
             return Action.OPTIONS;
         }
-        if (hit(mouseX, mouseY, l.langX, l.langY, l.langW, l.langH)) {
+        if (hit(mx, my, l.langX, l.langY, l.langW, l.langH)) {
             return Action.LANGUAGE;
         }
-        if (hit(mouseX, mouseY, l.closeX, l.closeY, l.closeW, l.closeH)) {
+        if (hit(mx, my, l.closeX, l.closeY, l.closeW, l.closeH)) {
             return Action.QUIT;
         }
         return Action.NONE;
     }
 
-    private static boolean hit(int mx, int my, float x, float y, float w, float h) {
+    private static float computeUiScale(int displayH) {
+        if (displayH >= 400) {
+            return 2.0f;
+        }
+        return Math.max(1.0f, displayH / 360.0f);
+    }
+
+    private static boolean hit(float mx, float my, float x, float y, float w, float h) {
         return mx >= x && mx <= x + w && my >= y && my <= y + h;
     }
 
-    private static Layout computeLayout(int scaledW, int scaledH) {
+    private static Layout computeLayout(float scaledW, float scaledH) {
         float cardW = 166.0f;
         float cardH = 158.0f;
         float cardX = (scaledW - cardW) * 0.5f;

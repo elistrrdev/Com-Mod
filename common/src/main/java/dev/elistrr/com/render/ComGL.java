@@ -23,8 +23,17 @@ public final class ComGL {
     private static ByteBuffer blurSmallBuf = null;
     private static ByteBuffer blurPassBuf = null;
     private static int blurScreenCap = 0;
+    private static float currentPixelScale = 2.0f;
 
     private ComGL() {
+    }
+
+    public static float getPixelScale() {
+        return currentPixelScale;
+    }
+
+    private static float aaFeather() {
+        return Math.max(0.25f, Math.min(1.25f, 1.0f / Math.max(0.5f, currentPixelScale)));
     }
 
     public static void color(int argb) {
@@ -35,12 +44,25 @@ public final class ComGL {
         GL11.glColor4f(r, g, b, a);
     }
 
+    private static void colorAlphaScale(int argb, float alphaMul) {
+        float a = (((argb >>> 24) & 0xFF) / 255.0f) * alphaMul;
+        float r = ((argb >>> 16) & 0xFF) / 255.0f;
+        float g = ((argb >>> 8) & 0xFF) / 255.0f;
+        float b = (argb & 0xFF) / 255.0f;
+        GL11.glColor4f(r, g, b, a);
+    }
+
     public static void beginOverlay(int scaledWidth, int scaledHeight) {
+        beginOverlayF(scaledWidth, scaledHeight, scaledWidth * 2, scaledHeight * 2);
+    }
+
+    public static void beginOverlayF(float orthoWidth, float orthoHeight, int displayWidth, int displayHeight) {
+        currentPixelScale = (orthoWidth > 0.0f && displayWidth > 0) ? (displayWidth / orthoWidth) : 2.0f;
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glMatrixMode(GL11.GL_PROJECTION);
         GL11.glPushMatrix();
         GL11.glLoadIdentity();
-        GL11.glOrtho(0.0, scaledWidth, scaledHeight, 0.0, -1000.0, 1000.0);
+        GL11.glOrtho(0.0, orthoWidth, orthoHeight, 0.0, -1000.0, 1000.0);
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPushMatrix();
         GL11.glLoadIdentity();
@@ -62,7 +84,11 @@ public final class ComGL {
     }
 
     public static void blurCurrentFramebuffer(int displayWidth, int displayHeight, int scaledWidth, int scaledHeight) {
-        if (displayWidth <= 0 || displayHeight <= 0 || scaledWidth <= 0 || scaledHeight <= 0) {
+        blurCurrentFramebufferF(displayWidth, displayHeight, scaledWidth, scaledHeight);
+    }
+
+    public static void blurCurrentFramebufferF(int displayWidth, int displayHeight, float scaledWidth, float scaledHeight) {
+        if (displayWidth <= 0 || displayHeight <= 0 || scaledWidth <= 0.0f || scaledHeight <= 0.0f) {
             return;
         }
         int copyW = Math.max(64, Math.min(256, displayWidth / 4));
@@ -96,8 +122,10 @@ public final class ComGL {
         blurScreenBuf.clear();
         int boundFbo = GL11.glGetInteger(0x8CA6);
         GL11.glReadBuffer(boundFbo == 0 ? GL11.GL_BACK : 0x8CE0);
+        GL11.glPushClientAttrib(GL11.GL_CLIENT_PIXEL_STORE_BIT);
         GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 1);
         GL11.glReadPixels(0, 0, displayWidth, displayHeight, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, blurScreenBuf);
+        GL11.glPopClientAttrib();
 
         for (int y = 0; y < copyH; y++) {
             int sy = (int) ((long) y * displayHeight / copyH);
@@ -129,8 +157,10 @@ public final class ComGL {
 
         blurSmallBuf.position(0);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, blurTextureId);
+        GL11.glPushClientAttrib(GL11.GL_CLIENT_PIXEL_STORE_BIT);
         GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
         GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, copyW, copyH, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, blurSmallBuf);
+        GL11.glPopClientAttrib();
 
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
@@ -219,45 +249,110 @@ public final class ComGL {
     }
 
     public static void drawRoundedRect(float x, float y, float w, float h, float radius, int argb) {
+        if (w <= 0.0f || h <= 0.0f) {
+            return;
+        }
         float r = Math.min(radius, Math.min(w, h) * 0.5f);
         GL11.glDisable(GL11.GL_TEXTURE_2D);
-        color(argb);
-        if (r <= 0.5f) {
+        if (r <= 0.35f) {
             drawRect(x, y, w, h, argb);
             return;
         }
-        int seg = 10;
+        float aa = aaFeather();
+        int seg = Math.max(12, Math.min(24, (int) Math.ceil(r * currentPixelScale * 0.8f)));
+        int count = (seg + 1) * 4;
+        float[] px = new float[count];
+        float[] py = new float[count];
+        float[] nx = new float[count];
+        float[] ny = new float[count];
+        int idx = 0;
+        idx = fillCornerPoints(px, py, nx, ny, idx, x + w - r, y + r, r, -90.0f, 0.0f, seg);
+        idx = fillCornerPoints(px, py, nx, ny, idx, x + w - r, y + h - r, r, 0.0f, 90.0f, seg);
+        idx = fillCornerPoints(px, py, nx, ny, idx, x + r, y + h - r, r, 90.0f, 180.0f, seg);
+        fillCornerPoints(px, py, nx, ny, idx, x + r, y + r, r, 180.0f, 270.0f, seg);
+
+        color(argb);
         GL11.glBegin(GL11.GL_TRIANGLE_FAN);
         GL11.glVertex2f(x + w * 0.5f, y + h * 0.5f);
-        addCorner(x + w - r, y + r, r, -90.0f, 0.0f, seg);
-        addCorner(x + w - r, y + h - r, r, 0.0f, 90.0f, seg);
-        addCorner(x + r, y + h - r, r, 90.0f, 180.0f, seg);
-        addCorner(x + r, y + r, r, 180.0f, 270.0f, seg);
-        GL11.glVertex2f(x + w - r, y);
+        for (int i = 0; i < count; i++) {
+            GL11.glVertex2f(px[i], py[i]);
+        }
+        GL11.glVertex2f(px[0], py[0]);
+        GL11.glEnd();
+
+        GL11.glBegin(GL11.GL_QUAD_STRIP);
+        for (int i = 0; i <= count; i++) {
+            int k = i % count;
+            color(argb);
+            GL11.glVertex2f(px[k], py[k]);
+            colorAlphaScale(argb, 0.0f);
+            GL11.glVertex2f(px[k] + nx[k] * aa, py[k] + ny[k] * aa);
+        }
         GL11.glEnd();
     }
 
     public static void drawRoundedOutline(float x, float y, float w, float h, float radius, float lineWidth, int argb) {
+        if (w <= 0.0f || h <= 0.0f || lineWidth <= 0.0f) {
+            return;
+        }
         float r = Math.min(radius, Math.min(w, h) * 0.5f);
+        float half = lineWidth * 0.5f;
+        float aa = aaFeather();
         GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glLineWidth(lineWidth);
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
-        color(argb);
-        int seg = 10;
-        GL11.glBegin(GL11.GL_LINE_LOOP);
-        addCorner(x + w - r, y + r, r, -90.0f, 0.0f, seg);
-        addCorner(x + w - r, y + h - r, r, 0.0f, 90.0f, seg);
-        addCorner(x + r, y + h - r, r, 90.0f, 180.0f, seg);
-        addCorner(x + r, y + r, r, 180.0f, 270.0f, seg);
+        int seg = Math.max(10, Math.min(24, (int) Math.ceil(Math.max(1.0f, r) * currentPixelScale * 0.8f)));
+        int count = (seg + 1) * 4;
+        float[] px = new float[count];
+        float[] py = new float[count];
+        float[] nx = new float[count];
+        float[] ny = new float[count];
+        int idx = 0;
+        idx = fillCornerPoints(px, py, nx, ny, idx, x + w - r, y + r, r, -90.0f, 0.0f, seg);
+        idx = fillCornerPoints(px, py, nx, ny, idx, x + w - r, y + h - r, r, 0.0f, 90.0f, seg);
+        idx = fillCornerPoints(px, py, nx, ny, idx, x + r, y + h - r, r, 90.0f, 180.0f, seg);
+        fillCornerPoints(px, py, nx, ny, idx, x + r, y + r, r, 180.0f, 270.0f, seg);
+
+        GL11.glBegin(GL11.GL_QUAD_STRIP);
+        for (int i = 0; i <= count; i++) {
+            int k = i % count;
+            colorAlphaScale(argb, 0.0f);
+            GL11.glVertex2f(px[k] + nx[k] * (half + aa), py[k] + ny[k] * (half + aa));
+            color(argb);
+            GL11.glVertex2f(px[k] + nx[k] * half, py[k] + ny[k] * half);
+        }
         GL11.glEnd();
-        GL11.glDisable(GL11.GL_LINE_SMOOTH);
+
+        GL11.glBegin(GL11.GL_QUAD_STRIP);
+        for (int i = 0; i <= count; i++) {
+            int k = i % count;
+            color(argb);
+            GL11.glVertex2f(px[k] + nx[k] * half, py[k] + ny[k] * half);
+            GL11.glVertex2f(px[k] - nx[k] * half, py[k] - ny[k] * half);
+        }
+        GL11.glEnd();
+
+        GL11.glBegin(GL11.GL_QUAD_STRIP);
+        for (int i = 0; i <= count; i++) {
+            int k = i % count;
+            color(argb);
+            GL11.glVertex2f(px[k] - nx[k] * half, py[k] - ny[k] * half);
+            colorAlphaScale(argb, 0.0f);
+            GL11.glVertex2f(px[k] - nx[k] * (half + aa), py[k] - ny[k] * (half + aa));
+        }
+        GL11.glEnd();
     }
 
-    private static void addCorner(float cx, float cy, float r, float startDeg, float endDeg, int seg) {
+    private static int fillCornerPoints(float[] px, float[] py, float[] nx, float[] ny, int idx, float cx, float cy, float r, float startDeg, float endDeg, int seg) {
         for (int i = 0; i <= seg; i++) {
             double rad = Math.toRadians(startDeg + (endDeg - startDeg) * i / seg);
-            GL11.glVertex2f((float) (cx + Math.cos(rad) * r), (float) (cy + Math.sin(rad) * r));
+            float cos = (float) Math.cos(rad);
+            float sin = (float) Math.sin(rad);
+            px[idx] = cx + cos * r;
+            py[idx] = cy + sin * r;
+            nx[idx] = cos;
+            ny[idx] = sin;
+            idx++;
         }
+        return idx;
     }
 
     public static void drawOscillatingRing(float cx, float cy, float radius, float thickness, float gapCenterDeg, int argb) {
@@ -270,34 +365,95 @@ public final class ComGL {
     }
 
     public static void drawArc(float cx, float cy, float radius, float thickness, float startDeg, float sweepDeg, int argb) {
-        int steps = Math.max(16, (int) (Math.abs(sweepDeg) * 0.6f));
-        float inner = radius - thickness * 0.5f;
+        int steps = Math.max(48, (int) Math.ceil(Math.abs(sweepDeg) * 1.5f));
+        float inner = Math.max(0.0f, radius - thickness * 0.5f);
         float outer = radius + thickness * 0.5f;
+        float aa = aaFeather();
+        float innerFade = Math.max(0.0f, inner - aa);
+        float outerFade = outer + aa;
         GL11.glDisable(GL11.GL_TEXTURE_2D);
-        color(argb);
-        GL11.glBegin(GL11.GL_QUAD_STRIP);
+
+        float[] cos = new float[steps + 1];
+        float[] sin = new float[steps + 1];
         for (int i = 0; i <= steps; i++) {
             double rad = Math.toRadians(startDeg + sweepDeg * i / steps);
-            float cos = (float) Math.cos(rad);
-            float sin = (float) Math.sin(rad);
-            GL11.glVertex2f(cx + cos * outer, cy + sin * outer);
-            GL11.glVertex2f(cx + cos * inner, cy + sin * inner);
+            cos[i] = (float) Math.cos(rad);
+            sin[i] = (float) Math.sin(rad);
+        }
+
+        GL11.glBegin(GL11.GL_QUAD_STRIP);
+        for (int i = 0; i <= steps; i++) {
+            colorAlphaScale(argb, 0.0f);
+            GL11.glVertex2f(cx + cos[i] * outerFade, cy + sin[i] * outerFade);
+            color(argb);
+            GL11.glVertex2f(cx + cos[i] * outer, cy + sin[i] * outer);
+        }
+        GL11.glEnd();
+
+        GL11.glBegin(GL11.GL_QUAD_STRIP);
+        color(argb);
+        for (int i = 0; i <= steps; i++) {
+            GL11.glVertex2f(cx + cos[i] * outer, cy + sin[i] * outer);
+            GL11.glVertex2f(cx + cos[i] * inner, cy + sin[i] * inner);
+        }
+        GL11.glEnd();
+
+        GL11.glBegin(GL11.GL_QUAD_STRIP);
+        for (int i = 0; i <= steps; i++) {
+            color(argb);
+            GL11.glVertex2f(cx + cos[i] * inner, cy + sin[i] * inner);
+            colorAlphaScale(argb, 0.0f);
+            GL11.glVertex2f(cx + cos[i] * innerFade, cy + sin[i] * innerFade);
         }
         GL11.glEnd();
     }
 
     public static void drawCloseIcon(float cx, float cy, float halfSize, float thickness, int argb) {
         GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glLineWidth(thickness);
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
+        float diag = (float) (halfSize * Math.sqrt(2.0));
+        float halfT = Math.max(0.35f, thickness * 0.42f);
+        drawRotatedBarAA(cx, cy, diag, halfT, 0.70710677f, 0.70710677f, argb);
+        drawRotatedBarAA(cx, cy, diag, halfT, -0.70710677f, 0.70710677f, argb);
+    }
+
+    private static void drawRotatedBarAA(float cx, float cy, float halfLen, float halfThick, float ux, float uy, int argb) {
+        float px = -uy;
+        float py = ux;
+        float aa = aaFeather() * 0.85f;
+        float x0 = cx - ux * halfLen;
+        float y0 = cy - uy * halfLen;
+        float x1 = cx + ux * halfLen;
+        float y1 = cy + uy * halfLen;
+
         color(argb);
-        GL11.glBegin(GL11.GL_LINES);
-        GL11.glVertex2f(cx - halfSize, cy - halfSize);
-        GL11.glVertex2f(cx + halfSize, cy + halfSize);
-        GL11.glVertex2f(cx + halfSize, cy - halfSize);
-        GL11.glVertex2f(cx - halfSize, cy + halfSize);
+        GL11.glBegin(GL11.GL_QUADS);
+        GL11.glVertex2f(x0 + px * halfThick, y0 + py * halfThick);
+        GL11.glVertex2f(x1 + px * halfThick, y1 + py * halfThick);
+        GL11.glVertex2f(x1 - px * halfThick, y1 - py * halfThick);
+        GL11.glVertex2f(x0 - px * halfThick, y0 - py * halfThick);
         GL11.glEnd();
-        GL11.glDisable(GL11.GL_LINE_SMOOTH);
+
+        GL11.glBegin(GL11.GL_QUAD_STRIP);
+        color(argb);
+        GL11.glVertex2f(x0 + px * halfThick, y0 + py * halfThick);
+        colorAlphaScale(argb, 0.0f);
+        GL11.glVertex2f(x0 + px * (halfThick + aa), y0 + py * (halfThick + aa));
+        color(argb);
+        GL11.glVertex2f(x1 + px * halfThick, y1 + py * halfThick);
+        colorAlphaScale(argb, 0.0f);
+        GL11.glVertex2f(x1 + px * (halfThick + aa), y1 + py * (halfThick + aa));
+        GL11.glEnd();
+
+        GL11.glBegin(GL11.GL_QUAD_STRIP);
+        color(argb);
+        GL11.glVertex2f(x0 - px * halfThick, y0 - py * halfThick);
+        colorAlphaScale(argb, 0.0f);
+        GL11.glVertex2f(x0 - px * (halfThick + aa), y0 - py * (halfThick + aa));
+        color(argb);
+        GL11.glVertex2f(x1 - px * halfThick, y1 - py * halfThick);
+        colorAlphaScale(argb, 0.0f);
+        GL11.glVertex2f(x1 - px * (halfThick + aa), y1 - py * (halfThick + aa));
+        GL11.glEnd();
     }
 
     public static void drawGearIcon(float cx, float cy, float outerRadius, int argb) {
@@ -433,11 +589,15 @@ public final class ComGL {
     }
 
     public static void enableScissor(float x, float y, float w, float h, int scaledW, int scaledH, int displayW, int displayH) {
-        if (scaledW <= 0 || scaledH <= 0 || displayW <= 0 || displayH <= 0) {
+        enableScissorF(x, y, w, h, scaledW, scaledH, displayW, displayH);
+    }
+
+    public static void enableScissorF(float x, float y, float w, float h, float scaledW, float scaledH, int displayW, int displayH) {
+        if (scaledW <= 0.0f || scaledH <= 0.0f || displayW <= 0 || displayH <= 0) {
             return;
         }
-        float sx = displayW / (float) scaledW;
-        float sy = displayH / (float) scaledH;
+        float sx = displayW / scaledW;
+        float sy = displayH / scaledH;
         int glX = Math.max(0, Math.round(x * sx));
         int glW = Math.max(0, Math.round(w * sx));
         int glH = Math.max(0, Math.round(h * sy));
@@ -582,8 +742,10 @@ public final class ComGL {
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+            GL11.glPushClientAttrib(GL11.GL_CLIENT_PIXEL_STORE_BIT);
             GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
             GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, 8, 8, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, rgba);
+            GL11.glPopClientAttrib();
             avatarTextureId = tex;
         } catch (Throwable ignored) {
             avatarTextureId = -1;
@@ -596,24 +758,87 @@ public final class ComGL {
         int h = img.getHeight();
         int[] pixels = new int[w * h];
         img.getRGB(0, 0, w, h, pixels, 0, w);
-        ByteBuffer buf = BufferUtils.createByteBuffer(w * h * 4);
-        for (int i = 0; i < pixels.length; i++) {
-            int p = pixels[i];
-            buf.put((byte) ((p >>> 16) & 0xFF));
-            buf.put((byte) ((p >>> 8) & 0xFF));
-            buf.put((byte) (p & 0xFF));
-            buf.put((byte) ((p >>> 24) & 0xFF));
-        }
-        buf.flip();
         int tex = GL11.glGenTextures();
-        int filter = linear ? GL11.GL_LINEAR : GL11.GL_NEAREST;
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, tex);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, filter);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, filter);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, linear ? GL11.GL_LINEAR : GL11.GL_NEAREST);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+        GL11.glPushClientAttrib(GL11.GL_CLIENT_PIXEL_STORE_BIT);
         GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
-        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, w, h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, buf);
+        if (linear && w >= 16 && h >= 16) {
+            int maxLevel = 0;
+            int cw = w;
+            int ch = h;
+            int[] cur = pixels;
+            while (maxLevel < 5 && cw >= 1 && ch >= 1) {
+                ByteBuffer buf = BufferUtils.createByteBuffer(cw * ch * 4);
+                for (int i = 0; i < cur.length; i++) {
+                    int p = cur[i];
+                    buf.put((byte) ((p >>> 16) & 0xFF));
+                    buf.put((byte) ((p >>> 8) & 0xFF));
+                    buf.put((byte) (p & 0xFF));
+                    buf.put((byte) ((p >>> 24) & 0xFF));
+                }
+                buf.flip();
+                GL11.glTexImage2D(GL11.GL_TEXTURE_2D, maxLevel, GL11.GL_RGBA, cw, ch, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, buf);
+                if (cw == 1 && ch == 1) {
+                    break;
+                }
+                int nw = Math.max(1, cw >>> 1);
+                int nh = Math.max(1, ch >>> 1);
+                cur = downsampleRgba(cur, cw, ch, nw, nh);
+                cw = nw;
+                ch = nh;
+                maxLevel++;
+            }
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, maxLevel);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR_MIPMAP_LINEAR);
+        } else {
+            ByteBuffer buf = BufferUtils.createByteBuffer(w * h * 4);
+            for (int i = 0; i < pixels.length; i++) {
+                int p = pixels[i];
+                buf.put((byte) ((p >>> 16) & 0xFF));
+                buf.put((byte) ((p >>> 8) & 0xFF));
+                buf.put((byte) (p & 0xFF));
+                buf.put((byte) ((p >>> 24) & 0xFF));
+            }
+            buf.flip();
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, w, h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, buf);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, linear ? GL11.GL_LINEAR : GL11.GL_NEAREST);
+        }
+        GL11.glPopClientAttrib();
         return tex;
+    }
+
+    private static int[] downsampleRgba(int[] src, int sw, int sh, int dw, int dh) {
+        int[] dst = new int[dw * dh];
+        for (int y = 0; y < dh; y++) {
+            int sy0 = Math.min(sh - 1, y * 2);
+            int sy1 = Math.min(sh - 1, sy0 + 1);
+            for (int x = 0; x < dw; x++) {
+                int sx0 = Math.min(sw - 1, x * 2);
+                int sx1 = Math.min(sw - 1, sx0 + 1);
+                int p0 = src[sy0 * sw + sx0];
+                int p1 = src[sy0 * sw + sx1];
+                int p2 = src[sy1 * sw + sx0];
+                int p3 = src[sy1 * sw + sx1];
+                int a0 = (p0 >>> 24) & 0xFF;
+                int a1 = (p1 >>> 24) & 0xFF;
+                int a2 = (p2 >>> 24) & 0xFF;
+                int a3 = (p3 >>> 24) & 0xFF;
+                int aSum = a0 + a1 + a2 + a3;
+                int aOut = (aSum + 2) >>> 2;
+                int rOut = 0;
+                int gOut = 0;
+                int bOut = 0;
+                if (aSum > 0) {
+                    rOut = ((((p0 >>> 16) & 0xFF) * a0) + (((p1 >>> 16) & 0xFF) * a1) + (((p2 >>> 16) & 0xFF) * a2) + (((p3 >>> 16) & 0xFF) * a3) + (aSum >>> 1)) / aSum;
+                    gOut = ((((p0 >>> 8) & 0xFF) * a0) + (((p1 >>> 8) & 0xFF) * a1) + (((p2 >>> 8) & 0xFF) * a2) + (((p3 >>> 8) & 0xFF) * a3) + (aSum >>> 1)) / aSum;
+                    bOut = (((p0 & 0xFF) * a0) + ((p1 & 0xFF) * a1) + ((p2 & 0xFF) * a2) + ((p3 & 0xFF) * a3) + (aSum >>> 1)) / aSum;
+                }
+                dst[y * dw + x] = (aOut << 24) | (rOut << 16) | (gOut << 8) | bOut;
+            }
+        }
+        return dst;
     }
 }
