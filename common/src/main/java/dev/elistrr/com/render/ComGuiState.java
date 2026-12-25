@@ -60,6 +60,10 @@ public final class ComGuiState {
         return screen != null && screen == activeScreen && view != View.NONE;
     }
 
+    public static boolean isAnyOpen() {
+        return view != View.NONE;
+    }
+
     public static void close() {
         activeScreen = null;
         view = View.NONE;

@@ -27,15 +27,14 @@ public final class ComGL {
     private static int blurTextureId = -1;
     private static int blurTexW = 0;
     private static int blurTexH = 0;
-    private static ByteBuffer blurScreenBuf = null;
-    private static ByteBuffer blurSmallBuf = null;
-    private static ByteBuffer blurPassBuf = null;
-    private static int blurScreenCap = 0;
     private static float currentPixelScale = 2.0f;
     private static int gearIconTex = -1;
     private static int starOutlineTex = -1;
     private static int starFilledTex = -1;
     private static int resetIconTex = -1;
+    private static int pencilIconTex = -1;
+    private static int gridIconTex = -1;
+    private static int compactIconTex = -1;
 
     private ComGL() {
     }
@@ -103,150 +102,55 @@ public final class ComGL {
         if (displayWidth <= 0 || displayHeight <= 0 || scaledWidth <= 0.0f || scaledHeight <= 0.0f) {
             return;
         }
-        int copyW = Math.max(64, Math.min(256, displayWidth / 4));
-        int copyH = Math.max(36, Math.min(144, displayHeight / 4));
-        if (blurTextureId <= 0 || blurTexW != copyW || blurTexH != copyH) {
+        if (blurTextureId <= 0 || blurTexW != displayWidth || blurTexH != displayHeight) {
             if (blurTextureId > 0) {
                 GL11.glDeleteTextures(blurTextureId);
             }
             blurTextureId = GL11.glGenTextures();
-            blurTexW = copyW;
-            blurTexH = copyH;
+            blurTexW = displayWidth;
+            blurTexH = displayHeight;
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, blurTextureId);
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR_MIPMAP_LINEAR);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, copyW, copyH, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, 0x8191, GL11.GL_TRUE);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_BASE_LEVEL, 0);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, 6);
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, displayWidth, displayHeight, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
         }
 
-        int neededScreen = displayWidth * displayHeight * 4;
-        if (blurScreenBuf == null || blurScreenCap < neededScreen) {
-            blurScreenBuf = BufferUtils.createByteBuffer(neededScreen);
-            blurScreenCap = neededScreen;
-        }
-        int neededSmall = copyW * copyH * 4;
-        if (blurSmallBuf == null || blurSmallBuf.capacity() != neededSmall) {
-            blurSmallBuf = BufferUtils.createByteBuffer(neededSmall);
-            blurPassBuf = BufferUtils.createByteBuffer(neededSmall);
-        }
-
-        blurScreenBuf.clear();
-        int boundFbo = GL11.glGetInteger(0x8CA6);
-        GL11.glReadBuffer(boundFbo == 0 ? GL11.GL_BACK : 0x8CE0);
-        GL11.glPushClientAttrib(GL11.GL_CLIENT_PIXEL_STORE_BIT);
-        GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 1);
-        GL11.glReadPixels(0, 0, displayWidth, displayHeight, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, blurScreenBuf);
-        GL11.glPopClientAttrib();
-
-        for (int y = 0; y < copyH; y++) {
-            int sy = (int) ((long) y * displayHeight / copyH);
-            int sy1 = Math.min(displayHeight - 1, sy + Math.max(1, displayHeight / copyH / 2));
-            for (int x = 0; x < copyW; x++) {
-                int sx = (int) ((long) x * displayWidth / copyW);
-                int sx1 = Math.min(displayWidth - 1, sx + Math.max(1, displayWidth / copyW / 2));
-                int off0 = (sy * displayWidth + sx) * 4;
-                int off1 = (sy * displayWidth + sx1) * 4;
-                int off2 = (sy1 * displayWidth + sx) * 4;
-                int off3 = (sy1 * displayWidth + sx1) * 4;
-                int r = (blurScreenBuf.get(off0) & 0xFF) + (blurScreenBuf.get(off1) & 0xFF) + (blurScreenBuf.get(off2) & 0xFF) + (blurScreenBuf.get(off3) & 0xFF);
-                int g = (blurScreenBuf.get(off0 + 1) & 0xFF) + (blurScreenBuf.get(off1 + 1) & 0xFF) + (blurScreenBuf.get(off2 + 1) & 0xFF) + (blurScreenBuf.get(off3 + 1) & 0xFF);
-                int b = (blurScreenBuf.get(off0 + 2) & 0xFF) + (blurScreenBuf.get(off1 + 2) & 0xFF) + (blurScreenBuf.get(off2 + 2) & 0xFF) + (blurScreenBuf.get(off3 + 2) & 0xFF);
-                int dst = (y * copyW + x) * 4;
-                blurSmallBuf.put(dst, (byte) (r >>> 2));
-                blurSmallBuf.put(dst + 1, (byte) (g >>> 2));
-                blurSmallBuf.put(dst + 2, (byte) (b >>> 2));
-                blurSmallBuf.put(dst + 3, (byte) 0xFF);
-            }
-        }
-        blurSmallBuf.position(0);
-
-        int radius = 3;
-        boxBlurPass(blurSmallBuf, blurPassBuf, copyW, copyH, radius, true);
-        boxBlurPass(blurPassBuf, blurSmallBuf, copyW, copyH, radius, false);
-        boxBlurPass(blurSmallBuf, blurPassBuf, copyW, copyH, radius, true);
-        boxBlurPass(blurPassBuf, blurSmallBuf, copyW, copyH, radius, false);
-
-        blurSmallBuf.position(0);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, blurTextureId);
-        GL11.glPushClientAttrib(GL11.GL_CLIENT_PIXEL_STORE_BIT);
-        GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
-        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, copyW, copyH, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, blurSmallBuf);
-        GL11.glPopClientAttrib();
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_BASE_LEVEL, 0);
+        GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, displayWidth, displayHeight);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_BASE_LEVEL, 4);
 
         GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
-        GL11.glBegin(GL11.GL_QUADS);
-        GL11.glTexCoord2f(0.0f, 1.0f);
-        GL11.glVertex2f(0.0f, 0.0f);
-        GL11.glTexCoord2f(0.0f, 0.0f);
-        GL11.glVertex2f(0.0f, scaledHeight);
-        GL11.glTexCoord2f(1.0f, 0.0f);
-        GL11.glVertex2f(scaledWidth, scaledHeight);
-        GL11.glTexCoord2f(1.0f, 1.0f);
-        GL11.glVertex2f(scaledWidth, 0.0f);
-        GL11.glEnd();
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-    }
-
-    private static void boxBlurPass(ByteBuffer src, ByteBuffer dst, int w, int h, int radius, boolean horizontal) {
-        int window = radius * 2 + 1;
-        if (horizontal) {
-            for (int y = 0; y < h; y++) {
-                int row = y * w;
-                int sr = 0;
-                int sg = 0;
-                int sb = 0;
-                for (int i = -radius; i <= radius; i++) {
-                    int cx = Math.max(0, Math.min(w - 1, i));
-                    int off = (row + cx) * 4;
-                    sr += src.get(off) & 0xFF;
-                    sg += src.get(off + 1) & 0xFF;
-                    sb += src.get(off + 2) & 0xFF;
-                }
-                for (int x = 0; x < w; x++) {
-                    int dstOff = (row + x) * 4;
-                    dst.put(dstOff, (byte) (sr / window));
-                    dst.put(dstOff + 1, (byte) (sg / window));
-                    dst.put(dstOff + 2, (byte) (sb / window));
-                    dst.put(dstOff + 3, (byte) 0xFF);
-                    int subX = Math.max(0, x - radius);
-                    int addX = Math.min(w - 1, x + radius + 1);
-                    int subOff = (row + subX) * 4;
-                    int addOff = (row + addX) * 4;
-                    sr += (src.get(addOff) & 0xFF) - (src.get(subOff) & 0xFF);
-                    sg += (src.get(addOff + 1) & 0xFF) - (src.get(subOff + 1) & 0xFF);
-                    sb += (src.get(addOff + 2) & 0xFF) - (src.get(subOff + 2) & 0xFF);
-                }
-            }
-        } else {
-            for (int x = 0; x < w; x++) {
-                int sr = 0;
-                int sg = 0;
-                int sb = 0;
-                for (int i = -radius; i <= radius; i++) {
-                    int cy = Math.max(0, Math.min(h - 1, i));
-                    int off = (cy * w + x) * 4;
-                    sr += src.get(off) & 0xFF;
-                    sg += src.get(off + 1) & 0xFF;
-                    sb += src.get(off + 2) & 0xFF;
-                }
-                for (int y = 0; y < h; y++) {
-                    int dstOff = (y * w + x) * 4;
-                    dst.put(dstOff, (byte) (sr / window));
-                    dst.put(dstOff + 1, (byte) (sg / window));
-                    dst.put(dstOff + 2, (byte) (sb / window));
-                    dst.put(dstOff + 3, (byte) 0xFF);
-                    int subY = Math.max(0, y - radius);
-                    int addY = Math.min(h - 1, y + radius + 1);
-                    int subOff = (subY * w + x) * 4;
-                    int addOff = (addY * w + x) * 4;
-                    sr += (src.get(addOff) & 0xFF) - (src.get(subOff) & 0xFF);
-                    sg += (src.get(addOff + 1) & 0xFF) - (src.get(subOff + 1) & 0xFF);
-                    sb += (src.get(addOff + 2) & 0xFF) - (src.get(subOff + 2) & 0xFF);
-                }
-            }
+        float du = 0.012f;
+        float dv = 0.018f;
+        float[][] taps = {
+            {0.0f, 0.0f, 1.0f},
+            {-du, 0.0f, 0.30f},
+            {du, 0.0f, 0.28f},
+            {0.0f, -dv, 0.26f},
+            {0.0f, dv, 0.24f}
+        };
+        for (int i = 0; i < taps.length; i++) {
+            float ox = taps[i][0];
+            float oy = taps[i][1];
+            GL11.glColor4f(1.0f, 1.0f, 1.0f, taps[i][2]);
+            GL11.glBegin(GL11.GL_QUADS);
+            GL11.glTexCoord2f(ox, 1.0f + oy);
+            GL11.glVertex2f(0.0f, 0.0f);
+            GL11.glTexCoord2f(ox, oy);
+            GL11.glVertex2f(0.0f, scaledHeight);
+            GL11.glTexCoord2f(1.0f + ox, oy);
+            GL11.glVertex2f(scaledWidth, scaledHeight);
+            GL11.glTexCoord2f(1.0f + ox, 1.0f + oy);
+            GL11.glVertex2f(scaledWidth, 0.0f);
+            GL11.glEnd();
         }
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
     }
 
     public static void drawRect(float x, float y, float w, float h, int argb) {
@@ -260,32 +164,55 @@ public final class ComGL {
         GL11.glEnd();
     }
 
+    public static float snapPx(float v) {
+        float ps = Math.max(1.0f, currentPixelScale);
+        return Math.round(v * ps) / ps;
+    }
+
     public static void drawRoundedRect(float x, float y, float w, float h, float radius, int argb) {
+        drawRoundedRectCorners(x, y, w, h, radius, radius, radius, radius, argb);
+    }
+
+    public static void drawRoundedRectCorners(float x, float y, float w, float h, float tl, float tr, float br, float bl, int argb) {
         if (w <= 0.0f || h <= 0.0f) {
             return;
         }
-        float r = Math.min(radius, Math.min(w, h) * 0.5f);
+        float sx = snapPx(x);
+        float sy = snapPx(y);
+        float sx2 = snapPx(x + w);
+        float sy2 = snapPx(y + h);
+        float sw = sx2 - sx;
+        float sh = sy2 - sy;
+        if (sw <= 0.0f || sh <= 0.0f) {
+            return;
+        }
+        float maxR = Math.min(sw, sh) * 0.5f;
+        float rTL = Math.min(Math.max(0.0f, tl), maxR);
+        float rTR = Math.min(Math.max(0.0f, tr), maxR);
+        float rBR = Math.min(Math.max(0.0f, br), maxR);
+        float rBL = Math.min(Math.max(0.0f, bl), maxR);
         GL11.glDisable(GL11.GL_TEXTURE_2D);
-        if (r <= 0.35f) {
-            drawRect(x, y, w, h, argb);
+        if (rTL <= 0.35f && rTR <= 0.35f && rBR <= 0.35f && rBL <= 0.35f) {
+            drawRect(sx, sy, sw, sh, argb);
             return;
         }
         float aa = aaFeather();
-        int seg = Math.max(12, Math.min(24, (int) Math.ceil(r * currentPixelScale * 0.8f)));
+        float maxUsed = Math.max(Math.max(rTL, rTR), Math.max(rBR, rBL));
+        int seg = Math.max(12, Math.min(24, (int) Math.ceil(maxUsed * currentPixelScale * 0.8f)));
         int count = (seg + 1) * 4;
         float[] px = new float[count];
         float[] py = new float[count];
         float[] nx = new float[count];
         float[] ny = new float[count];
         int idx = 0;
-        idx = fillCornerPoints(px, py, nx, ny, idx, x + w - r, y + r, r, -90.0f, 0.0f, seg);
-        idx = fillCornerPoints(px, py, nx, ny, idx, x + w - r, y + h - r, r, 0.0f, 90.0f, seg);
-        idx = fillCornerPoints(px, py, nx, ny, idx, x + r, y + h - r, r, 90.0f, 180.0f, seg);
-        fillCornerPoints(px, py, nx, ny, idx, x + r, y + r, r, 180.0f, 270.0f, seg);
+        idx = fillCornerPoints(px, py, nx, ny, idx, sx + sw - rTR, sy + rTR, rTR, -90.0f, 0.0f, seg);
+        idx = fillCornerPoints(px, py, nx, ny, idx, sx + sw - rBR, sy + sh - rBR, rBR, 0.0f, 90.0f, seg);
+        idx = fillCornerPoints(px, py, nx, ny, idx, sx + rBL, sy + sh - rBL, rBL, 90.0f, 180.0f, seg);
+        fillCornerPoints(px, py, nx, ny, idx, sx + rTL, sy + rTL, rTL, 180.0f, 270.0f, seg);
 
         color(argb);
         GL11.glBegin(GL11.GL_TRIANGLE_FAN);
-        GL11.glVertex2f(x + w * 0.5f, y + h * 0.5f);
+        GL11.glVertex2f(sx + sw * 0.5f, sy + sh * 0.5f);
         for (int i = 0; i < count; i++) {
             GL11.glVertex2f(px[i], py[i]);
         }
@@ -307,21 +234,27 @@ public final class ComGL {
         if (w <= 0.0f || h <= 0.0f || lineWidth <= 0.0f) {
             return;
         }
-        float r = Math.min(radius, Math.min(w, h) * 0.5f);
-        float half = lineWidth * 0.5f;
-        float aa = aaFeather();
+        float ps = Math.max(1.0f, currentPixelScale);
+        float sx = snapPx(x);
+        float sy = snapPx(y);
+        float sw = snapPx(x + w) - sx;
+        float sh = snapPx(y + h) - sy;
+        float snappedLw = Math.max(1.0f, Math.round(lineWidth * ps)) / ps;
+        float r = Math.min(radius, Math.min(sw, sh) * 0.5f);
+        float half = snappedLw * 0.5f;
+        float aa = aaFeather() * 0.65f;
         GL11.glDisable(GL11.GL_TEXTURE_2D);
-        int seg = Math.max(10, Math.min(24, (int) Math.ceil(Math.max(1.0f, r) * currentPixelScale * 0.8f)));
+        int seg = Math.max(10, Math.min(24, (int) Math.ceil(Math.max(1.0f, r) * ps * 0.8f)));
         int count = (seg + 1) * 4;
         float[] px = new float[count];
         float[] py = new float[count];
         float[] nx = new float[count];
         float[] ny = new float[count];
         int idx = 0;
-        idx = fillCornerPoints(px, py, nx, ny, idx, x + w - r, y + r, r, -90.0f, 0.0f, seg);
-        idx = fillCornerPoints(px, py, nx, ny, idx, x + w - r, y + h - r, r, 0.0f, 90.0f, seg);
-        idx = fillCornerPoints(px, py, nx, ny, idx, x + r, y + h - r, r, 90.0f, 180.0f, seg);
-        fillCornerPoints(px, py, nx, ny, idx, x + r, y + r, r, 180.0f, 270.0f, seg);
+        idx = fillCornerPoints(px, py, nx, ny, idx, sx + sw - r, sy + r, r, -90.0f, 0.0f, seg);
+        idx = fillCornerPoints(px, py, nx, ny, idx, sx + sw - r, sy + sh - r, r, 0.0f, 90.0f, seg);
+        idx = fillCornerPoints(px, py, nx, ny, idx, sx + r, sy + sh - r, r, 90.0f, 180.0f, seg);
+        fillCornerPoints(px, py, nx, ny, idx, sx + r, sy + r, r, 180.0f, 270.0f, seg);
 
         GL11.glBegin(GL11.GL_QUAD_STRIP);
         for (int i = 0; i <= count; i++) {
@@ -510,17 +443,69 @@ public final class ComGL {
     }
 
     public static void drawPencilIcon(float cx, float cy, float half, int argb) {
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glLineWidth(1.1f);
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
-        color(argb);
-        GL11.glBegin(GL11.GL_LINES);
-        GL11.glVertex2f(cx - half, cy + half);
-        GL11.glVertex2f(cx + half * 0.7f, cy - half * 0.7f);
-        GL11.glVertex2f(cx - half * 0.4f, cy + half);
-        GL11.glVertex2f(cx + half, cy - half * 0.4f);
-        GL11.glEnd();
-        GL11.glDisable(GL11.GL_LINE_SMOOTH);
+        if (pencilIconTex <= 0) {
+            pencilIconTex = bakePencilTexture();
+        }
+        drawIconTex(pencilIconTex, cx, cy, half * 2.75f, argb);
+    }
+
+    public static void drawViewModeIcon(float cx, float cy, boolean compact, int argb) {
+        int tex;
+        if (compact) {
+            if (compactIconTex <= 0) {
+                compactIconTex = bakeSquaresTexture(3);
+            }
+            tex = compactIconTex;
+        } else {
+            if (gridIconTex <= 0) {
+                gridIconTex = bakeSquaresTexture(2);
+            }
+            tex = gridIconTex;
+        }
+        drawIconTex(tex, cx, cy, 9.6f, argb);
+    }
+
+    private static int bakePencilTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.translate(s * 0.5, s * 0.5);
+        g.rotate(Math.toRadians(-45.0));
+        g.fillRoundRect(-28, -9, 44, 18, 4, 4);
+        g.setColor(new Color(0, 0, 0, 0));
+        g.setComposite(java.awt.AlphaComposite.Clear);
+        g.fillRect(10, -10, 4, 20);
+        g.setComposite(java.awt.AlphaComposite.SrcOver);
+        g.setColor(Color.WHITE);
+        g.fillRoundRect(15, -9, 13, 18, 6, 6);
+        Path2D.Double tip = new Path2D.Double();
+        tip.moveTo(-29, -9);
+        tip.lineTo(-42, 0);
+        tip.lineTo(-29, 9);
+        tip.closePath();
+        g.fill(tip);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeSquaresTexture(int grid) {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        int margin = 10;
+        int gap = grid == 2 ? 12 : 9;
+        int usable = s - margin * 2 - gap * (grid - 1);
+        int cell = usable / grid;
+        int totalUsed = cell * grid + gap * (grid - 1);
+        int start = (s - totalUsed) / 2;
+        int arc = grid == 2 ? 10 : 7;
+        for (int r = 0; r < grid; r++) {
+            for (int c = 0; c < grid; c++) {
+                g.fillRoundRect(start + c * (cell + gap), start + r * (cell + gap), cell, cell, arc, arc);
+            }
+        }
+        g.dispose();
+        return uploadRgbaImage(img, true);
     }
 
     public static void drawBackArrow(float cx, float cy, float half, int argb) {

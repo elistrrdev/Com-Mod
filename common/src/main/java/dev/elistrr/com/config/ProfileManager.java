@@ -22,18 +22,87 @@ public class ProfileManager {
     private int activeIndex = 0;
 
     public ProfileManager() {
-        profiles.add(new ProfileData());
+        loadDefaultStore();
+        ensureAtLeastOne();
+    }
+
+    private File getStoreFile() {
+        String appdata = System.getenv("APPDATA");
+        if (appdata == null || appdata.trim().isEmpty()) {
+            return new File("com-profiles.json");
+        }
+        return new File(new File(new File(appdata, "Com-Client"), "game"), "com-profiles.json");
+    }
+
+    private synchronized void ensureAtLeastOne() {
+        if (profiles.isEmpty()) {
+            ProfileData def = new ProfileData();
+            def.name = "Default";
+            profiles.add(def);
+            activeIndex = 0;
+            saveDefaultStore();
+        }
+    }
+
+    private synchronized void loadDefaultStore() {
+        File file = getStoreFile();
+        if (!file.isFile()) {
+            return;
+        }
+        try (Reader reader = new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8)) {
+            StoreData store = GSON.fromJson(reader, StoreData.class);
+            if (store != null && store.profiles != null && !store.profiles.isEmpty()) {
+                profiles.clear();
+                for (ProfileData p : store.profiles) {
+                    if (p == null) {
+                        continue;
+                    }
+                    normalizeProfile(p);
+                    profiles.add(p);
+                }
+                activeIndex = Math.max(0, Math.min(profiles.size() - 1, store.activeIndex));
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public synchronized void saveDefaultStore() {
+        File file = getStoreFile();
+        File parent = file.getParentFile();
+        if (parent != null && !parent.exists()) {
+            parent.mkdirs();
+        }
+        StoreData store = new StoreData();
+        store.activeIndex = activeIndex;
+        store.profiles = new ArrayList<ProfileData>(profiles);
+        try (Writer writer = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {
+            GSON.toJson(store, writer);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void normalizeProfile(ProfileData p) {
+        if (p.name == null || p.name.trim().isEmpty()) {
+            p.name = "Default";
+        }
+        if (p.favorites == null) {
+            p.favorites = new ArrayList<String>();
+        }
+        if (p.moduleEnabled == null) {
+            p.moduleEnabled = new LinkedHashMap<String, Boolean>();
+        }
+        if (p.settings == null) {
+            p.settings = new ComSettings();
+        }
     }
 
     public synchronized List<ProfileData> getProfiles() {
+        ensureAtLeastOne();
         return new ArrayList<ProfileData>(profiles);
     }
 
     public synchronized ProfileData getActiveProfile() {
-        if (profiles.isEmpty()) {
-            profiles.add(new ProfileData());
-            activeIndex = 0;
-        }
+        ensureAtLeastOne();
         if (activeIndex < 0 || activeIndex >= profiles.size()) {
             activeIndex = 0;
         }
@@ -43,6 +112,7 @@ public class ProfileManager {
     public synchronized void setActiveIndex(int index) {
         if (index >= 0 && index < profiles.size()) {
             this.activeIndex = index;
+            saveDefaultStore();
         }
     }
 
@@ -51,6 +121,7 @@ public class ProfileManager {
         next.name = name == null || name.trim().isEmpty() ? "Profile " + (profiles.size() + 1) : name.trim();
         profiles.add(next);
         activeIndex = profiles.size() - 1;
+        saveDefaultStore();
         return next;
     }
 
@@ -64,7 +135,13 @@ public class ProfileManager {
         } else if (activeIndex > index) {
             activeIndex--;
         }
+        saveDefaultStore();
         return true;
+    }
+
+    private static final class StoreData {
+        int activeIndex = 0;
+        List<ProfileData> profiles = new ArrayList<ProfileData>();
     }
 
     public void exportProfile(ProfileData profile, File target) throws IOException {
@@ -98,6 +175,7 @@ public class ProfileManager {
             synchronized (this) {
                 profiles.add(loaded);
                 activeIndex = profiles.size() - 1;
+                saveDefaultStore();
             }
             return loaded;
         }
