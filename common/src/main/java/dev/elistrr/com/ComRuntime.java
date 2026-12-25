@@ -2,8 +2,6 @@ package dev.elistrr.com;
 
 import dev.elistrr.com.config.ProfileManager;
 import dev.elistrr.com.hud.HudLayoutManager;
-import dev.elistrr.com.module.ModuleMeta;
-import dev.elistrr.com.module.ModuleRegistry;
 
 public final class ComRuntime {
     private static final ProfileManager PROFILES = new ProfileManager();
@@ -22,19 +20,11 @@ public final class ComRuntime {
 
     public static boolean isModuleEnabled(String id) {
         Boolean stored = PROFILES.getActiveProfile().moduleEnabled.get(id);
-        if (stored != null) {
-            return stored.booleanValue();
-        }
-        ModuleMeta meta = ModuleRegistry.findById(id);
-        return meta != null && meta.isEnabled();
+        return stored != null && stored.booleanValue();
     }
 
     public static void setModuleEnabled(String id, boolean enabled) {
         PROFILES.getActiveProfile().moduleEnabled.put(id, Boolean.valueOf(enabled));
-        ModuleMeta meta = ModuleRegistry.findById(id);
-        if (meta != null) {
-            meta.setEnabled(enabled);
-        }
     }
 
     public static boolean isFavorite(String id) {

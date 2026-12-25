@@ -905,7 +905,7 @@ public final class ComSettingsRenderer {
         return total;
     }
 
-    private static int parseColorArgb(String raw, int fallback) {
+    static int parseColorArgb(String raw, int fallback) {
         if (raw == null) {
             return fallback;
         }

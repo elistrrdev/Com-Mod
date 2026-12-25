@@ -13,7 +13,7 @@ import java.io.Reader;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 
 public class ProfileManager {
@@ -25,25 +25,28 @@ public class ProfileManager {
         profiles.add(new ProfileData());
     }
 
-    public List<ProfileData> getProfiles() {
-        return Collections.unmodifiableList(profiles);
+    public synchronized List<ProfileData> getProfiles() {
+        return new ArrayList<ProfileData>(profiles);
     }
 
-    public ProfileData getActiveProfile() {
+    public synchronized ProfileData getActiveProfile() {
         if (profiles.isEmpty()) {
             profiles.add(new ProfileData());
+            activeIndex = 0;
+        }
+        if (activeIndex < 0 || activeIndex >= profiles.size()) {
             activeIndex = 0;
         }
         return profiles.get(activeIndex);
     }
 
-    public void setActiveIndex(int index) {
+    public synchronized void setActiveIndex(int index) {
         if (index >= 0 && index < profiles.size()) {
             this.activeIndex = index;
         }
     }
 
-    public ProfileData createProfile(String name) {
+    public synchronized ProfileData createProfile(String name) {
         ProfileData next = new ProfileData();
         next.name = name == null || name.trim().isEmpty() ? "Profile " + (profiles.size() + 1) : name.trim();
         profiles.add(next);
@@ -70,11 +73,19 @@ public class ProfileManager {
             if (loaded.name == null || loaded.name.trim().isEmpty()) {
                 loaded.name = "Imported Profile";
             }
+            if (loaded.favorites == null) {
+                loaded.favorites = new ArrayList<String>();
+            }
+            if (loaded.moduleEnabled == null) {
+                loaded.moduleEnabled = new LinkedHashMap<String, Boolean>();
+            }
             if (loaded.settings == null) {
                 loaded.settings = new ComSettings();
             }
-            profiles.add(loaded);
-            activeIndex = profiles.size() - 1;
+            synchronized (this) {
+                profiles.add(loaded);
+                activeIndex = profiles.size() - 1;
+            }
             return loaded;
         }
     }
