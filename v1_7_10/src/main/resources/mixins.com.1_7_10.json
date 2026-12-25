@@ -6,7 +6,9 @@
   "mixins": [],
   "client": [
     "GuiMainMenuMixin",
-    "GuiIngameMenuMixin"
+    "GuiIngameMenuMixin",
+    "GuiScreenMixin",
+    "MinecraftMixin"
   ],
   "server": []
 }
