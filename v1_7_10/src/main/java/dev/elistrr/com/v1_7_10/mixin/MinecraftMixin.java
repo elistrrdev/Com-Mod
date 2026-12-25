@@ -78,19 +78,11 @@ public abstract class MinecraftMixin {
                 savedWinX = Display.getX();
                 savedWinY = Display.getY();
             }
-            boolean alreadyBorderless = !Display.isFullscreen()
-                && Display.getWidth() == dm.getWidth()
-                && Display.getHeight() == dm.getHeight()
-                && Display.getX() == 0
-                && Display.getY() == 0
-                && "true".equalsIgnoreCase(System.getProperty("org.lwjgl.opengl.Window.undecorated"));
-            if (!alreadyBorderless) {
-                System.setProperty("org.lwjgl.opengl.Window.undecorated", "false");
-                Display.setLocation(0, 0);
-                System.setProperty("org.lwjgl.opengl.Window.undecorated", "true");
-                Display.setResizable(false);
-                Display.setDisplayMode(new DisplayMode(dm.getWidth(), dm.getHeight()));
-            }
+            System.setProperty("org.lwjgl.opengl.Window.undecorated", "false");
+            Display.setLocation(0, 0);
+            System.setProperty("org.lwjgl.opengl.Window.undecorated", "true");
+            Display.setResizable(false);
+            Display.setDisplayMode(new DisplayMode(dm.getWidth(), dm.getHeight()));
             fDisplayW.setInt(mc, dm.getWidth());
             fDisplayH.setInt(mc, dm.getHeight());
         } else {
@@ -119,18 +111,7 @@ public abstract class MinecraftMixin {
                 boolean wantFs = ComRuntime.getProfiles().getActiveProfile().settings.borderlessFullscreen
                     && (Display.isFullscreen() || fFullscreen.getBoolean(this) || "true".equalsIgnoreCase(System.getProperty("org.lwjgl.opengl.Window.undecorated")));
                 if (wantFs) {
-                    DisplayMode dm = Display.getDesktopDisplayMode();
-                    boolean alreadyClean = !Display.isFullscreen()
-                        && Display.getWidth() == dm.getWidth()
-                        && Display.getHeight() == dm.getHeight()
-                        && Display.getX() == 0
-                        && Display.getY() == 0;
-                    if (alreadyClean) {
-                        fFullscreen.setBoolean(this, true);
-                        ComDebug.log("1.7.10 startup already clean borderless " + dm.getWidth() + "x" + dm.getHeight());
-                    } else {
-                        applyBorderless(this, true);
-                    }
+                    applyBorderless(this, true);
                 }
             }
             boolean active = Display.isActive();

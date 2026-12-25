@@ -73,19 +73,11 @@ public abstract class MinecraftMixin {
                 savedWinX = Display.getX();
                 savedWinY = Display.getY();
             }
-            boolean alreadyBorderless = !Display.isFullscreen()
-                && Display.getWidth() == dm.getWidth()
-                && Display.getHeight() == dm.getHeight()
-                && Display.getX() == 0
-                && Display.getY() == 0
-                && "true".equalsIgnoreCase(System.getProperty("org.lwjgl.opengl.Window.undecorated"));
-            if (!alreadyBorderless) {
-                System.setProperty("org.lwjgl.opengl.Window.undecorated", "false");
-                Display.setLocation(0, 0);
-                System.setProperty("org.lwjgl.opengl.Window.undecorated", "true");
-                Display.setResizable(false);
-                Display.setDisplayMode(new DisplayMode(dm.getWidth(), dm.getHeight()));
-            }
+            System.setProperty("org.lwjgl.opengl.Window.undecorated", "false");
+            Display.setLocation(0, 0);
+            System.setProperty("org.lwjgl.opengl.Window.undecorated", "true");
+            Display.setResizable(false);
+            Display.setDisplayMode(new DisplayMode(dm.getWidth(), dm.getHeight()));
             fDisplayW.setInt(mc, dm.getWidth());
             fDisplayH.setInt(mc, dm.getHeight());
         } else {
