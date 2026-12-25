@@ -20,6 +20,7 @@ public abstract class MinecraftMixin {
     private static boolean comMcInit = false;
     private static boolean comModKeyWasDown = false;
     private static boolean comInitialFsChecked = false;
+    private static boolean comLastActive = true;
     private static Field fWorld;
     private static Field fCurrentScreen;
     private static Field fFullscreen;
@@ -60,7 +61,7 @@ public abstract class MinecraftMixin {
 
     private static void applyBorderless(Object mc, boolean nextFs) throws Exception {
         fFullscreen.setBoolean(mc, nextFs);
-        ComDebug.log("1.7.10 borderless nextFs=" + nextFs + " wasDisplayFs=" + Display.isFullscreen());
+        ComDebug.log("1.7.10 borderless nextFs=" + nextFs + " wasDisplayFs=" + Display.isFullscreen() + " active=" + Display.isActive() + " size=" + Display.getWidth() + "x" + Display.getHeight());
         System.setProperty("org.lwjgl.opengl.Window.undecorated", nextFs ? "true" : "false");
         if (Display.isFullscreen()) {
             Display.setFullscreen(false);
@@ -73,8 +74,14 @@ public abstract class MinecraftMixin {
                 savedWinX = Display.getX();
                 savedWinY = Display.getY();
             }
-            Display.setResizable(false);
-            Display.setDisplayMode(new DisplayMode(dm.getWidth(), dm.getHeight()));
+            boolean alreadyBorderless = !Display.isFullscreen()
+                && Display.getWidth() == dm.getWidth()
+                && Display.getHeight() == dm.getHeight()
+                && "true".equalsIgnoreCase(System.getProperty("org.lwjgl.opengl.Window.undecorated"));
+            if (!alreadyBorderless) {
+                Display.setResizable(false);
+                Display.setDisplayMode(new DisplayMode(dm.getWidth(), dm.getHeight()));
+            }
             Display.setLocation(0, 0);
             fDisplayW.setInt(mc, dm.getWidth());
             fDisplayH.setInt(mc, dm.getHeight());
@@ -100,9 +107,16 @@ public abstract class MinecraftMixin {
             ensureReflect();
             if (!comInitialFsChecked) {
                 comInitialFsChecked = true;
-                if (ComRuntime.getProfiles().getActiveProfile().settings.borderlessFullscreen && (Display.isFullscreen() || fFullscreen.getBoolean(this))) {
+                boolean wantFs = ComRuntime.getProfiles().getActiveProfile().settings.borderlessFullscreen
+                    && (Display.isFullscreen() || fFullscreen.getBoolean(this) || "true".equalsIgnoreCase(System.getProperty("org.lwjgl.opengl.Window.undecorated")));
+                if (wantFs) {
                     applyBorderless(this, true);
                 }
+            }
+            boolean active = Display.isActive();
+            if (active != comLastActive) {
+                comLastActive = active;
+                ComDebug.log("1.7.10 focus active=" + active + " fsField=" + fFullscreen.getBoolean(this) + " dispFs=" + Display.isFullscreen() + " size=" + Display.getWidth() + "x" + Display.getHeight() + " pos=" + Display.getX() + "," + Display.getY());
             }
             String keyName = ComRuntime.getProfiles().getActiveProfile().settings.keyModMenu;
             int keyCode = Keyboard.getKeyIndex(keyName);
