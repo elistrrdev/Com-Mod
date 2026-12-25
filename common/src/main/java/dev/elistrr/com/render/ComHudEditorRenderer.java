@@ -1,0 +1,253 @@
+package dev.elistrr.com.render;
+
+import dev.elistrr.com.ComConstants;
+import dev.elistrr.com.ComRuntime;
+import dev.elistrr.com.animation.RingAnimator;
+import dev.elistrr.com.hud.HudElement;
+import dev.elistrr.com.hud.HudLayoutManager;
+
+import java.util.List;
+
+public final class ComHudEditorRenderer {
+    private static final float DOT_SIZE = 6.0f;
+    private static final float ICON_BOX = 11.0f;
+    private static final float MODS_BTN_W = 82.0f;
+    private static final float MODS_BTN_H = 22.0f;
+
+    private static HudElement draggingElement = null;
+    private static boolean resizing = false;
+    private static float dragOffsetX = 0.0f;
+    private static float dragOffsetY = 0.0f;
+    private static float resizeStartMouseX = 0.0f;
+    private static float resizeStartMouseY = 0.0f;
+    private static float resizeStartScale = 1.0f;
+    private static float resizeAnchorX = 0.0f;
+    private static float resizeAnchorY = 0.0f;
+    private static boolean resizeRight = true;
+    private static boolean resizeBottom = true;
+
+    private ComHudEditorRenderer() {
+    }
+
+    public static void resetInteraction() {
+        draggingElement = null;
+        resizing = false;
+        ComRuntime.getHud().clearSnapLines();
+    }
+
+    public static void render(int scaledW, int scaledH, int mouseX, int mouseY) {
+        ComGL.beginOverlay(scaledW, scaledH);
+
+        ComGL.drawRoundedOutline(0.5f, 0.5f, scaledW - 1.0f, scaledH - 1.0f, 0.0f, 1.4f, 0xB83CE0D8);
+
+        HudLayoutManager hud = ComRuntime.getHud();
+        if (hud.getSnapLineX() >= 0.0f) {
+            ComGL.drawRect(hud.getSnapLineX() - 0.5f, 0.0f, 1.0f, scaledH, 0xCC3CE0D8);
+        }
+        if (hud.getSnapLineY() >= 0.0f) {
+            ComGL.drawRect(0.0f, hud.getSnapLineY() - 0.5f, scaledW, 1.0f, 0xCC3CE0D8);
+        }
+
+        List<HudElement> visible = hud.getVisibleElements();
+        for (HudElement el : visible) {
+            drawHudElement(el, scaledW, scaledH, mouseX, mouseY);
+        }
+
+        float cx = scaledW * 0.5f;
+        float cy = scaledH * 0.5f;
+        float gapDeg = RingAnimator.getGapAngleDegrees(System.currentTimeMillis());
+        ComGL.drawOscillatingRing(cx, cy - 30.0f, 20.0f, 2.0f, gapDeg, ComConstants.COLOR_ACCENT);
+        ComGL.drawLogo(cx, cy - 30.0f, 26.0f, ComConstants.COLOR_ACCENT);
+        ComFont.semibold().drawCenteredString("COM CLIENT", cx, cy - 2.0f, 10.5f, 0xFFFFFFFF);
+
+        float bx = cx - MODS_BTN_W * 0.5f;
+        float by = cy + 16.0f;
+        boolean hoverMods = hit(mouseX, mouseY, bx, by, MODS_BTN_W, MODS_BTN_H);
+        ComGL.drawRoundedRect(bx, by, MODS_BTN_W, MODS_BTN_H, 4.0f, hoverMods ? 0xB8353942 : 0x96202328);
+        ComGL.drawRoundedOutline(bx, by, MODS_BTN_W, MODS_BTN_H, 4.0f, 0.9f, hoverMods ? 0x80FFFFFF : 0x3AFFFFFF);
+        ComFont.medium().drawCenteredString("MODS", cx, by + (MODS_BTN_H - 9.5f) * 0.5f, 9.5f, hoverMods ? 0xFFFFFFFF : 0xFFE6EAF0);
+
+        ComGL.endOverlay();
+    }
+
+    private static void drawHudElement(HudElement el, int scaledW, int scaledH, int mouseX, int mouseY) {
+        float x = el.getX(scaledW);
+        float y = el.getY(scaledH);
+        float w = el.getWidth();
+        float h = el.getHeight();
+        SmartBounds sb = computeSmartBounds(x, y, w, h, scaledW, scaledH);
+
+        boolean hover = draggingElement == el || el.hit(mouseX, mouseY, scaledW, scaledH) || hitSmartControls(sb, mouseX, mouseY);
+        ComGL.drawRect(x, y, w, h, hover ? 0x889BA3A8 : 0x48383E46);
+        ComGL.drawRoundedOutline(x, y, w, h, 0.0f, 0.8f, hover ? 0xE6141618 : 0x8020242A);
+
+        String[] lines = el.getPreviewLines();
+        float lineH = Math.max(6.5f, (h - 4.0f) / Math.max(1, lines.length));
+        float textSize = Math.min(8.5f * el.getScale(), Math.max(5.5f, lineH - 1.5f));
+        for (int i = 0; i < lines.length; i++) {
+            ComFont.medium().drawString(
+                lines[i],
+                x + 4.0f,
+                y + 2.5f + i * lineH,
+                textSize,
+                0xFFFFFFFF
+            );
+        }
+
+        if (hover) {
+            ComGL.drawRect(sb.dotX, sb.dotY, DOT_SIZE, DOT_SIZE, ComConstants.COLOR_ACCENT);
+            ComGL.drawRoundedOutline(sb.dotX, sb.dotY, DOT_SIZE, DOT_SIZE, 0.0f, 0.6f, 0xCC111317);
+
+            boolean hoverGear = hit(mouseX, mouseY, sb.gearX, sb.gearY, ICON_BOX, ICON_BOX);
+            boolean hoverClose = hit(mouseX, mouseY, sb.closeX, sb.closeY, ICON_BOX, ICON_BOX);
+
+            ComGL.drawGearIcon(sb.gearX + ICON_BOX * 0.5f, sb.gearY + ICON_BOX * 0.5f, 4.0f, hoverGear ? 0xFFFFFFFF : 0xFFE2E6EE);
+            ComGL.drawCloseIcon(sb.closeX + ICON_BOX * 0.5f, sb.closeY + ICON_BOX * 0.5f, 3.0f, 1.5f, hoverClose ? 0xFFFF5A52 : 0xFFD9413A);
+        }
+    }
+
+    public static boolean mouseClicked(int scaledW, int scaledH, int mouseX, int mouseY, int button) {
+        if (button != 0) {
+            return false;
+        }
+        float cx = scaledW * 0.5f;
+        float cy = scaledH * 0.5f;
+        float bx = cx - MODS_BTN_W * 0.5f;
+        float by = cy + 16.0f;
+        if (hit(mouseX, mouseY, bx, by, MODS_BTN_W, MODS_BTN_H)) {
+            ComGuiState.setView(ComGuiState.View.MODS);
+            return true;
+        }
+
+        List<HudElement> visible = ComRuntime.getHud().getVisibleElements();
+        for (int i = visible.size() - 1; i >= 0; i--) {
+            HudElement el = visible.get(i);
+            float x = el.getX(scaledW);
+            float y = el.getY(scaledH);
+            float w = el.getWidth();
+            float h = el.getHeight();
+            SmartBounds sb = computeSmartBounds(x, y, w, h, scaledW, scaledH);
+
+            if (hit(mouseX, mouseY, sb.dotX, sb.dotY, DOT_SIZE, DOT_SIZE)) {
+                draggingElement = el;
+                resizing = true;
+                resizeStartMouseX = mouseX;
+                resizeStartMouseY = mouseY;
+                resizeStartScale = el.getScale();
+                resizeRight = sb.dotRight;
+                resizeBottom = sb.dotBottom;
+                resizeAnchorX = resizeRight ? x : x + w;
+                resizeAnchorY = resizeBottom ? y : y + h;
+                return true;
+            }
+            if (hit(mouseX, mouseY, sb.gearX, sb.gearY, ICON_BOX, ICON_BOX)) {
+                ComGuiState.openModuleSettings(el.getModuleId());
+                return true;
+            }
+            if (hit(mouseX, mouseY, sb.closeX, sb.closeY, ICON_BOX, ICON_BOX)) {
+                ComRuntime.setModuleEnabled(el.getModuleId(), false);
+                resetInteraction();
+                return true;
+            }
+            if (el.hit(mouseX, mouseY, scaledW, scaledH)) {
+                draggingElement = el;
+                resizing = false;
+                dragOffsetX = mouseX - x;
+                dragOffsetY = mouseY - y;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static void mouseDragged(int scaledW, int scaledH, int mouseX, int mouseY, int button) {
+        if (draggingElement == null || button != 0) {
+            return;
+        }
+        if (resizing) {
+            float dx = (mouseX - resizeStartMouseX) * (resizeRight ? 1.0f : -1.0f);
+            float dy = (mouseY - resizeStartMouseY) * (resizeBottom ? 1.0f : -1.0f);
+            float delta = (dx + dy) * 0.008f;
+            draggingElement.setScale(resizeStartScale + delta);
+            float nx = resizeRight ? resizeAnchorX : resizeAnchorX - draggingElement.getWidth();
+            float ny = resizeBottom ? resizeAnchorY : resizeAnchorY - draggingElement.getHeight();
+            draggingElement.setPosition(nx, ny, scaledW, scaledH);
+        } else {
+            ComRuntime.getHud().moveWithSnap(draggingElement, mouseX - dragOffsetX, mouseY - dragOffsetY, scaledW, scaledH);
+        }
+    }
+
+    public static void mouseReleased() {
+        resetInteraction();
+    }
+
+    private static SmartBounds computeSmartBounds(float x, float y, float w, float h, int scaledW, int scaledH) {
+        float elCx = x + w * 0.5f;
+        float elCy = y + h * 0.5f;
+        boolean onRight = elCx > scaledW * 0.5f;
+        boolean onBottom = elCy > scaledH * 0.5f;
+
+        boolean dotRight = !onRight;
+        boolean dotBottom = !onBottom;
+
+        float dotX = dotRight ? (x + w - DOT_SIZE * 0.45f) : (x - DOT_SIZE * 0.55f);
+        float dotY = dotBottom ? (y + h - DOT_SIZE * 0.45f) : (y - DOT_SIZE * 0.55f);
+        dotX = Math.max(0.0f, Math.min(scaledW - DOT_SIZE, dotX));
+        dotY = Math.max(0.0f, Math.min(scaledH - DOT_SIZE, dotY));
+
+        float gearX;
+        float gearY;
+        float closeX;
+        float closeY;
+        if (h < 22.0f) {
+            float totalW = ICON_BOX * 2.0f + 2.0f;
+            float startX = Math.max(2.0f, Math.min(scaledW - totalW - 2.0f, elCx - totalW * 0.5f));
+            float belowY = y + h + 2.0f;
+            float iconY = (belowY + ICON_BOX <= scaledH - 1.0f) ? belowY : Math.max(1.0f, y - ICON_BOX - 2.0f);
+            gearX = startX;
+            gearY = iconY;
+            closeX = startX + ICON_BOX + 2.0f;
+            closeY = iconY;
+        } else if (onRight) {
+            gearX = x + 2.0f;
+            gearY = y + h - ICON_BOX - 2.0f;
+            closeX = x + w - ICON_BOX - 2.0f;
+            closeY = y + h - ICON_BOX - 2.0f;
+        } else {
+            gearX = x + 2.0f;
+            gearY = y + 2.0f;
+            closeX = x + w - ICON_BOX - 2.0f;
+            closeY = y + 2.0f;
+        }
+
+        return new SmartBounds(dotX, dotY, dotRight, dotBottom, gearX, gearY, closeX, closeY);
+    }
+
+    private static boolean hitSmartControls(SmartBounds sb, int mx, int my) {
+        return hit(mx, my, sb.dotX, sb.dotY, DOT_SIZE, DOT_SIZE)
+            || hit(mx, my, sb.gearX, sb.gearY, ICON_BOX, ICON_BOX)
+            || hit(mx, my, sb.closeX, sb.closeY, ICON_BOX, ICON_BOX);
+    }
+
+    private static boolean hit(int mx, int my, float x, float y, float w, float h) {
+        return mx >= x && mx <= x + w && my >= y && my <= y + h;
+    }
+
+    private static final class SmartBounds {
+        final float dotX, dotY;
+        final boolean dotRight, dotBottom;
+        final float gearX, gearY;
+        final float closeX, closeY;
+
+        SmartBounds(float dotX, float dotY, boolean dotRight, boolean dotBottom, float gearX, float gearY, float closeX, float closeY) {
+            this.dotX = dotX;
+            this.dotY = dotY;
+            this.dotRight = dotRight;
+            this.dotBottom = dotBottom;
+            this.gearX = gearX;
+            this.gearY = gearY;
+            this.closeX = closeX;
+            this.closeY = closeY;
+        }
+    }
+}

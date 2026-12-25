@@ -1,5 +1,6 @@
 package dev.elistrr.com.v1_7_10.mixin;
 
+import dev.elistrr.com.render.ComGuiState;
 import dev.elistrr.com.render.ComPauseMenuRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -25,6 +26,7 @@ public abstract class GuiIngameMenuMixin {
     private static Method mDisplayGui;
     private static Constructor<?> cGuiButton;
     private static Constructor<?> cMultiplayer;
+    private static Constructor<?> cGuiScreen;
 
     private static void ensureReflect() throws Exception {
         if (comInitDone) {
@@ -48,6 +50,7 @@ public abstract class GuiIngameMenuMixin {
 
         cGuiButton = btnClass.getConstructor(int.class, int.class, int.class, int.class, int.class, String.class);
         cMultiplayer = Class.forName("bfz").getConstructor(guiScreen);
+        cGuiScreen = guiScreen.getConstructor();
         comInitDone = true;
     }
 
@@ -78,6 +81,10 @@ public abstract class GuiIngameMenuMixin {
                 mDisplayGui.invoke(mc, cMultiplayer.newInstance(this));
                 ci.cancel();
             } else if (id == ComPauseMenuRenderer.BTN_MODS) {
+                Object mc = fMc.get(this);
+                Object screen = cGuiScreen.newInstance();
+                ComGuiState.open(screen, ComGuiState.View.MODS);
+                mDisplayGui.invoke(mc, screen);
                 ci.cancel();
             }
         } catch (Throwable ignored) {

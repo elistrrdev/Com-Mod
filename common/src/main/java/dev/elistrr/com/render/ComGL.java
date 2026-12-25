@@ -300,6 +300,25 @@ public final class ComGL {
         GL11.glDisable(GL11.GL_LINE_SMOOTH);
     }
 
+    public static void drawGearIcon(float cx, float cy, float outerRadius, int argb) {
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        color(argb);
+        int teeth = 8;
+        float innerR = outerRadius * 0.68f;
+        float holeR = outerRadius * 0.32f;
+        GL11.glBegin(GL11.GL_QUADS);
+        for (int i = 0; i < teeth; i++) {
+            double a0 = Math.toRadians(i * (360.0 / teeth) - 10.0);
+            double a1 = Math.toRadians(i * (360.0 / teeth) + 10.0);
+            GL11.glVertex2f((float) (cx + Math.cos(a0) * innerR), (float) (cy + Math.sin(a0) * innerR));
+            GL11.glVertex2f((float) (cx + Math.cos(a0) * outerRadius), (float) (cy + Math.sin(a0) * outerRadius));
+            GL11.glVertex2f((float) (cx + Math.cos(a1) * outerRadius), (float) (cy + Math.sin(a1) * outerRadius));
+            GL11.glVertex2f((float) (cx + Math.cos(a1) * innerR), (float) (cy + Math.sin(a1) * innerR));
+        }
+        GL11.glEnd();
+        drawArc(cx, cy, (innerR + holeR) * 0.5f, innerR - holeR, 0.0f, 360.0f, argb);
+    }
+
     public static void drawGlobeIcon(float cx, float cy, float radius, float thickness, int argb) {
         GL11.glDisable(GL11.GL_TEXTURE_2D);
         GL11.glLineWidth(thickness);

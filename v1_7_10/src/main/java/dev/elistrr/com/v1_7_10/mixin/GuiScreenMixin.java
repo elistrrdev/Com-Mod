@@ -1,0 +1,116 @@
+package dev.elistrr.com.v1_7_10.mixin;
+
+import dev.elistrr.com.ComRuntime;
+import dev.elistrr.com.render.ComGuiState;
+import org.lwjgl.input.Keyboard;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+
+@Mixin(targets = "bdw", remap = false)
+public abstract class GuiScreenMixin {
+    private static boolean comScreenInit = false;
+    private static Field fWidth;
+    private static Field fHeight;
+    private static Field fMc;
+    private static Method mDisplayGui;
+
+    private static void ensureReflect() throws Exception {
+        if (comScreenInit) {
+            return;
+        }
+        Class<?> guiScreen = Class.forName("bdw");
+        Class<?> mcClass = Class.forName("bao");
+        fWidth = guiScreen.getField("l");
+        fHeight = guiScreen.getField("m");
+        fMc = guiScreen.getDeclaredField("k");
+        fMc.setAccessible(true);
+        mDisplayGui = mcClass.getMethod("a", guiScreen);
+        comScreenInit = true;
+    }
+
+    @Inject(method = "a(IIF)V", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comDrawScreen(int mouseX, int mouseY, float partialTicks, CallbackInfo ci) {
+        if (!ComGuiState.isActive(this)) {
+            return;
+        }
+        try {
+            ensureReflect();
+            ComGuiState.render(fWidth.getInt(this), fHeight.getInt(this), mouseX, mouseY);
+            ci.cancel();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @Inject(method = "a(III)V", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comMouseClicked(int mouseX, int mouseY, int button, CallbackInfo ci) {
+        if (!ComGuiState.isActive(this)) {
+            return;
+        }
+        try {
+            ensureReflect();
+            ComGuiState.mouseClicked(fWidth.getInt(this), fHeight.getInt(this), mouseX, mouseY, button);
+            ci.cancel();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @Inject(method = "a(IIIJ)V", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comMouseClickMove(int mouseX, int mouseY, int button, long timeSinceLastClick, CallbackInfo ci) {
+        if (!ComGuiState.isActive(this)) {
+            return;
+        }
+        try {
+            ensureReflect();
+            ComGuiState.mouseDragged(fWidth.getInt(this), fHeight.getInt(this), mouseX, mouseY, button);
+            ci.cancel();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @Inject(method = "b(III)V", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comMouseReleased(int mouseX, int mouseY, int button, CallbackInfo ci) {
+        if (!ComGuiState.isActive(this)) {
+            return;
+        }
+        ComGuiState.mouseReleased(mouseX, mouseY, button);
+        ci.cancel();
+    }
+
+    @Inject(method = "a(CI)V", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comKeyTyped(char typedChar, int keyCode, CallbackInfo ci) {
+        if (!ComGuiState.isActive(this)) {
+            return;
+        }
+        try {
+            ensureReflect();
+            int modKey = Keyboard.getKeyIndex(ComRuntime.getProfiles().getActiveProfile().settings.keyModMenu);
+            if (ComGuiState.shouldCloseOnKey(keyCode, modKey)) {
+                Object mc = fMc.get(this);
+                ComGuiState.close();
+                mDisplayGui.invoke(mc, new Object[]{null});
+            }
+            ci.cancel();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @Inject(method = "m()V", at = @At("HEAD"), remap = false)
+    private void comOnGuiClosed(CallbackInfo ci) {
+        if (ComGuiState.isActive(this)) {
+            ComGuiState.close();
+        }
+    }
+
+    @Inject(method = "d()Z", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comDoesGuiPauseGame(CallbackInfoReturnable<Boolean> cir) {
+        if (ComGuiState.isActive(this)) {
+            cir.setReturnValue(Boolean.FALSE);
+        }
+    }
+}
