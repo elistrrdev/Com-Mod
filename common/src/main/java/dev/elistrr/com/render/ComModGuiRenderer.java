@@ -114,7 +114,8 @@ public final class ComModGuiRenderer {
         List<ProfileData> list = pm.getProfiles();
         ProfileData active = pm.getActiveProfile();
         float py = p.y + HEADER_H + 6.0f;
-        for (int i = 0; i < list.size() && i < 6; i++) {
+        int maxShown = Math.max(1, (int) ((p.btnExportY - 16.0f - py) / 19.0f));
+        for (int i = 0; i < list.size() && i < maxShown; i++) {
             ProfileData prof = list.get(i);
             boolean isActive = prof == active;
             boolean hover = hit(mx, my, p.x + 5.0f, py, SIDEBAR_W - 10.0f, 16.0f);
@@ -202,6 +203,12 @@ public final class ComModGuiRenderer {
         float totalH = rows * cardH + Math.max(0, rows - 1) * gap;
         maxScrollY = Math.max(0.0f, totalH - listH + 4.0f);
         scrollY = clamp(scrollY, 0.0f, maxScrollY);
+
+        if (filtered.isEmpty()) {
+            maxScrollY = 0.0f;
+            scrollY = 0.0f;
+            ComFont.regular().drawCenteredString("No modules match your search.", px + p.contentW * 0.5f, listY + listH * 0.4f, 7.6f, 0xFF9CA6B8);
+        }
 
         for (int i = 0; i < filtered.size(); i++) {
             ModuleMeta meta = filtered.get(i);
@@ -328,11 +335,14 @@ public final class ComModGuiRenderer {
 
         ComSettings settings = ComRuntime.getProfiles().getActiveProfile().settings;
         float noteY = hudEl != null ? py + 84.0f : py + 62.0f;
+        int textCol = ComSettingsRenderer.parseColorArgb(settings.globalTextColor, 0xFFFFFFFF);
         ComFont.medium().drawString("Text Color", px + 2.0f, noteY, 7.8f, 0xFFE5EAF2);
-        ComGL.drawRoundedRect(px + 90.0f, noteY - 1.0f, 9.0f, 9.0f, 2.0f, 0xFFFFFFFF);
+        ComGL.drawRoundedRect(px + 90.0f, noteY - 1.0f, 9.0f, 9.0f, 2.0f, 0xFF1A1D22);
+        ComGL.drawRoundedRect(px + 90.5f, noteY - 0.5f, 8.0f, 8.0f, 1.5f, textCol);
+        ComGL.drawRoundedOutline(px + 90.0f, noteY - 1.0f, 9.0f, 9.0f, 2.0f, 0.6f, 0x55FFFFFF);
         ComFont.regular().drawString(settings.globalTextColor, px + 104.0f, noteY + 0.5f, 7.2f, 0xFFB0B8C8);
 
-        ComFont.regular().drawString("Placeholder module - full options are added in 5-module batches.", px + 2.0f, noteY + 24.0f, 7.0f, 0xFF96A0B2);
+        ComFont.regular().drawString("Placeholder module - implemented in batches of 5 on request.", px + 2.0f, noteY + 24.0f, 7.0f, 0xFF96A0B2);
     }
 
     public static boolean mouseClicked(int scaledW, int scaledH, int mouseX, int mouseY, int button) {
@@ -360,7 +370,8 @@ public final class ComModGuiRenderer {
         ProfileManager pm = ComRuntime.getProfiles();
         List<ProfileData> list = pm.getProfiles();
         float py = p.y + HEADER_H + 6.0f;
-        for (int i = 0; i < list.size() && i < 6; i++) {
+        int maxShown = Math.max(1, (int) ((p.btnExportY - 16.0f - py) / 19.0f));
+        for (int i = 0; i < list.size() && i < maxShown; i++) {
             float pencilX = p.x + SIDEBAR_W - 15.0f;
             float pencilY = py + 4.0f;
             if (hit(mouseX, mouseY, pencilX, pencilY, 9.0f, 9.0f)) {
@@ -447,6 +458,12 @@ public final class ComModGuiRenderer {
         float gap = 5.0f;
         float cardW = (p.contentW - gap * (cols - 1) - 6.0f) / cols;
         float cardH = compact ? 22.0f : 72.0f;
+
+        if (filtered.isEmpty()) {
+            maxScrollY = 0.0f;
+            scrollY = 0.0f;
+            ComFont.regular().drawCenteredString("No modules match your search.", px + p.contentW * 0.5f, listY + listH * 0.4f, 7.6f, 0xFF9CA6B8);
+        }
 
         for (int i = 0; i < filtered.size(); i++) {
             ModuleMeta meta = filtered.get(i);
