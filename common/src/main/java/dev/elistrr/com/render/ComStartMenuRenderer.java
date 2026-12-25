@@ -45,9 +45,8 @@ public final class ComStartMenuRenderer {
 
         float smallCx = 16.0f;
         float smallCy = TOP_BAR_H * 0.5f;
-        ComGL.drawOscillatingRing(smallCx, smallCy, 8.2f, 1.3f, 0.0f, ComConstants.COLOR_ACCENT);
-        ComGL.drawLogo(smallCx, smallCy, 10.5f, ComConstants.COLOR_ACCENT);
-        ComFont.semibold().drawString(ComConstants.NAME, 29.0f, (TOP_BAR_H - 12.0f) * 0.5f, 12.0f, 0xFFFFFFFF);
+        ComGL.drawLogo(smallCx, smallCy, 12.0f, 0xFFFFFFFF);
+        ComFont.semibold().drawString(ComConstants.NAME, 28.0f, (TOP_BAR_H - 12.0f) * 0.5f, 12.0f, 0xFFFFFFFF);
 
         boolean hoverOptions = hit(mx, my, l.optionsX, l.optionsY, l.optionsW, l.optionsH);
         if (hoverOptions) {
@@ -95,7 +94,7 @@ public final class ComStartMenuRenderer {
         float logoCx = l.cardX + l.cardW * 0.5f;
         float logoCy = l.cardY + 52.0f;
         ComGL.drawOscillatingRing(logoCx, logoCy, 32.0f, 3.0f, gapDeg, ComConstants.COLOR_ACCENT);
-        ComGL.drawLogo(logoCx, logoCy, 42.0f, ComConstants.COLOR_ACCENT);
+        ComGL.drawLogo(logoCx, logoCy, 42.0f, 0xFFFFFFFF);
 
         drawCenterButton(l.spX, l.spY, l.spW, l.spH, "SINGLEPLAYER", hit(mx, my, l.spX, l.spY, l.spW, l.spH));
         drawCenterButton(l.mpX, l.mpY, l.mpW, l.mpH, "MULTIPLAYER", hit(mx, my, l.mpX, l.mpY, l.mpW, l.mpH));

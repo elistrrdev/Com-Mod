@@ -37,12 +37,21 @@ public final class ComProfileIO {
             public void run() {
                 Frame frame = new Frame();
                 try {
+                    frame.setUndecorated(true);
+                    frame.setAlwaysOnTop(true);
+                    frame.setSize(1, 1);
+                    frame.setLocationRelativeTo(null);
+                    frame.setVisible(true);
+                    frame.toFront();
+                    frame.requestFocus();
                     FileDialog fd = new FileDialog(frame, "Export Com Profile", FileDialog.SAVE);
+                    fd.setAlwaysOnTop(true);
                     String safeName = snapshot.name.replaceAll("[^a-zA-Z0-9._-]", "_");
                     if (safeName.isEmpty()) {
                         safeName = "Default";
                     }
                     fd.setFile(safeName + ".json");
+                    fd.toFront();
                     fd.setVisible(true);
                     String dir = fd.getDirectory();
                     String file = fd.getFile();
@@ -74,8 +83,17 @@ public final class ComProfileIO {
             public void run() {
                 Frame frame = new Frame();
                 try {
+                    frame.setUndecorated(true);
+                    frame.setAlwaysOnTop(true);
+                    frame.setSize(1, 1);
+                    frame.setLocationRelativeTo(null);
+                    frame.setVisible(true);
+                    frame.toFront();
+                    frame.requestFocus();
                     FileDialog fd = new FileDialog(frame, "Import Com Profile", FileDialog.LOAD);
+                    fd.setAlwaysOnTop(true);
                     fd.setFile("*.json");
+                    fd.toFront();
                     fd.setVisible(true);
                     String dir = fd.getDirectory();
                     String file = fd.getFile();

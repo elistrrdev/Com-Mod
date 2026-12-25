@@ -132,7 +132,7 @@ public abstract class GuiScreenMixin {
     @Inject(method = "d()Z", at = @At("HEAD"), cancellable = true, remap = false)
     private void comDoesGuiPauseGame(CallbackInfoReturnable<Boolean> cir) {
         if (ComGuiState.isActive(this)) {
-            cir.setReturnValue(Boolean.FALSE);
+            cir.setReturnValue(Boolean.TRUE);
         }
     }
 }
