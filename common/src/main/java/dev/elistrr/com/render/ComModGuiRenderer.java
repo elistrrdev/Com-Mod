@@ -24,20 +24,32 @@ public final class ComModGuiRenderer {
     private static ModuleCategory activeCategory = ModuleCategory.ALL;
     private static String searchText = "";
     private static boolean searchFocused = false;
+    private static boolean searchSelectedAll = false;
     private static int renamingProfileIdx = -1;
     private static String renameBuffer = "";
+    private static boolean renameSelectedAll = false;
     private static float scrollY = 0.0f;
     private static float maxScrollY = 0.0f;
     private static boolean draggingScale = false;
+    private static boolean draggingScrollbar = false;
+    private static float scrollDragOffsetY = 0.0f;
+    private static float lastBarX = 0.0f;
+    private static float lastListY = 0.0f;
+    private static float lastListH = 0.0f;
+    private static float lastThumbY = 0.0f;
+    private static float lastThumbH = 0.0f;
 
     private ComModGuiRenderer() {
     }
 
     public static void resetFocus() {
         searchFocused = false;
+        searchSelectedAll = false;
         renamingProfileIdx = -1;
         renameBuffer = "";
+        renameSelectedAll = false;
         draggingScale = false;
+        draggingScrollbar = false;
         ComSettingsRenderer.resetFocus();
     }
 
@@ -184,8 +196,12 @@ public final class ComModGuiRenderer {
         ComGL.drawRoundedRect(searchX, py, searchW, 14.0f, 3.0f, searchFocused ? 0xFF2B3038 : 0xB820242B);
         ComGL.drawRoundedOutline(searchX, py, searchW, 14.0f, 3.0f, 0.7f, searchFocused ? ComConstants.COLOR_ACCENT : 0x2AFFFFFF);
         ComGL.drawSearchIcon(searchX + 7.0f, py + 6.5f, 2.6f, 0xFFB0B8C5);
-        String shown = searchText.isEmpty() ? (searchFocused ? "_" : "search...") : (searchText + (searchFocused ? "_" : ""));
-        ComFont.regular().drawString(shown, searchX + 14.0f, py + 3.2f, 7.2f, searchText.isEmpty() ? 0xFF8C95A5 : 0xFFFFFFFF);
+        if (searchSelectedAll && !searchText.isEmpty()) {
+            float selW = Math.min(searchW - 18.0f, ComFont.medium().getWidth(searchText, 7.2f) + 2.0f);
+            ComGL.drawRoundedRect(searchX + 13.0f, py + 2.2f, selW, 9.6f, 1.5f, 0x70759EE5);
+        }
+        String shown = searchText.isEmpty() ? (searchFocused ? "_" : "search...") : (searchText + (searchFocused && !searchSelectedAll ? "_" : ""));
+        ComFont.medium().drawString(shown, searchX + 14.0f, py + 3.2f, 7.2f, searchText.isEmpty() ? 0xFF8C95A5 : 0xFFFFFFFF);
 
         float listY = py + 20.0f;
         float listH = p.contentH - 20.0f;
@@ -229,9 +245,23 @@ public final class ComModGuiRenderer {
         if (maxScrollY > 1.0f) {
             float barX = p.contentX + p.contentW - 3.0f;
             float thumbH = Math.max(18.0f, listH * (listH / totalH));
-            float thumbY = listY + (scrollY / maxScrollY) * (listH - thumbH);
+            float travel = Math.max(1.0f, listH - thumbH);
+            if (draggingScrollbar) {
+                float nextThumb = clamp(my - scrollDragOffsetY, listY, listY + travel);
+                scrollY = clamp(((nextThumb - listY) / travel) * maxScrollY, 0.0f, maxScrollY);
+            }
+            float thumbY = listY + (scrollY / maxScrollY) * travel;
+            lastBarX = barX;
+            lastListY = listY;
+            lastListH = listH;
+            lastThumbY = thumbY;
+            lastThumbH = thumbH;
+            boolean hoverBar = hit(mx, my, barX - 3.0f, thumbY, 8.5f, thumbH);
             ComGL.drawRoundedRect(barX, listY, 2.5f, listH, 1.0f, 0x22FFFFFF);
-            ComGL.drawRoundedRect(barX, thumbY, 2.5f, thumbH, 1.0f, 0x88FFFFFF);
+            ComGL.drawRoundedRect(barX, thumbY, 2.5f, thumbH, 1.0f, (draggingScrollbar || hoverBar) ? 0xCCFFFFFF : 0x88FFFFFF);
+        } else {
+            draggingScrollbar = false;
+            lastListH = 0.0f;
         }
     }
 
@@ -443,13 +473,27 @@ public final class ComModGuiRenderer {
         float searchW = Math.max(60.0f, (p.contentX + p.contentW) - searchX);
         if (hit(mx, my, searchX, py, searchW, 14.0f)) {
             searchFocused = true;
+            searchSelectedAll = false;
             renamingProfileIdx = -1;
             return true;
         }
         searchFocused = false;
+        searchSelectedAll = false;
 
         float listY = py + 20.0f;
         float listH = p.contentH - 20.0f;
+        if (maxScrollY > 1.0f && lastListH > 0.0f && hit(mx, my, lastBarX - 4.0f, lastListY, 10.5f, lastListH)) {
+            draggingScrollbar = true;
+            if (my >= lastThumbY && my <= lastThumbY + lastThumbH) {
+                scrollDragOffsetY = my - lastThumbY;
+            } else {
+                scrollDragOffsetY = lastThumbH * 0.5f;
+                float travel = Math.max(1.0f, lastListH - lastThumbH);
+                float nextThumb = clamp(my - scrollDragOffsetY, lastListY, lastListY + travel);
+                scrollY = clamp(((nextThumb - lastListY) / travel) * maxScrollY, 0.0f, maxScrollY);
+            }
+            return true;
+        }
         if (!hit(mx, my, px, listY, p.contentW, listH)) {
             return true;
         }
@@ -528,6 +572,7 @@ public final class ComModGuiRenderer {
 
     public static void mouseReleased() {
         draggingScale = false;
+        draggingScrollbar = false;
         ComSettingsRenderer.mouseReleased();
     }
 
@@ -535,7 +580,12 @@ public final class ComModGuiRenderer {
         if (ComGuiState.getView() == ComGuiState.View.SETTINGS && ComSettingsRenderer.handleKeyTyped(typedChar, keyCode)) {
             return true;
         }
+        boolean ctrlDown = org.lwjgl.input.Keyboard.isKeyDown(29) || org.lwjgl.input.Keyboard.isKeyDown(157);
         if (renamingProfileIdx >= 0) {
+            if (ctrlDown && keyCode == 30) {
+                renameSelectedAll = !renameBuffer.isEmpty();
+                return true;
+            }
             if (keyCode == 28 || keyCode == 156) {
                 List<ProfileData> list = ComRuntime.getProfiles().getProfiles();
                 if (renamingProfileIdx < list.size() && !renameBuffer.trim().isEmpty()) {
@@ -544,42 +594,62 @@ public final class ComModGuiRenderer {
                 }
                 renamingProfileIdx = -1;
                 renameBuffer = "";
+                renameSelectedAll = false;
                 return true;
             }
             if (keyCode == 211) {
                 ComRuntime.getProfiles().deleteProfile(renamingProfileIdx);
                 renamingProfileIdx = -1;
                 renameBuffer = "";
+                renameSelectedAll = false;
                 return true;
             }
             if (keyCode == 1) {
                 renamingProfileIdx = -1;
                 renameBuffer = "";
+                renameSelectedAll = false;
                 return true;
             }
-            if (keyCode == 14 && !renameBuffer.isEmpty()) {
-                renameBuffer = renameBuffer.substring(0, renameBuffer.length() - 1);
+            if (keyCode == 14) {
+                if (renameSelectedAll) {
+                    renameBuffer = "";
+                    renameSelectedAll = false;
+                } else if (!renameBuffer.isEmpty()) {
+                    renameBuffer = renameBuffer.substring(0, renameBuffer.length() - 1);
+                }
                 return true;
             }
-            if (isPrintable(typedChar) && renameBuffer.length() < 20) {
-                renameBuffer += typedChar;
+            if (isPrintable(typedChar) && (renameSelectedAll || renameBuffer.length() < 20)) {
+                renameBuffer = renameSelectedAll ? String.valueOf(typedChar) : (renameBuffer + typedChar);
+                renameSelectedAll = false;
                 return true;
             }
             return true;
         }
 
         if (searchFocused) {
-            if (keyCode == 1 || keyCode == 28 || keyCode == 156) {
-                searchFocused = false;
+            if (ctrlDown && keyCode == 30) {
+                searchSelectedAll = !searchText.isEmpty();
                 return true;
             }
-            if (keyCode == 14 && !searchText.isEmpty()) {
-                searchText = searchText.substring(0, searchText.length() - 1);
+            if (keyCode == 1 || keyCode == 28 || keyCode == 156) {
+                searchFocused = false;
+                searchSelectedAll = false;
+                return true;
+            }
+            if (keyCode == 14 || keyCode == 211) {
+                if (searchSelectedAll) {
+                    searchText = "";
+                    searchSelectedAll = false;
+                } else if (!searchText.isEmpty()) {
+                    searchText = searchText.substring(0, searchText.length() - 1);
+                }
                 scrollY = 0.0f;
                 return true;
             }
-            if (isPrintable(typedChar) && searchText.length() < 24) {
-                searchText += typedChar;
+            if (isPrintable(typedChar) && (searchSelectedAll || searchText.length() < 24)) {
+                searchText = searchSelectedAll ? String.valueOf(typedChar) : (searchText + typedChar);
+                searchSelectedAll = false;
                 scrollY = 0.0f;
                 return true;
             }

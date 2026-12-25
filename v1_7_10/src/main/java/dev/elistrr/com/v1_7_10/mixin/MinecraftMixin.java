@@ -8,7 +8,9 @@ import org.lwjgl.opengl.Display;
 import org.lwjgl.opengl.DisplayMode;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.lang.reflect.Constructor;
@@ -30,6 +32,7 @@ public abstract class MinecraftMixin {
     private static Method mResize;
     private static Method mUpdateFb;
     private static Method mUpdateDisplay;
+    private static Method mToggleFs;
     private static Constructor<?> cGuiScreen;
     private static int savedWinW = 1280;
     private static int savedWinH = 720;
@@ -54,6 +57,7 @@ public abstract class MinecraftMixin {
         mUpdateFb = mcClass.getDeclaredMethod("an");
         mUpdateFb.setAccessible(true);
         mUpdateDisplay = mcClass.getMethod("g");
+        mToggleFs = mcClass.getMethod("o");
         cGuiScreen = guiScreen.getConstructor();
         comMcInit = true;
         ComDebug.log("1.7.10 MinecraftMixin initialized");
@@ -62,8 +66,8 @@ public abstract class MinecraftMixin {
     private static void applyBorderless(Object mc, boolean nextFs) throws Exception {
         fFullscreen.setBoolean(mc, nextFs);
         ComDebug.log("1.7.10 borderless nextFs=" + nextFs + " wasDisplayFs=" + Display.isFullscreen() + " active=" + Display.isActive() + " size=" + Display.getWidth() + "x" + Display.getHeight());
-        System.setProperty("org.lwjgl.opengl.Window.undecorated", nextFs ? "true" : "false");
         if (Display.isFullscreen()) {
+            System.setProperty("org.lwjgl.opengl.Window.undecorated", nextFs ? "true" : "false");
             Display.setFullscreen(false);
         }
         if (nextFs) {
@@ -77,15 +81,20 @@ public abstract class MinecraftMixin {
             boolean alreadyBorderless = !Display.isFullscreen()
                 && Display.getWidth() == dm.getWidth()
                 && Display.getHeight() == dm.getHeight()
+                && Display.getX() == 0
+                && Display.getY() == 0
                 && "true".equalsIgnoreCase(System.getProperty("org.lwjgl.opengl.Window.undecorated"));
             if (!alreadyBorderless) {
+                System.setProperty("org.lwjgl.opengl.Window.undecorated", "false");
+                Display.setLocation(0, 0);
+                System.setProperty("org.lwjgl.opengl.Window.undecorated", "true");
                 Display.setResizable(false);
                 Display.setDisplayMode(new DisplayMode(dm.getWidth(), dm.getHeight()));
             }
-            Display.setLocation(0, 0);
             fDisplayW.setInt(mc, dm.getWidth());
             fDisplayH.setInt(mc, dm.getHeight());
         } else {
+            System.setProperty("org.lwjgl.opengl.Window.undecorated", "false");
             Display.setResizable(true);
             Display.setDisplayMode(new DisplayMode(savedWinW, savedWinH));
             Display.setLocation(savedWinX, savedWinY);
@@ -146,17 +155,27 @@ public abstract class MinecraftMixin {
         }
     }
 
+    @Redirect(
+        method = "ak()V",
+        at = @At(value = "INVOKE", target = "Lbao;o()V"),
+        remap = false
+    )
+    private void comSuppressUnfocusedFullscreen(@Coerce Object mc) {
+        if (ComRuntime.getProfiles().getActiveProfile().settings.borderlessFullscreen) {
+            return;
+        }
+        try {
+            ensureReflect();
+            mToggleFs.invoke(mc);
+        } catch (Throwable ex) {
+            ComDebug.log("1.7.10 redirect toggleFullscreen error: " + ex);
+        }
+    }
+
     @Inject(method = "o()V", at = @At("HEAD"), cancellable = true, remap = false)
     private void comToggleFullscreen(CallbackInfo ci) {
         if (!ComRuntime.getProfiles().getActiveProfile().settings.borderlessFullscreen) {
             ComDebug.log("1.7.10 F11 vanilla fullscreen (borderless disabled)");
-            return;
-        }
-        if (!Display.isActive()) {
-            StackTraceElement[] st = Thread.currentThread().getStackTrace();
-            String caller = st.length > 3 ? st[3].toString() : "unknown";
-            ComDebug.log("1.7.10 ignored unfocused toggleFullscreen caller=" + caller);
-            ci.cancel();
             return;
         }
         try {

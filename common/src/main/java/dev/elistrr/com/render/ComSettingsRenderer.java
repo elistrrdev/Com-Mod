@@ -80,13 +80,22 @@ public final class ComSettingsRenderer {
     private static SubTab activeSubTab = SubTab.GENERAL;
     private static String searchText = "";
     private static boolean searchFocused = false;
+    private static boolean searchSelectedAll = false;
     private static float scrollY = 0.0f;
     private static float scrollVel = 0.0f;
     private static float maxScrollY = 0.0f;
+    private static boolean draggingScrollbar = false;
+    private static float scrollDragOffsetY = 0.0f;
+    private static float lastBarX = 0.0f;
+    private static float lastListY = 0.0f;
+    private static float lastListH = 0.0f;
+    private static float lastThumbY = 0.0f;
+    private static float lastThumbH = 0.0f;
     private static String activeSliderId = null;
     private static String capturingKeyId = null;
     private static String editingColorId = null;
     private static String colorBuffer = "";
+    private static boolean colorSelectedAll = false;
     private static String appliedFlashId = null;
     private static long appliedFlashUntil = 0L;
     private static long lastFrameMs = 0L;
@@ -107,10 +116,13 @@ public final class ComSettingsRenderer {
 
     public static void resetFocus() {
         searchFocused = false;
+        searchSelectedAll = false;
         activeSliderId = null;
+        draggingScrollbar = false;
         capturingKeyId = null;
         editingColorId = null;
         colorBuffer = "";
+        colorSelectedAll = false;
         scrollVel = 0.0f;
     }
 
@@ -160,9 +172,24 @@ public final class ComSettingsRenderer {
         if (maxScrollY > 1.0f) {
             float barX = x + w - 3.0f;
             float thumbH = Math.max(18.0f, listH * (listH / (totalH + 4.0f)));
-            float thumbY = listY + (scrollY / maxScrollY) * (listH - thumbH);
+            float travel = Math.max(1.0f, listH - thumbH);
+            if (draggingScrollbar) {
+                scrollVel = 0.0f;
+                float nextThumb = clamp(my - scrollDragOffsetY, listY, listY + travel);
+                scrollY = clamp(((nextThumb - listY) / travel) * maxScrollY, 0.0f, maxScrollY);
+            }
+            float thumbY = listY + (scrollY / maxScrollY) * travel;
+            lastBarX = barX;
+            lastListY = listY;
+            lastListH = listH;
+            lastThumbY = thumbY;
+            lastThumbH = thumbH;
+            boolean hoverBar = hit(mx, my, barX - 3.0f, thumbY, 8.5f, thumbH);
             ComGL.drawRoundedRect(barX, listY, 2.5f, listH, 1.0f, 0x22FFFFFF);
-            ComGL.drawRoundedRect(barX, thumbY, 2.5f, thumbH, 1.0f, 0x88FFFFFF);
+            ComGL.drawRoundedRect(barX, thumbY, 2.5f, thumbH, 1.0f, (draggingScrollbar || hoverBar) ? 0xCCFFFFFF : 0x88FFFFFF);
+        } else {
+            draggingScrollbar = false;
+            lastListH = 0.0f;
         }
     }
 
@@ -186,12 +213,15 @@ public final class ComSettingsRenderer {
         float searchW = Math.max(48.0f, (x + w) - searchX);
         if (hit(mx, my, searchX, y, searchW, PILL_H)) {
             searchFocused = true;
+            searchSelectedAll = false;
             capturingKeyId = null;
             editingColorId = null;
             colorBuffer = "";
+            colorSelectedAll = false;
             return true;
         }
         searchFocused = false;
+        searchSelectedAll = false;
 
         if (capturingKeyId != null) {
             capturingKeyId = null;
@@ -202,6 +232,19 @@ public final class ComSettingsRenderer {
 
         float listY = y + TOOLBAR_H;
         float listH = Math.max(20.0f, h - TOOLBAR_H);
+        if (maxScrollY > 1.0f && lastListH > 0.0f && hit(mx, my, lastBarX - 4.0f, lastListY, 10.5f, lastListH)) {
+            draggingScrollbar = true;
+            scrollVel = 0.0f;
+            if (my >= lastThumbY && my <= lastThumbY + lastThumbH) {
+                scrollDragOffsetY = my - lastThumbY;
+            } else {
+                scrollDragOffsetY = lastThumbH * 0.5f;
+                float travel = Math.max(1.0f, lastListH - lastThumbH);
+                float nextThumb = clamp(my - scrollDragOffsetY, lastListY, lastListY + travel);
+                scrollY = clamp(((nextThumb - lastListY) / travel) * maxScrollY, 0.0f, maxScrollY);
+            }
+            return true;
+        }
         if (!hit(mx, my, x, listY, w, listH)) {
             return true;
         }
@@ -223,10 +266,12 @@ public final class ComSettingsRenderer {
 
     public static void mouseReleased() {
         activeSliderId = null;
+        draggingScrollbar = false;
     }
 
     public static boolean handleKeyTyped(char typedChar, int keyCode) {
         ComSettings s = ComRuntime.getProfiles().getActiveProfile().settings;
+        boolean ctrlDown = Keyboard.isKeyDown(29) || Keyboard.isKeyDown(157);
 
         if (capturingKeyId != null) {
             if (keyCode == 1) {
@@ -248,38 +293,60 @@ public final class ComSettingsRenderer {
         }
 
         if (editingColorId != null) {
+            if (ctrlDown && keyCode == 30) {
+                colorSelectedAll = !colorBuffer.isEmpty();
+                return true;
+            }
             if (keyCode == 1) {
                 editingColorId = null;
                 colorBuffer = "";
+                colorSelectedAll = false;
                 return true;
             }
             if (keyCode == 28 || keyCode == 156) {
                 commitColorEdit(s);
                 return true;
             }
-            if (keyCode == 14 && !colorBuffer.isEmpty()) {
-                colorBuffer = colorBuffer.substring(0, colorBuffer.length() - 1);
+            if (keyCode == 14 || keyCode == 211) {
+                if (colorSelectedAll) {
+                    colorBuffer = "";
+                    colorSelectedAll = false;
+                } else if (!colorBuffer.isEmpty()) {
+                    colorBuffer = colorBuffer.substring(0, colorBuffer.length() - 1);
+                }
                 return true;
             }
-            if (isHexChar(typedChar) && colorBuffer.length() < 9) {
-                colorBuffer += typedChar;
+            if (isHexChar(typedChar) && (colorSelectedAll || colorBuffer.length() < 9)) {
+                colorBuffer = colorSelectedAll ? String.valueOf(typedChar) : (colorBuffer + typedChar);
+                colorSelectedAll = false;
                 return true;
             }
             return true;
         }
 
         if (searchFocused) {
-            if (keyCode == 1 || keyCode == 28 || keyCode == 156) {
-                searchFocused = false;
+            if (ctrlDown && keyCode == 30) {
+                searchSelectedAll = !searchText.isEmpty();
                 return true;
             }
-            if (keyCode == 14 && !searchText.isEmpty()) {
-                searchText = searchText.substring(0, searchText.length() - 1);
+            if (keyCode == 1 || keyCode == 28 || keyCode == 156) {
+                searchFocused = false;
+                searchSelectedAll = false;
+                return true;
+            }
+            if (keyCode == 14 || keyCode == 211) {
+                if (searchSelectedAll) {
+                    searchText = "";
+                    searchSelectedAll = false;
+                } else if (!searchText.isEmpty()) {
+                    searchText = searchText.substring(0, searchText.length() - 1);
+                }
                 scrollY = 0.0f;
                 return true;
             }
-            if (typedChar >= 32 && typedChar <= 126 && searchText.length() < 24) {
-                searchText += typedChar;
+            if (typedChar >= 32 && typedChar <= 126 && (searchSelectedAll || searchText.length() < 24)) {
+                searchText = searchSelectedAll ? String.valueOf(typedChar) : (searchText + typedChar);
+                searchSelectedAll = false;
                 scrollY = 0.0f;
                 return true;
             }
@@ -306,8 +373,12 @@ public final class ComSettingsRenderer {
         ComGL.drawRoundedRect(searchX, y, searchW, PILL_H, 3.0f, searchFocused ? 0xFF2B3038 : 0xB820242B);
         ComGL.drawRoundedOutline(searchX, y, searchW, PILL_H, 3.0f, 0.7f, searchFocused ? ComConstants.COLOR_ACCENT : 0x2AFFFFFF);
         ComGL.drawSearchIcon(searchX + 7.0f, y + 6.5f, 2.5f, 0xFFB0B8C5);
-        String shown = searchText.isEmpty() ? (searchFocused ? "_" : "search...") : (searchText + (searchFocused ? "_" : ""));
-        ComFont.regular().drawString(truncate(shown, 16), searchX + 13.5f, y + 3.4f, 6.8f, searchText.isEmpty() ? 0xFF8C95A5 : 0xFFFFFFFF);
+        if (searchSelectedAll && !searchText.isEmpty()) {
+            float selW = Math.min(searchW - 18.0f, ComFont.medium().getWidth(truncate(searchText, 16), 6.8f) + 2.0f);
+            ComGL.drawRoundedRect(searchX + 12.5f, y + 2.2f, selW, 9.6f, 1.5f, 0x70759EE5);
+        }
+        String shown = searchText.isEmpty() ? (searchFocused ? "_" : "search...") : (searchText + (searchFocused && !searchSelectedAll ? "_" : ""));
+        ComFont.medium().drawString(truncate(shown, 16), searchX + 13.5f, y + 3.4f, 6.8f, searchText.isEmpty() ? 0xFF8C95A5 : 0xFFFFFFFF);
     }
 
     private static void drawRow(SettingRow row, float x, float y, float w, float h, int mx, int my, boolean inClip, long now) {
@@ -361,7 +432,7 @@ public final class ComSettingsRenderer {
                 norm = clamp((rawVal - row.min) / (row.max - row.min), 0.0f, 1.0f);
             }
 
-            ComFont.regular().drawString(row.label, x + 1.0f, y + 3.4f, 6.8f, 0xFFE3E8F0);
+            ComFont.medium().drawString(row.label, x + 1.0f, y + 3.2f, 6.9f, 0xFFE3E8F0);
             String valText = row.isFloat ? String.format("%.2f", rawVal) : String.valueOf((int) rawVal);
             ComFont.medium().drawRightString(valText, x + labelW + valueW - 5.0f, y + 3.6f, 6.4f, 0xFFB7C0CE);
 
@@ -388,7 +459,7 @@ public final class ComSettingsRenderer {
             float rightReserve = showReset ? 14.0f : 0.0f;
             float selW = 104.0f;
             float selX = x + w - selW - rightReserve;
-            ComFont.regular().drawString(row.label, x + 1.0f, y + 3.4f, 6.8f, 0xFFE3E8F0);
+            ComFont.medium().drawString(row.label, x + 1.0f, y + 3.2f, 6.9f, 0xFFE3E8F0);
 
             boolean hoverLeft = inClip && hit(mx, my, selX, y + 1.5f, 14.0f, 12.0f);
             boolean hoverRight = inClip && hit(mx, my, selX + selW - 14.0f, y + 1.5f, 14.0f, 12.0f);
@@ -412,7 +483,7 @@ public final class ComSettingsRenderer {
             boolean hover = !row.disabled && inClip && hit(mx, my, btnX, y + 1.5f, btnW, 12.0f);
             int labelCol = row.disabled ? 0x77B8C0CE : 0xFFE3E8F0;
             String label = row.disabled ? (row.label + " (Soon)") : row.label;
-            ComFont.regular().drawString(label, x + 1.0f, y + 3.4f, 6.8f, labelCol);
+            ComFont.medium().drawString(label, x + 1.0f, y + 3.2f, 6.9f, labelCol);
 
             int bg = row.disabled ? 0x4522262C : (capturing ? 0xFF3E5273 : (hover ? 0xFF474E5A : 0xCC2C313A));
             int border = capturing ? ComConstants.COLOR_ACCENT : (row.disabled ? 0x18FFFFFF : 0x36FFFFFF);
@@ -425,7 +496,7 @@ public final class ComSettingsRenderer {
         }
 
         if (row.type == RowType.COLOR) {
-            ComFont.regular().drawString(row.label, x + 1.0f, y + 3.4f, 6.8f, 0xFFE3E8F0);
+            ComFont.medium().drawString(row.label, x + 1.0f, y + 3.2f, 6.9f, 0xFFE3E8F0);
             float hexW = 60.0f;
             float swatchS = 10.0f;
             float applyX = x + w - APPLY_W;
@@ -441,8 +512,12 @@ public final class ComSettingsRenderer {
             boolean hoverHex = inClip && hit(mx, my, hexX, y + 1.5f, hexW, 12.0f);
             ComGL.drawRoundedRect(hexX, y + 1.5f, hexW, 12.0f, 2.5f, editing ? 0xFF282D35 : (hoverHex ? 0xB82D323B : 0x881E2228));
             ComGL.drawRoundedOutline(hexX, y + 1.5f, hexW, 12.0f, 2.5f, 0.7f, editing ? ComConstants.COLOR_ACCENT : 0x26FFFFFF);
-            String shown = editing ? (colorBuffer + "_") : row.strGet.get();
-            ComFont.regular().drawString(shown, hexX + 4.0f, y + 4.0f, 6.3f, editing ? 0xFFFFFFFF : 0xFFC5CCD8);
+            if (colorSelectedAll && editing && !colorBuffer.isEmpty()) {
+                float selW = Math.min(hexW - 6.0f, ComFont.medium().getWidth(colorBuffer, 6.3f) + 2.0f);
+                ComGL.drawRoundedRect(hexX + 3.0f, y + 2.8f, selW, 9.4f, 1.2f, 0x70759EE5);
+            }
+            String shown = editing ? (colorBuffer + (colorSelectedAll ? "" : "_")) : row.strGet.get();
+            ComFont.medium().drawString(shown, hexX + 4.0f, y + 4.0f, 6.3f, editing ? 0xFFFFFFFF : 0xFFC5CCD8);
 
             drawApplyButton(applyX, y + 2.0f, row.id, mx, my, inClip, now);
         }
@@ -458,7 +533,7 @@ public final class ComSettingsRenderer {
         ComGL.drawRoundedRect(knobX, y, knobW, TOGGLE_H, 2.5f, pillBg);
         ComFont.bold().drawCenteredString(on ? "ON" : "OFF", knobX + knobW * 0.5f, y + 2.2f, 5.8f, 0xFFFFFFFF);
         int textMax = Math.max(12, (int) ((maxW - TOGGLE_W - 6.0f) / 3.1f));
-        ComFont.regular().drawString(truncate(label, textMax), x + TOGGLE_W + 5.0f, y + 1.7f, 6.5f, hover ? 0xFFFFFFFF : 0xFFE3E8F0);
+        ComFont.medium().drawString(truncate(label, textMax), x + TOGGLE_W + 5.0f, y + 1.6f, 6.8f, hover ? 0xFFFFFFFF : 0xFFE3E8F0);
     }
 
     private static void drawApplyButton(float x, float y, String id, int mx, int my, boolean inClip, long now) {

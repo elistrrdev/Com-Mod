@@ -61,8 +61,8 @@ public abstract class MinecraftMixin {
     private static void applyBorderless(Object mc, boolean nextFs) throws Exception {
         fFullscreen.setBoolean(mc, nextFs);
         ComDebug.log("1.8.9 borderless nextFs=" + nextFs + " wasDisplayFs=" + Display.isFullscreen());
-        System.setProperty("org.lwjgl.opengl.Window.undecorated", nextFs ? "true" : "false");
         if (Display.isFullscreen()) {
+            System.setProperty("org.lwjgl.opengl.Window.undecorated", nextFs ? "true" : "false");
             Display.setFullscreen(false);
         }
         if (nextFs) {
@@ -73,12 +73,23 @@ public abstract class MinecraftMixin {
                 savedWinX = Display.getX();
                 savedWinY = Display.getY();
             }
-            Display.setResizable(false);
-            Display.setDisplayMode(new DisplayMode(dm.getWidth(), dm.getHeight()));
-            Display.setLocation(0, 0);
+            boolean alreadyBorderless = !Display.isFullscreen()
+                && Display.getWidth() == dm.getWidth()
+                && Display.getHeight() == dm.getHeight()
+                && Display.getX() == 0
+                && Display.getY() == 0
+                && "true".equalsIgnoreCase(System.getProperty("org.lwjgl.opengl.Window.undecorated"));
+            if (!alreadyBorderless) {
+                System.setProperty("org.lwjgl.opengl.Window.undecorated", "false");
+                Display.setLocation(0, 0);
+                System.setProperty("org.lwjgl.opengl.Window.undecorated", "true");
+                Display.setResizable(false);
+                Display.setDisplayMode(new DisplayMode(dm.getWidth(), dm.getHeight()));
+            }
             fDisplayW.setInt(mc, dm.getWidth());
             fDisplayH.setInt(mc, dm.getHeight());
         } else {
+            System.setProperty("org.lwjgl.opengl.Window.undecorated", "false");
             Display.setResizable(true);
             Display.setDisplayMode(new DisplayMode(savedWinW, savedWinH));
             Display.setLocation(savedWinX, savedWinY);
