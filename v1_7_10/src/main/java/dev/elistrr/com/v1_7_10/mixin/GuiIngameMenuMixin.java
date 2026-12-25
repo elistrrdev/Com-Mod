@@ -1,0 +1,106 @@
+package dev.elistrr.com.v1_7_10.mixin;
+
+import dev.elistrr.com.render.ComPauseMenuRenderer;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Coerce;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.List;
+
+@Mixin(targets = "bdp", remap = false)
+public abstract class GuiIngameMenuMixin {
+    private static boolean comInitDone = false;
+    private static Field fWidth;
+    private static Field fHeight;
+    private static Field fButtons;
+    private static Field fMc;
+    private static Field fBtnId;
+    private static Method mDrawDefaultBg;
+    private static Method mDrawButton;
+    private static Method mDisplayGui;
+    private static Constructor<?> cGuiButton;
+    private static Constructor<?> cMultiplayer;
+
+    private static void ensureReflect() throws Exception {
+        if (comInitDone) {
+            return;
+        }
+        Class<?> guiScreen = Class.forName("bdw");
+        Class<?> mcClass = Class.forName("bao");
+        Class<?> btnClass = Class.forName("bcb");
+
+        fWidth = guiScreen.getField("l");
+        fHeight = guiScreen.getField("m");
+        fButtons = guiScreen.getDeclaredField("n");
+        fButtons.setAccessible(true);
+        fMc = guiScreen.getDeclaredField("k");
+        fMc.setAccessible(true);
+        fBtnId = btnClass.getField("k");
+
+        mDrawDefaultBg = guiScreen.getMethod("c");
+        mDrawButton = btnClass.getMethod("a", mcClass, int.class, int.class);
+        mDisplayGui = mcClass.getMethod("a", guiScreen);
+
+        cGuiButton = btnClass.getConstructor(int.class, int.class, int.class, int.class, int.class, String.class);
+        cMultiplayer = Class.forName("bfz").getConstructor(guiScreen);
+        comInitDone = true;
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    @Inject(method = "b()V", at = @At("RETURN"), remap = false)
+    private void comInitGui(CallbackInfo ci) {
+        try {
+            ensureReflect();
+            int sw = fWidth.getInt(this);
+            int sh = fHeight.getInt(this);
+            int baseY = sh / 4 - 16;
+            List buttons = (List) fButtons.get(this);
+            if (buttons != null) {
+                buttons.add(cGuiButton.newInstance(ComPauseMenuRenderer.BTN_SERVER_LIST, sw / 2 - 100, baseY + 72, 98, 20, "Server List"));
+                buttons.add(cGuiButton.newInstance(ComPauseMenuRenderer.BTN_MODS, sw / 2 + 2, baseY + 72, 98, 20, "Mods"));
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @Inject(method = "a(Lbcb;)V", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comActionPerformed(@Coerce Object button, CallbackInfo ci) {
+        try {
+            ensureReflect();
+            int id = fBtnId.getInt(button);
+            if (id == ComPauseMenuRenderer.BTN_SERVER_LIST) {
+                Object mc = fMc.get(this);
+                mDisplayGui.invoke(mc, cMultiplayer.newInstance(this));
+                ci.cancel();
+            } else if (id == ComPauseMenuRenderer.BTN_MODS) {
+                ci.cancel();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @Inject(method = "a(IIF)V", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comDrawScreen(int mouseX, int mouseY, float partialTicks, CallbackInfo ci) {
+        try {
+            ensureReflect();
+            mDrawDefaultBg.invoke(this);
+            int sw = fWidth.getInt(this);
+            int sh = fHeight.getInt(this);
+            ComPauseMenuRenderer.renderLogo(sw, sh);
+            Object mc = fMc.get(this);
+            List<?> buttons = (List<?>) fButtons.get(this);
+            if (buttons != null) {
+                for (Object btn : buttons) {
+                    mDrawButton.invoke(btn, mc, mouseX, mouseY);
+                }
+            }
+            ci.cancel();
+        } catch (Throwable ignored) {
+        }
+    }
+}
