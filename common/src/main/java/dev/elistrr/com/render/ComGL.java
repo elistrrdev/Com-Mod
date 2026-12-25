@@ -5,6 +5,14 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
 import javax.imageio.ImageIO;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.Arc2D;
+import java.awt.geom.Area;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.FileInputStream;
@@ -24,6 +32,10 @@ public final class ComGL {
     private static ByteBuffer blurPassBuf = null;
     private static int blurScreenCap = 0;
     private static float currentPixelScale = 2.0f;
+    private static int gearIconTex = -1;
+    private static int starOutlineTex = -1;
+    private static int starFilledTex = -1;
+    private static int resetIconTex = -1;
 
     private ComGL() {
     }
@@ -457,50 +469,26 @@ public final class ComGL {
     }
 
     public static void drawGearIcon(float cx, float cy, float outerRadius, int argb) {
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        color(argb);
-        int teeth = 8;
-        float innerR = outerRadius * 0.68f;
-        float holeR = outerRadius * 0.32f;
-        GL11.glBegin(GL11.GL_QUADS);
-        for (int i = 0; i < teeth; i++) {
-            double a0 = Math.toRadians(i * (360.0 / teeth) - 10.0);
-            double a1 = Math.toRadians(i * (360.0 / teeth) + 10.0);
-            GL11.glVertex2f((float) (cx + Math.cos(a0) * innerR), (float) (cy + Math.sin(a0) * innerR));
-            GL11.glVertex2f((float) (cx + Math.cos(a0) * outerRadius), (float) (cy + Math.sin(a0) * outerRadius));
-            GL11.glVertex2f((float) (cx + Math.cos(a1) * outerRadius), (float) (cy + Math.sin(a1) * outerRadius));
-            GL11.glVertex2f((float) (cx + Math.cos(a1) * innerR), (float) (cy + Math.sin(a1) * innerR));
+        if (gearIconTex <= 0) {
+            gearIconTex = bakeGearTexture();
         }
-        GL11.glEnd();
-        drawArc(cx, cy, (innerR + holeR) * 0.5f, innerR - holeR, 0.0f, 360.0f, argb);
+        drawIconTex(gearIconTex, cx, cy, outerRadius * 2.15f, argb);
     }
 
     public static void drawStarIcon(float cx, float cy, float outerR, boolean filled, int argb) {
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        color(argb);
-        float innerR = outerR * 0.44f;
-        int points = 10;
+        int tex;
         if (filled) {
-            GL11.glBegin(GL11.GL_TRIANGLE_FAN);
-            GL11.glVertex2f(cx, cy);
-            for (int i = 0; i <= points; i++) {
-                float r = (i % 2 == 0) ? outerR : innerR;
-                double rad = Math.toRadians(-90.0 + i * 36.0);
-                GL11.glVertex2f((float) (cx + Math.cos(rad) * r), (float) (cy + Math.sin(rad) * r));
+            if (starFilledTex <= 0) {
+                starFilledTex = bakeStarTexture(true);
             }
-            GL11.glEnd();
+            tex = starFilledTex;
         } else {
-            GL11.glLineWidth(1.0f);
-            GL11.glEnable(GL11.GL_LINE_SMOOTH);
-            GL11.glBegin(GL11.GL_LINE_LOOP);
-            for (int i = 0; i < points; i++) {
-                float r = (i % 2 == 0) ? outerR : innerR;
-                double rad = Math.toRadians(-90.0 + i * 36.0);
-                GL11.glVertex2f((float) (cx + Math.cos(rad) * r), (float) (cy + Math.sin(rad) * r));
+            if (starOutlineTex <= 0) {
+                starOutlineTex = bakeStarTexture(false);
             }
-            GL11.glEnd();
-            GL11.glDisable(GL11.GL_LINE_SMOOTH);
+            tex = starOutlineTex;
         }
+        drawIconTex(tex, cx, cy, outerR * 2.25f, argb);
     }
 
     public static void drawSearchIcon(float cx, float cy, float r, int argb) {
@@ -566,21 +554,134 @@ public final class ComGL {
     }
 
     public static void drawResetIcon(float cx, float cy, float radius, int argb) {
-        drawArc(cx, cy, radius, 1.0f, -60.0f, 290.0f, argb);
-        double tipRad = Math.toRadians(-60.0);
-        float tx = cx + (float) Math.cos(tipRad) * radius;
-        float ty = cy + (float) Math.sin(tipRad) * radius;
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glLineWidth(1.0f);
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
+        if (resetIconTex <= 0) {
+            resetIconTex = bakeResetTexture();
+        }
+        drawIconTex(resetIconTex, cx, cy, radius * 2.55f, argb);
+    }
+
+    private static void drawIconTex(int tex, float cx, float cy, float size, int argb) {
+        if (tex <= 0) {
+            return;
+        }
+        float half = size * 0.5f;
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, tex);
         color(argb);
-        GL11.glBegin(GL11.GL_LINES);
-        GL11.glVertex2f(tx, ty);
-        GL11.glVertex2f(tx - radius * 0.85f, ty - radius * 0.25f);
-        GL11.glVertex2f(tx, ty);
-        GL11.glVertex2f(tx - radius * 0.1f, ty - radius * 0.9f);
+        GL11.glBegin(GL11.GL_QUADS);
+        GL11.glTexCoord2f(0.0f, 0.0f);
+        GL11.glVertex2f(cx - half, cy - half);
+        GL11.glTexCoord2f(0.0f, 1.0f);
+        GL11.glVertex2f(cx - half, cy + half);
+        GL11.glTexCoord2f(1.0f, 1.0f);
+        GL11.glVertex2f(cx + half, cy + half);
+        GL11.glTexCoord2f(1.0f, 0.0f);
+        GL11.glVertex2f(cx + half, cy - half);
         GL11.glEnd();
-        GL11.glDisable(GL11.GL_LINE_SMOOTH);
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+    }
+
+    private static Graphics2D createIconGraphics(BufferedImage img) {
+        Graphics2D g = img.createGraphics();
+        g.setColor(new Color(0, 0, 0, 0));
+        g.fillRect(0, 0, img.getWidth(), img.getHeight());
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g.setColor(Color.WHITE);
+        return g;
+    }
+
+    private static int bakeGearTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        double cx = s * 0.5;
+        double cy = s * 0.5;
+        double outerR = 40.0;
+        double bodyR = 29.0;
+        double holeR = 12.5;
+        Area gear = new Area(new Ellipse2D.Double(cx - bodyR, cy - bodyR, bodyR * 2.0, bodyR * 2.0));
+        int teeth = 8;
+        for (int i = 0; i < teeth; i++) {
+            double ang = Math.toRadians(i * (360.0 / teeth));
+            double cos = Math.cos(ang);
+            double sin = Math.sin(ang);
+            double px = -sin;
+            double py = cos;
+            double baseHalf = 7.4;
+            double tipHalf = 5.4;
+            Path2D.Double tooth = new Path2D.Double();
+            tooth.moveTo(cx + cos * (bodyR - 4.0) - px * baseHalf, cy + sin * (bodyR - 4.0) - py * baseHalf);
+            tooth.lineTo(cx + cos * outerR - px * tipHalf, cy + sin * outerR - py * tipHalf);
+            tooth.lineTo(cx + cos * outerR + px * tipHalf, cy + sin * outerR + py * tipHalf);
+            tooth.lineTo(cx + cos * (bodyR - 4.0) + px * baseHalf, cy + sin * (bodyR - 4.0) + py * baseHalf);
+            tooth.closePath();
+            gear.add(new Area(tooth));
+        }
+        gear.subtract(new Area(new Ellipse2D.Double(cx - holeR, cy - holeR, holeR * 2.0, holeR * 2.0)));
+        g.fill(gear);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeStarTexture(boolean filled) {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        double cx = s * 0.5;
+        double cy = s * 0.52;
+        double outerR = 38.0;
+        double innerR = 16.5;
+        Path2D.Double star = new Path2D.Double();
+        for (int i = 0; i < 10; i++) {
+            double r = (i % 2 == 0) ? outerR : innerR;
+            double rad = Math.toRadians(-90.0 + i * 36.0);
+            double x = cx + Math.cos(rad) * r;
+            double y = cy + Math.sin(rad) * r;
+            if (i == 0) {
+                star.moveTo(x, y);
+            } else {
+                star.lineTo(x, y);
+            }
+        }
+        star.closePath();
+        if (filled) {
+            g.fill(star);
+            g.setStroke(new BasicStroke(4.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.draw(star);
+        } else {
+            g.setStroke(new BasicStroke(6.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.draw(star);
+        }
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeResetTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        double cx = s * 0.5;
+        double cy = s * 0.5;
+        double r = 29.0;
+        g.setStroke(new BasicStroke(8.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(new Arc2D.Double(cx - r, cy - r, r * 2.0, r * 2.0, 128.0, 277.0, Arc2D.OPEN));
+        double tipRad = Math.toRadians(45.0);
+        double nx = Math.cos(tipRad);
+        double ny = -Math.sin(tipRad);
+        double txDir = -Math.sin(tipRad);
+        double tyDir = -Math.cos(tipRad);
+        double px = cx + nx * r;
+        double py = cy + ny * r;
+        Path2D.Double head = new Path2D.Double();
+        head.moveTo(px + txDir * 14.0, py + tyDir * 14.0);
+        head.lineTo(px - txDir * 5.0 + nx * 12.0, py - tyDir * 5.0 + ny * 12.0);
+        head.lineTo(px - txDir * 5.0 - nx * 12.0, py - tyDir * 5.0 - ny * 12.0);
+        head.closePath();
+        g.fill(head);
+        g.dispose();
+        return uploadRgbaImage(img, true);
     }
 
     public static void drawModuleBadgeIcon(float cx, float cy, float radius, int argb) {

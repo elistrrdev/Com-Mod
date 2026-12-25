@@ -336,7 +336,8 @@ public final class ComSettingsRenderer {
         }
 
         if (row.type == RowType.SLIDER) {
-            float rightReserve = row.applyToAll ? (APPLY_W + 6.0f) : (row.hasReset ? 14.0f : 0.0f);
+            boolean showReset = row.hasReset && isSliderModified(row);
+            float rightReserve = row.applyToAll ? (APPLY_W + 6.0f) : (showReset ? 14.0f : 0.0f);
             float labelW = 94.0f;
             float valueW = 26.0f;
             float trackX = x + labelW + valueW;
@@ -373,17 +374,18 @@ public final class ComSettingsRenderer {
 
             if (row.applyToAll) {
                 drawApplyButton(x + w - APPLY_W, y + 2.0f, row.id, mx, my, inClip, now);
-            } else if (row.hasReset) {
+            } else if (showReset) {
                 float rx = x + w - 6.0f;
                 float ry = y + h * 0.5f;
                 boolean hoverReset = inClip && hit(mx, my, rx - 5.5f, ry - 5.5f, 11.0f, 11.0f);
-                ComGL.drawResetIcon(rx, ry, 3.2f, hoverReset ? 0xFFFFFFFF : 0xFFB0B8C5);
+                ComGL.drawResetIcon(rx, ry, 3.6f, hoverReset ? 0xFFFFFFFF : 0xFFB0B8C5);
             }
             return;
         }
 
         if (row.type == RowType.SELECTOR) {
-            float rightReserve = row.hasReset ? 14.0f : 0.0f;
+            boolean showReset = row.hasReset && isSelectorModified(row);
+            float rightReserve = showReset ? 14.0f : 0.0f;
             float selW = 104.0f;
             float selX = x + w - selW - rightReserve;
             ComFont.regular().drawString(row.label, x + 1.0f, y + 3.4f, 6.8f, 0xFFE3E8F0);
@@ -394,11 +396,11 @@ public final class ComSettingsRenderer {
             ComGL.drawChevron(selX + selW - 6.0f, y + 7.5f, 2.6f, true, hoverRight ? 0xFFFFFFFF : 0xFFB8C0CE);
             ComFont.medium().drawCenteredString(row.strGet.get(), selX + selW * 0.5f, y + 3.6f, 6.6f, 0xFFFFFFFF);
 
-            if (row.hasReset) {
+            if (showReset) {
                 float rx = x + w - 6.0f;
                 float ry = y + h * 0.5f;
                 boolean hoverReset = inClip && hit(mx, my, rx - 5.5f, ry - 5.5f, 11.0f, 11.0f);
-                ComGL.drawResetIcon(rx, ry, 3.2f, hoverReset ? 0xFFFFFFFF : 0xFFB0B8C5);
+                ComGL.drawResetIcon(rx, ry, 3.6f, hoverReset ? 0xFFFFFFFF : 0xFFB0B8C5);
             }
             return;
         }
@@ -504,11 +506,12 @@ public final class ComSettingsRenderer {
         }
 
         if (row.type == RowType.SLIDER) {
+            boolean showReset = row.hasReset && isSliderModified(row);
             if (row.applyToAll && hit(mx, my, x + w - APPLY_W, y + 1.0f, APPLY_W, APPLY_H + 2.0f)) {
                 flashApplied(row.id);
                 return true;
             }
-            if (row.hasReset) {
+            if (showReset) {
                 float rx = x + w - 6.0f;
                 float ry = y + h * 0.5f;
                 if (hit(mx, my, rx - 5.5f, ry - 5.5f, 11.0f, 11.0f)) {
@@ -520,7 +523,7 @@ public final class ComSettingsRenderer {
                     return true;
                 }
             }
-            float rightReserve = row.applyToAll ? (APPLY_W + 6.0f) : (row.hasReset ? 14.0f : 0.0f);
+            float rightReserve = row.applyToAll ? (APPLY_W + 6.0f) : (showReset ? 14.0f : 0.0f);
             float labelW = 94.0f;
             float valueW = 26.0f;
             float trackX = x + labelW + valueW;
@@ -540,7 +543,8 @@ public final class ComSettingsRenderer {
         }
 
         if (row.type == RowType.SELECTOR) {
-            if (row.hasReset) {
+            boolean showReset = row.hasReset && isSelectorModified(row);
+            if (showReset) {
                 float rx = x + w - 6.0f;
                 float ry = y + h * 0.5f;
                 if (hit(mx, my, rx - 5.5f, ry - 5.5f, 11.0f, 11.0f)) {
@@ -548,7 +552,7 @@ public final class ComSettingsRenderer {
                     return true;
                 }
             }
-            float rightReserve = row.hasReset ? 14.0f : 0.0f;
+            float rightReserve = showReset ? 14.0f : 0.0f;
             float selW = 104.0f;
             float selX = x + w - selW - rightReserve;
             if (hit(mx, my, selX, y, selW * 0.5f, h)) {
@@ -596,6 +600,18 @@ public final class ComSettingsRenderer {
         }
 
         return false;
+    }
+
+    private static boolean isSliderModified(SettingRow row) {
+        if (row.isFloat) {
+            return Math.abs(row.floatGet.get() - row.defaultFloat) > 0.001f;
+        }
+        return row.intGet.get() != row.defaultInt;
+    }
+
+    private static boolean isSelectorModified(SettingRow row) {
+        String cur = row.strGet.get();
+        return row.defaultStr != null && (cur == null || !row.defaultStr.equalsIgnoreCase(cur));
     }
 
     private static void flashApplied(String id) {

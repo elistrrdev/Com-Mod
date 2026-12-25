@@ -61,27 +61,26 @@ public abstract class MinecraftMixin {
     private static void applyBorderless(Object mc, boolean nextFs) throws Exception {
         fFullscreen.setBoolean(mc, nextFs);
         ComDebug.log("1.8.9 borderless nextFs=" + nextFs + " wasDisplayFs=" + Display.isFullscreen());
+        System.setProperty("org.lwjgl.opengl.Window.undecorated", nextFs ? "true" : "false");
         if (Display.isFullscreen()) {
             Display.setFullscreen(false);
         }
         if (nextFs) {
             DisplayMode dm = Display.getDesktopDisplayMode();
-            if (Display.getWidth() < dm.getWidth() || Display.getHeight() < dm.getHeight()) {
+            if (Display.getWidth() < dm.getWidth() - 10 && Display.getHeight() < dm.getHeight() - 30) {
                 savedWinW = Math.max(320, Display.getWidth());
                 savedWinH = Math.max(240, Display.getHeight());
                 savedWinX = Display.getX();
                 savedWinY = Display.getY();
             }
-            System.setProperty("org.lwjgl.opengl.Window.undecorated", "true");
             Display.setResizable(false);
             Display.setDisplayMode(new DisplayMode(dm.getWidth(), dm.getHeight()));
             Display.setLocation(0, 0);
             fDisplayW.setInt(mc, dm.getWidth());
             fDisplayH.setInt(mc, dm.getHeight());
         } else {
-            System.setProperty("org.lwjgl.opengl.Window.undecorated", "false");
-            Display.setDisplayMode(new DisplayMode(savedWinW, savedWinH));
             Display.setResizable(true);
+            Display.setDisplayMode(new DisplayMode(savedWinW, savedWinH));
             Display.setLocation(savedWinX, savedWinY);
             fDisplayW.setInt(mc, savedWinW);
             fDisplayH.setInt(mc, savedWinH);

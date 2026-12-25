@@ -18,7 +18,7 @@ public final class ComPauseMenuRenderer {
 
         ComGL.beginOverlay(scaledW, scaledH);
         ComGL.drawOscillatingRing(cx, cy, 19.0f, 1.9f, gapDeg, ComConstants.COLOR_ACCENT);
-        ComGL.drawLogo(cx, cy, 24.5f, ComConstants.COLOR_ACCENT);
+        ComGL.drawLogo(cx, cy, 24.5f, 0xFFFFFFFF);
         ComGL.endOverlay();
     }
 }

@@ -57,7 +57,7 @@ public final class ComHudEditorRenderer {
         float cy = scaledH * 0.5f;
         float gapDeg = RingAnimator.getGapAngleDegrees(System.currentTimeMillis());
         ComGL.drawOscillatingRing(cx, cy - 30.0f, 20.0f, 2.0f, gapDeg, ComConstants.COLOR_ACCENT);
-        ComGL.drawLogo(cx, cy - 30.0f, 26.0f, ComConstants.COLOR_ACCENT);
+        ComGL.drawLogo(cx, cy - 30.0f, 26.0f, 0xFFFFFFFF);
         ComFont.semibold().drawCenteredString("COM CLIENT", cx, cy - 2.0f, 10.5f, 0xFFFFFFFF);
 
         float bx = cx - MODS_BTN_W * 0.5f;

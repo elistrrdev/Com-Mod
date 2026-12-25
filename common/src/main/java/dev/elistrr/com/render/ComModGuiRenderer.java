@@ -2,7 +2,6 @@ package dev.elistrr.com.render;
 
 import dev.elistrr.com.ComConstants;
 import dev.elistrr.com.ComRuntime;
-import dev.elistrr.com.animation.RingAnimator;
 import dev.elistrr.com.config.ComProfileIO;
 import dev.elistrr.com.config.ComSettings;
 import dev.elistrr.com.config.ProfileData;
@@ -75,10 +74,8 @@ public final class ComModGuiRenderer {
         ComGL.drawRect(p.x, p.y + HEADER_H - 6.0f, p.w, 6.0f, headerBg);
         ComGL.drawRect(p.x, p.y + HEADER_H, p.w, 1.0f, 0x24FFFFFF);
 
-        float gapDeg = RingAnimator.getGapAngleDegrees(System.currentTimeMillis());
-        ComGL.drawOscillatingRing(p.x + 15.0f, p.y + HEADER_H * 0.5f, 7.2f, 1.2f, gapDeg, ComConstants.COLOR_ACCENT);
-        ComGL.drawLogo(p.x + 15.0f, p.y + HEADER_H * 0.5f, 9.5f, ComConstants.COLOR_ACCENT);
-        ComFont.semibold().drawString("COM CLIENT", p.x + 27.0f, p.y + (HEADER_H - 10.0f) * 0.5f, 10.0f, 0xFFFFFFFF);
+        ComGL.drawLogo(p.x + 15.0f, p.y + HEADER_H * 0.5f, 11.0f, 0xFFFFFFFF);
+        ComFont.semibold().drawString("COM CLIENT", p.x + 26.0f, p.y + (HEADER_H - 10.0f) * 0.5f, 10.0f, 0xFFFFFFFF);
         drawHeaderTab(p.tabModsX, p.tabY, p.tabW, p.tabH, "MODS", view == ComGuiState.View.MODS || view == ComGuiState.View.MODULE_SETTINGS, false, mx, my);
         drawHeaderTab(p.tabSettingsX, p.tabY, p.tabW, p.tabH, "SETTINGS", view == ComGuiState.View.SETTINGS, false, mx, my);
         drawHeaderTab(p.tabWaypointsX, p.tabY, p.tabWaypointsW, p.tabH, "WAYPOINTS", false, true, mx, my);
@@ -110,8 +107,12 @@ public final class ComModGuiRenderer {
     }
 
     private static void drawSidebar(Panel p, int mx, int my) {
-        ComGL.drawRect(p.x, p.y + HEADER_H + 1.0f, SIDEBAR_W, p.h - HEADER_H - 1.0f, 0x7016191E);
-        ComGL.drawRect(p.x + SIDEBAR_W, p.y + HEADER_H + 1.0f, 1.0f, p.h - HEADER_H - 1.0f, 0x20FFFFFF);
+        float sbY = p.y + HEADER_H + 1.0f;
+        float sbH = p.h - HEADER_H - 1.0f;
+        ComGL.drawRoundedRect(p.x, sbY, SIDEBAR_W, sbH, 6.0f, 0x7016191E);
+        ComGL.drawRect(p.x, sbY, SIDEBAR_W, 6.0f, 0x7016191E);
+        ComGL.drawRect(p.x + SIDEBAR_W - 6.0f, sbY + 6.0f, 6.0f, sbH - 6.0f, 0x7016191E);
+        ComGL.drawRect(p.x + SIDEBAR_W, sbY, 1.0f, sbH, 0x20FFFFFF);
 
         ProfileManager pm = ComRuntime.getProfiles();
         List<ProfileData> list = pm.getProfiles();
@@ -545,6 +546,12 @@ public final class ComModGuiRenderer {
                 if (renamingProfileIdx < list.size() && !renameBuffer.trim().isEmpty()) {
                     list.get(renamingProfileIdx).name = renameBuffer.trim();
                 }
+                renamingProfileIdx = -1;
+                renameBuffer = "";
+                return true;
+            }
+            if (keyCode == 211) {
+                ComRuntime.getProfiles().deleteProfile(renamingProfileIdx);
                 renamingProfileIdx = -1;
                 renameBuffer = "";
                 return true;

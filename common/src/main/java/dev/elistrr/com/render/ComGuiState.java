@@ -1,5 +1,7 @@
 package dev.elistrr.com.render;
 
+import dev.elistrr.com.animation.RingAnimator;
+
 public final class ComGuiState {
     public enum View {
         NONE,
@@ -22,6 +24,9 @@ public final class ComGuiState {
         selectedModuleId = null;
         ComHudEditorRenderer.resetInteraction();
         ComModGuiRenderer.resetFocus();
+        if (nextView == View.HUD_EDITOR) {
+            RingAnimator.reset();
+        }
     }
 
     public static void setView(View nextView) {
@@ -31,6 +36,9 @@ public final class ComGuiState {
         }
         ComHudEditorRenderer.resetInteraction();
         ComModGuiRenderer.resetFocus();
+        if (nextView == View.HUD_EDITOR) {
+            RingAnimator.reset();
+        }
     }
 
     public static void openModuleSettings(String moduleId) {
@@ -58,6 +66,7 @@ public final class ComGuiState {
         selectedModuleId = null;
         ComHudEditorRenderer.resetInteraction();
         ComModGuiRenderer.resetFocus();
+        RingAnimator.reset();
     }
 
     public static void render(int scaledW, int scaledH, int displayW, int displayH, int mouseX, int mouseY) {

@@ -54,6 +54,19 @@ public class ProfileManager {
         return next;
     }
 
+    public synchronized boolean deleteProfile(int index) {
+        if (profiles.size() <= 1 || index < 0 || index >= profiles.size()) {
+            return false;
+        }
+        profiles.remove(index);
+        if (activeIndex >= profiles.size()) {
+            activeIndex = profiles.size() - 1;
+        } else if (activeIndex > index) {
+            activeIndex--;
+        }
+        return true;
+    }
+
     public void exportProfile(ProfileData profile, File target) throws IOException {
         File parent = target.getParentFile();
         if (parent != null && !parent.exists()) {
