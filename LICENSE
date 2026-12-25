@@ -1,0 +1,173 @@
+Com-Mod END USER LICENSE AGREEMENT AND TERMS OF USE
+
+Copyright (c) 2026 elistrrdev. All rights reserved.
+
+Last updated: December 25, 2026
+
+PLEASE READ THIS AGREEMENT CAREFULLY BEFORE INSTALLING OR USING Com-Mod. BY COPYING, LOADING, STARTING OR OTHERWISE USING Com-Mod, YOU AGREE TO BE BOUND BY THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT USE Com-Mod AND DELETE ALL COPIES IN YOUR POSSESSION.
+
+
+1. DEFINITIONS
+
+1.1 "Developer", "we", "us" and "our" mean elistrrdev, the author and sole owner of Com-Mod.
+
+1.2 "You" and "your" mean the natural person who installs, starts or otherwise uses Com-Mod. If you use Com-Mod on behalf of an organization, "you" also means that organization, and you confirm that you are allowed to accept this Agreement for it.
+
+1.3 "Com-Mod" or the "Software" means the Com Client in-game modification jars for Minecraft Java Edition 1.8.9 and 1.7.10 and all of their components, including every update, upgrade, fix, patch, new version, configuration file, image, logo, icon, text, layout, design and any other material that the Developer provides together with or for Com-Mod, in source code or in object code form.
+
+1.4 "Third-Party Components" means software and other material created by persons other than the Developer that is included in or used by Com-Mod under its own license terms. They are listed in Section 14 and Appendix A.
+
+1.5 "Minecraft" means Minecraft: Java Edition, the Minecraft services and all related services operated by Mojang Studios and Microsoft Corporation. Minecraft is not part of Com-Mod.
+
+1.6 "Agreement" means this Com-Mod End User License Agreement and Terms of Use, including Appendix A.
+
+
+2. ACCEPTANCE OF THIS AGREEMENT
+
+2.1 This Agreement is a legal agreement between you and the Developer. You accept it by copying, loading, starting or otherwise using Com-Mod.
+
+2.2 You must own a valid license for Minecraft and be allowed to use Minecraft under the Minecraft EULA and Microsoft Terms of Use. Com-Mod does not change who may use Minecraft.
+
+
+3. OWNERSHIP, ALL RIGHTS RESERVED
+
+3.1 Com-Mod is licensed to you, not sold. The Developer keeps all rights, title and interest in and to Com-Mod, including all copyrights, trademarks, trade secrets, designs, know-how and every other intellectual property right, in every country.
+
+3.2 The names "Com", "Com Client" and "Com-Mod", the Com logos and the Com icons are identifiers of the Developer. Nothing in this Agreement gives you any right to use them, except to refer to Com in an honest and accurate way.
+
+3.3 The Developer publishes the source code of Com-Mod on GitHub (https://github.com/elistrrdev/Com-Mod) so that anyone can see how Com-Mod works. Com-Mod is not open source software. Being able to read the source code does not give you any license to it, and no source code is licensed to you under this Agreement. You may read the source code, but you must not copy, build, compile, modify, publish, distribute or otherwise use it or any part of it, except for the rights that the GitHub Terms of Service give to GitHub users for public repositories (viewing and forking the repository on GitHub), and only as far as those terms require.
+
+3.4 All rights that are not expressly granted to you in this Agreement are reserved by the Developer.
+
+
+4. LICENSE GRANT
+
+4.1 Subject to your continuous compliance with this Agreement, the Developer grants you a personal, limited, non-exclusive, non-transferable, non-sublicensable and revocable license to use Com-Mod in object code form on each computer that you own or lawfully control, only for your own private and non-commercial use, and only in the form provided by the Developer through the official releases page of https://github.com/elistrrdev/Com-Mod.
+
+4.2 A build of Com-Mod made from the published source code by anyone other than the Developer is not an official Com-Mod build and is not licensed to you under this Agreement.
+
+
+5. RESTRICTIONS
+
+Except as expressly allowed by this Agreement or by mandatory law that cannot be excluded by contract, you must not, and you must not allow or help anyone else to:
+
+5.1 copy, reproduce, publish, upload, share, mirror, sell, resell, rent, lease, lend, sublicense, distribute or otherwise make Com-Mod or any part of it available to any other person;
+
+5.2 modify, adapt, translate, patch, crack, hook into, inject code into or create derivative works of Com-Mod, except as expressly permitted by Section 3.3;
+
+5.3 remove, hide, change or bypass any copyright notice, trademark, label, version information or integrity check in or around Com-Mod;
+
+5.4 tell anyone, or let anyone believe, that a modified, unofficial, older or fake version of Com-Mod is the official Com-Mod;
+
+5.5 use Com-Mod to create, test, sell, share or improve cheats, exploits, bots, scripts, macros or other tools that give an unfair advantage in Minecraft or harm other players;
+
+5.6 use Com-Mod in any way that breaks the Minecraft EULA, the Microsoft Terms of Use, server rules or any law;
+
+5.7 use Com-Mod for any commercial purpose without prior written permission from the Developer;
+
+5.8 use Com-Mod or its name, logos, look or design to build or promote a competing product, or to train, test or improve any artificial intelligence or machine learning model.
+
+
+6. MINECRAFT AND OTHER THIRD-PARTY SERVICES
+
+6.1 Com-Mod is an independent project. Com-Mod and the Developer are not affiliated with, endorsed by, sponsored by or connected to Mojang Studios or Microsoft Corporation in any way. "Minecraft" is a trademark of Mojang Studios and Microsoft Corporation.
+
+6.2 Com-Mod does not include Minecraft game files. OptiFine is not bundled with Com-Mod and remains the property of its respective author.
+
+6.3 Your use of Minecraft is governed by the Minecraft EULA and Microsoft Terms of Use. The Developer has no control over Minecraft or Microsoft accounts and is not responsible for them.
+
+
+7. PRIVACY AND DATA
+
+7.1 Com-Mod does not include tracking, telemetry or advertising and does not send personal data to the Developer.
+
+7.2 Com-Mod stores profiles and configuration locally on your computer inside %APPDATA%\Com-Client.
+
+
+8. UPDATES AND CHANGES
+
+8.1 The Developer may, but does not have to, provide updates, fixes or new versions of Com-Mod.
+
+8.2 Updates are published to https://github.com/elistrrdev/Com-Mod/releases and fetched automatically by the Com launcher on Minecraft start.
+
+
+9. TERM AND TERMINATION
+
+9.1 This Agreement starts when you accept it and stays in force until it ends.
+
+9.2 This Agreement ends automatically and immediately if you break any part of it.
+
+9.3 You can end this Agreement at any time by deleting all copies of Com-Mod in your possession.
+
+
+10. DISCLAIMER OF WARRANTIES
+
+10.1 TO THE MAXIMUM EXTENT ALLOWED BY APPLICABLE LAW, Com-Mod IS PROVIDED "AS IS" AND "AS AVAILABLE", WITH ALL FAULTS AND WITHOUT ANY WARRANTY OF ANY KIND, WHETHER EXPRESS, IMPLIED, STATUTORY OR OTHERWISE.
+
+10.2 TO THE MAXIMUM EXTENT ALLOWED BY APPLICABLE LAW, THE DEVELOPER DISCLAIMS ALL WARRANTIES AND CONDITIONS, INCLUDING ANY IMPLIED WARRANTY OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT.
+
+10.3 YOU USE Com-Mod AT YOUR OWN RISK.
+
+
+11. LIMITATION OF LIABILITY
+
+11.1 TO THE MAXIMUM EXTENT ALLOWED BY APPLICABLE LAW, IN NO EVENT WILL THE DEVELOPER BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, EXEMPLARY OR PUNITIVE DAMAGES ARISING OUT OF OR IN CONNECTION WITH Com-Mod OR THIS AGREEMENT, HOWEVER CAUSED AND UNDER ANY THEORY OF LIABILITY.
+
+11.2 TO THE MAXIMUM EXTENT ALLOWED BY APPLICABLE LAW, THE TOTAL LIABILITY OF THE DEVELOPER FOR ALL CLAIMS ARISING OUT OF OR IN CONNECTION WITH Com-Mod OR THIS AGREEMENT IS LIMITED TO ZERO IF Com-Mod WAS PROVIDED FOR FREE, TO THE EXTENT ALLOWED BY LAW.
+
+
+12. INDEMNITY
+
+To the extent allowed by applicable law, you agree to defend and hold the Developer harmless from any claim, demand, loss, damage or expense brought by a third party because of your breach of this Agreement, the Minecraft EULA, the Microsoft Terms of Use, or any law.
+
+
+13. ELECTRONIC AGREEMENT
+
+By copying, loading, starting or otherwise using Com-Mod, you confirm that you have read this Agreement, understand it, and agree to be bound by it.
+
+
+14. THIRD-PARTY COMPONENTS
+
+14.1 Com-Mod includes Third-Party Components licensed under their own licenses listed in Appendix A.
+
+14.2 Each Third-Party Component is licensed to you by its own authors under its own license, and not under Sections 4 and 5 of this Agreement.
+
+
+15. GENERAL TERMS
+
+15.1 Severability. If any part of this Agreement is found to be invalid or not enforceable, the rest stays in full force.
+
+15.2 No waiver. Failure to enforce a right does not mean the Developer gives up that right.
+
+15.3 Governing law. This Agreement is governed by the law of the Developer's habitual residence, excluding its conflict of laws rules.
+
+15.4 Language. This Agreement is written in English. In case of any difference, the English version wins.
+
+
+16. CONTACT
+
+Questions about this Agreement or about Com-Mod can be sent to the Developer through https://github.com/elistrrdev/Com-Mod and https://github.com/elistrrdev.
+
+
+APPENDIX A - THIRD-PARTY NOTICES
+
+
+A.1 SpongePowered Mixin
+
+Copyright (c) SpongePowered (https://www.spongepowered.org)
+Licensed under the MIT License.
+
+
+A.2 OW2 ASM
+
+Copyright (c) 2000-2011 INRIA, France Telecom
+Licensed under the BSD 3-Clause License.
+
+
+A.3 Google Gson
+
+Copyright (c) 2008-2026 Google LLC
+Licensed under the Apache License, Version 2.0.
+
+
+End of the Com-Mod End User License Agreement and Terms of Use.

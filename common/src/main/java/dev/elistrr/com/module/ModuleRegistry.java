@@ -1,0 +1,79 @@
+package dev.elistrr.com.module;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+public final class ModuleRegistry {
+    private static final List<ModuleMeta> MODULES = new ArrayList<ModuleMeta>();
+
+    static {
+        add("1_7_visuals", "1.7 Visuals", "Restore classic 1.7 animations.", ModuleCategory.MECHANIC);
+        add("fps", "FPS", "Display your FPS on the HUD.", ModuleCategory.HUD);
+        add("cps", "CPS", "Display clicks per second.", ModuleCategory.HUD);
+        add("toggle_sneak_sprint", "Toggle Sneak/Sprint", "Toggle sprint and sneak states.", ModuleCategory.MECHANIC);
+        add("zoom", "Zoom", "Smooth camera zoom keybind.", ModuleCategory.MECHANIC);
+        add("armor_status", "Armor Status", "Show equipped armor durability.", ModuleCategory.HUD);
+        add("key_strokes", "Key Strokes", "Show pressed movement and mouse keys.", ModuleCategory.HUD);
+        add("coordinates", "Coordinates", "Display current XYZ coordinates.", ModuleCategory.HUD);
+        add("day_counter", "Day Counter", "Show current world day.", ModuleCategory.HUD);
+        add("crosshair", "Crosshair", "Customize your crosshair.", ModuleCategory.MECHANIC);
+        add("potion_effects", "Potion Effects", "Show active status effects.", ModuleCategory.HUD);
+        add("direction_hud", "Direction HUD", "Display facing direction compass.", ModuleCategory.HUD);
+        add("hit_color", "Hit Color", "Customize entity damage flash color.", ModuleCategory.MECHANIC);
+        add("scoreboard", "Scoreboard", "Customize the sidebar scoreboard.", ModuleCategory.HUD);
+        add("titles", "Titles", "Customize title and subtitle display.", ModuleCategory.HUD);
+        add("item_counter", "Item Counter", "Count selected items in inventory.", ModuleCategory.HUD);
+        add("potion_counter", "Potion Counter", "Count healing potions in inventory.", ModuleCategory.HUD);
+        add("ping", "Ping", "Display server connection latency.", ModuleCategory.HUD);
+        add("motion_blur", "Motion Blur", "Apply subtle camera motion blur.", ModuleCategory.MECHANIC);
+        add("pack_organizer", "Pack Organizer", "Organize resource packs into folders.", ModuleCategory.SERVER);
+        add("chat", "Chat", "Customize chat layout and behavior.", ModuleCategory.SERVER);
+        add("tab_editor", "Tab Editor", "Customize player list overlay.", ModuleCategory.SERVER);
+        add("nametags", "Nametags", "Customize player nametags.", ModuleCategory.SERVER);
+        add("particle_changer", "Particle Changer", "Change how particles look and work.", ModuleCategory.MECHANIC);
+        add("nick_hider", "Nick Hider", "Hide usernames on screen.", ModuleCategory.SERVER);
+        add("clock", "Clock", "Display current local time.", ModuleCategory.HUD);
+        add("memory_usage", "Memory Usage", "Show JVM memory usage.", ModuleCategory.HUD);
+        add("combo_counter", "Combo Counter", "Track consecutive hits.", ModuleCategory.HUD);
+        add("reach_display", "Reach Display", "Show last attack distance.", ModuleCategory.HUD);
+        add("time_changer", "Time Changer", "Override client world time.", ModuleCategory.MECHANIC);
+        add("server_address", "Server Address", "Show connected server IP.", ModuleCategory.HUD);
+        add("item_physics", "Item Physics", "Enable dropped item physics.", ModuleCategory.MECHANIC);
+        add("block_outline", "Block Outline", "Customize targeted block outline.", ModuleCategory.MECHANIC);
+        add("fov_changer", "FOV Changer", "Customize dynamic FOV behavior.", ModuleCategory.MECHANIC);
+        add("boss_bar", "Boss Bar", "Customize the boss health bar.", ModuleCategory.HUD);
+        add("freelook", "Freelook", "Look around without turning.", ModuleCategory.MECHANIC);
+        add("menu_blur", "Menu Blur", "Blur the background behind menus.", ModuleCategory.MECHANIC);
+        add("hitbox", "Hitbox", "Customize entity hitbox rendering.", ModuleCategory.MECHANIC);
+        add("lighting", "Lighting", "Adjust client brightness.", ModuleCategory.MECHANIC);
+        add("weather_changer", "Weather Changer", "Override client weather.", ModuleCategory.MECHANIC);
+        add("chunk_borders", "Chunk Borders", "Show chunk boundaries.", ModuleCategory.MECHANIC);
+        add("hurt_cam", "Hurt Cam", "Adjust camera shake on hit.", ModuleCategory.MECHANIC);
+        add("damage_tint", "Damage Tint", "Low health screen vignette.", ModuleCategory.MECHANIC);
+        add("overlay", "Overlay", "Customize screen overlays.", ModuleCategory.SERVER);
+        add("action_bar", "Action Bar", "Move and scale the action bar.", ModuleCategory.HUD);
+        add("f3_display", "F3 Display", "Customize debug overlay.", ModuleCategory.HUD);
+        add("auto_text_hotkey", "Auto Text Hot Key", "Send saved messages by hotkey.", ModuleCategory.MECHANIC);
+    }
+
+    private ModuleRegistry() {
+    }
+
+    private static void add(String id, String name, String description, ModuleCategory category) {
+        MODULES.add(new ModuleMeta(id, name, description, category, false));
+    }
+
+    public static List<ModuleMeta> getAll() {
+        return Collections.unmodifiableList(MODULES);
+    }
+
+    public static ModuleMeta findById(String id) {
+        for (ModuleMeta meta : MODULES) {
+            if (meta.getId().equals(id)) {
+                return meta;
+            }
+        }
+        return null;
+    }
+}
