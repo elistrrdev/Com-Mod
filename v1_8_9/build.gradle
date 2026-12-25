@@ -1,0 +1,43 @@
+configurations {
+    shade {
+        transitive = false
+    }
+    compileClasspath.extendsFrom(shade)
+}
+
+dependencies {
+    implementation project(':common')
+    compileOnly "net.minecraft:launchwrapper:${rootProject.property('launchwrapperVersion')}"
+    shade "org.spongepowered:mixin:${rootProject.property('mixinVersion')}"
+    shade "org.ow2.asm:asm-all:${rootProject.property('asmVersion')}"
+    shade "com.google.code.gson:gson:${rootProject.property('gsonVersion')}"
+}
+
+jar {
+    archiveBaseName.set('Com-Mod')
+    archiveVersion.set('1.8.9')
+    archiveClassifier.set('')
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+
+    from(project(':common').sourceSets.main.output)
+    from {
+        configurations.shade.collect { it.isDirectory() ? it : zipTree(it) }
+    } {
+        exclude 'META-INF/MANIFEST.MF'
+        exclude 'META-INF/*.SF'
+        exclude 'META-INF/*.DSA'
+        exclude 'META-INF/*.RSA'
+    }
+
+    manifest {
+        attributes(
+            'Implementation-Title': 'Com-Mod',
+            'Implementation-Version': "${rootProject.property('modVersion')}",
+            'Implementation-Vendor': 'elistrrdev',
+            'Com-Minecraft-Version': '1.8.9',
+            'TweakClass': 'dev.elistrr.com.v1_8_9.ComTweaker',
+            'TweakOrder': '0',
+            'MixinConfigs': 'mixins.com.1_8_9.json'
+        )
+    }
+}
