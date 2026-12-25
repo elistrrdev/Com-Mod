@@ -1,5 +1,6 @@
 package dev.elistrr.com.v1_8_9.mixin;
 
+import dev.elistrr.com.ComDebug;
 import dev.elistrr.com.render.ComGuiState;
 import dev.elistrr.com.render.ComPauseMenuRenderer;
 import dev.elistrr.com.v1_8_9.ComScreenFactory;
@@ -17,6 +18,7 @@ import java.util.List;
 @Mixin(targets = "axp", remap = false)
 public abstract class GuiIngameMenuMixin {
     private static boolean comInitDone = false;
+    private static Class<?> cGuiScreenClass;
     private static Field fWidth;
     private static Field fHeight;
     private static Field fButtons;
@@ -33,6 +35,7 @@ public abstract class GuiIngameMenuMixin {
             return;
         }
         Class<?> guiScreen = Class.forName("axu");
+        cGuiScreenClass = guiScreen;
         Class<?> mcClass = Class.forName("ave");
         Class<?> btnClass = Class.forName("avs");
 
@@ -81,12 +84,14 @@ public abstract class GuiIngameMenuMixin {
                 ci.cancel();
             } else if (id == ComPauseMenuRenderer.BTN_MODS) {
                 Object mc = fMc.get(this);
-                Object screen = ComScreenFactory.create();
+                ComDebug.log("1.8.9 pause menu opening MODS");
+                Object screen = ComScreenFactory.create(cGuiScreenClass);
                 ComGuiState.open(screen, ComGuiState.View.MODS);
                 mDisplayGui.invoke(mc, screen);
                 ci.cancel();
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable ex) {
+            ComDebug.log("1.8.9 pause menu error: " + ex);
         }
     }
 

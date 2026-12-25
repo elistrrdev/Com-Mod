@@ -766,11 +766,11 @@ public final class ComGL {
         GL11.glPushClientAttrib(GL11.GL_CLIENT_PIXEL_STORE_BIT);
         GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
         if (linear && w >= 16 && h >= 16) {
-            int maxLevel = 0;
+            int lastLevel = 0;
             int cw = w;
             int ch = h;
             int[] cur = pixels;
-            while (maxLevel < 5 && cw >= 1 && ch >= 1) {
+            for (int level = 0; level <= 4 && cw >= 1 && ch >= 1; level++) {
                 ByteBuffer buf = BufferUtils.createByteBuffer(cw * ch * 4);
                 for (int i = 0; i < cur.length; i++) {
                     int p = cur[i];
@@ -780,7 +780,8 @@ public final class ComGL {
                     buf.put((byte) ((p >>> 24) & 0xFF));
                 }
                 buf.flip();
-                GL11.glTexImage2D(GL11.GL_TEXTURE_2D, maxLevel, GL11.GL_RGBA, cw, ch, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, buf);
+                GL11.glTexImage2D(GL11.GL_TEXTURE_2D, level, GL11.GL_RGBA, cw, ch, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, buf);
+                lastLevel = level;
                 if (cw == 1 && ch == 1) {
                     break;
                 }
@@ -789,9 +790,9 @@ public final class ComGL {
                 cur = downsampleRgba(cur, cw, ch, nw, nh);
                 cw = nw;
                 ch = nh;
-                maxLevel++;
             }
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, maxLevel);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_BASE_LEVEL, 0);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, lastLevel);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR_MIPMAP_LINEAR);
         } else {
             ByteBuffer buf = BufferUtils.createByteBuffer(w * h * 4);
