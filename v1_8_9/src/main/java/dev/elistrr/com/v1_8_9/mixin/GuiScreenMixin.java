@@ -66,9 +66,9 @@ public abstract class GuiScreenMixin {
         }
         try {
             ensureReflect();
-            boolean shouldClose = ComGuiState.mouseClicked(fWidth.getInt(this), fHeight.getInt(this), mouseX, mouseY, button);
+            Object mc = fMc.get(this);
+            boolean shouldClose = ComGuiState.mouseClicked(fWidth.getInt(this), fHeight.getInt(this), fDisplayW.getInt(mc), fDisplayH.getInt(mc), mouseX, mouseY, button);
             if (shouldClose) {
-                Object mc = fMc.get(this);
                 ComGuiState.close();
                 mDisplayGui.invoke(mc, new Object[]{null});
             }
@@ -84,7 +84,8 @@ public abstract class GuiScreenMixin {
         }
         try {
             ensureReflect();
-            ComGuiState.mouseDragged(fWidth.getInt(this), fHeight.getInt(this), mouseX, mouseY, button);
+            Object mc = fMc.get(this);
+            ComGuiState.mouseDragged(fWidth.getInt(this), fHeight.getInt(this), fDisplayW.getInt(mc), fDisplayH.getInt(mc), mouseX, mouseY, button);
             ci.cancel();
         } catch (Throwable ignored) {
         }

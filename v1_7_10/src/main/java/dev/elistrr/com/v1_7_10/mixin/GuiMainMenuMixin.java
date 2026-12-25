@@ -110,12 +110,14 @@ public abstract class GuiMainMenuMixin {
             ensureReflect();
             int sw = fWidth.getInt(this);
             int sh = fHeight.getInt(this);
-            ComStartMenuRenderer.Action action = ComStartMenuRenderer.handleClick(sw, sh, mouseX, mouseY, button);
+            Object mc = fMc.get(this);
+            int dw = fDisplayW.getInt(mc);
+            int dh = fDisplayH.getInt(mc);
+            ComStartMenuRenderer.Action action = ComStartMenuRenderer.handleClick(sw, sh, dw, dh, mouseX, mouseY, button);
             if (action == ComStartMenuRenderer.Action.NONE) {
                 ci.cancel();
                 return;
             }
-            Object mc = fMc.get(this);
             Object gs = fGameSettings.get(mc);
             if (action == ComStartMenuRenderer.Action.SINGLEPLAYER) {
                 mDisplayGui.invoke(mc, cSelectWorld.newInstance(this));

@@ -59,12 +59,15 @@ public final class ComModGuiRenderer {
             }
         }
 
-        Panel p = computePanel(scaledW, scaledH);
-        ComGL.beginOverlay(scaledW, scaledH);
+        VirtualSpace vs = computeSpace(scaledW, scaledH, displayW, displayH);
+        int mx = Math.round(mouseX * vs.mxScale);
+        int my = Math.round(mouseY * vs.myScale);
+        Panel p = computePanel(vs.vw, vs.vh);
+        ComGL.beginOverlayF(vs.vw, vs.vh, displayW, displayH);
 
         int panelBg = settings.uiTransparency ? 0xE222262C : 0xFF22262C;
         int headerBg = settings.uiTransparency ? 0xE8323740 : 0xFF323740;
-        ComGL.drawRect(0.0f, 0.0f, scaledW, scaledH, settings.uiTransparency ? 0x3A0B0D11 : 0x660B0D11);
+        ComGL.drawRect(0.0f, 0.0f, vs.vw, vs.vh, settings.uiTransparency ? 0x3A0B0D11 : 0x660B0D11);
         ComGL.drawRoundedRect(p.x, p.y, p.w, p.h, 6.0f, panelBg);
         ComGL.drawRoundedOutline(p.x, p.y, p.w, p.h, 6.0f, 1.0f, 0x45FFFFFF);
 
@@ -76,22 +79,22 @@ public final class ComModGuiRenderer {
         ComGL.drawOscillatingRing(p.x + 15.0f, p.y + HEADER_H * 0.5f, 7.2f, 1.2f, gapDeg, ComConstants.COLOR_ACCENT);
         ComGL.drawLogo(p.x + 15.0f, p.y + HEADER_H * 0.5f, 9.5f, ComConstants.COLOR_ACCENT);
         ComFont.semibold().drawString("COM CLIENT", p.x + 27.0f, p.y + (HEADER_H - 10.0f) * 0.5f, 10.0f, 0xFFFFFFFF);
-        drawHeaderTab(p.tabModsX, p.tabY, p.tabW, p.tabH, "MODS", view == ComGuiState.View.MODS || view == ComGuiState.View.MODULE_SETTINGS, false, mouseX, mouseY);
-        drawHeaderTab(p.tabSettingsX, p.tabY, p.tabW, p.tabH, "SETTINGS", view == ComGuiState.View.SETTINGS, false, mouseX, mouseY);
-        drawHeaderTab(p.tabWaypointsX, p.tabY, p.tabWaypointsW, p.tabH, "WAYPOINTS", false, true, mouseX, mouseY);
+        drawHeaderTab(p.tabModsX, p.tabY, p.tabW, p.tabH, "MODS", view == ComGuiState.View.MODS || view == ComGuiState.View.MODULE_SETTINGS, false, mx, my);
+        drawHeaderTab(p.tabSettingsX, p.tabY, p.tabW, p.tabH, "SETTINGS", view == ComGuiState.View.SETTINGS, false, mx, my);
+        drawHeaderTab(p.tabWaypointsX, p.tabY, p.tabWaypointsW, p.tabH, "WAYPOINTS", false, true, mx, my);
 
-        boolean hoverClose = hit(mouseX, mouseY, p.closeX, p.closeY, p.closeS, p.closeS);
+        boolean hoverClose = hit(mx, my, p.closeX, p.closeY, p.closeS, p.closeS);
         ComGL.drawRoundedRect(p.closeX, p.closeY, p.closeS, p.closeS, 3.0f, hoverClose ? 0xD8C23B52 : 0x701B1E24);
-        ComGL.drawCloseIcon(p.closeX + p.closeS * 0.5f, p.closeY + p.closeS * 0.5f, 3.0f, 1.4f, 0xFFFFFFFF);
+        ComGL.drawCloseIcon(p.closeX + p.closeS * 0.5f, p.closeY + p.closeS * 0.5f, 3.0f, 1.2f, 0xFFFFFFFF);
 
-        drawSidebar(p, mouseX, mouseY);
+        drawSidebar(p, mx, my);
 
         if (view == ComGuiState.View.MODS) {
-            drawModsTab(p, scaledW, scaledH, displayW, displayH, mouseX, mouseY);
+            drawModsTab(p, vs.vw, vs.vh, displayW, displayH, mx, my);
         } else if (view == ComGuiState.View.MODULE_SETTINGS) {
-            drawModuleSettings(p, scaledW, scaledH, displayW, displayH, mouseX, mouseY);
+            drawModuleSettings(p, vs.vw, vs.vh, displayW, displayH, mx, my);
         } else if (view == ComGuiState.View.SETTINGS) {
-            ComSettingsRenderer.render(p.contentX, p.contentY, p.contentW, p.contentH, scaledW, scaledH, displayW, displayH, mouseX, mouseY);
+            ComSettingsRenderer.render(p.contentX, p.contentY, p.contentW, p.contentH, vs.vw, vs.vh, displayW, displayH, mx, my);
         }
 
         ComGL.endOverlay();
@@ -158,7 +161,7 @@ public final class ComModGuiRenderer {
         ComFont.medium().drawCenteredString(label, x + w * 0.5f, y + (h - 6.8f) * 0.5f, 6.8f, accent ? 0xFFFFFFFF : (hover ? 0xFFFFFFFF : 0xFFCDD4E0));
     }
 
-    private static void drawModsTab(Panel p, int scaledW, int scaledH, int displayW, int displayH, int mx, int my) {
+    private static void drawModsTab(Panel p, float scaledW, float scaledH, int displayW, int displayH, int mx, int my) {
         float px = p.contentX;
         float py = p.contentY;
         ModuleCategory[] cats = ModuleCategory.values();
@@ -193,7 +196,7 @@ public final class ComModGuiRenderer {
         float listH = p.contentH - 20.0f;
         List<ModuleMeta> filtered = getFilteredModules();
 
-        ComGL.enableScissor(px, listY, p.contentW, listH, scaledW, scaledH, displayW, displayH);
+        ComGL.enableScissorF(px, listY, p.contentW, listH, scaledW, scaledH, displayW, displayH);
 
         int cols = 3;
         float gap = 5.0f;
@@ -295,7 +298,7 @@ public final class ComModGuiRenderer {
         ComGL.drawGearIcon(gearX + 5.0f, y + h * 0.5f, 3.2f, hoverGear ? 0xFFFFFFFF : 0xFFC0C8D6);
     }
 
-    private static void drawModuleSettings(Panel p, int scaledW, int scaledH, int displayW, int displayH, int mx, int my) {
+    private static void drawModuleSettings(Panel p, float scaledW, float scaledH, int displayW, int displayH, int mx, int my) {
         String id = ComGuiState.getSelectedModuleId();
         ModuleMeta meta = id == null ? null : ModuleRegistry.findById(id);
         float px = p.contentX;
@@ -345,11 +348,14 @@ public final class ComModGuiRenderer {
         ComFont.regular().drawString("Placeholder module - implemented in batches of 5 on request.", px + 2.0f, noteY + 24.0f, 7.0f, 0xFF96A0B2);
     }
 
-    public static boolean mouseClicked(int scaledW, int scaledH, int mouseX, int mouseY, int button) {
+    public static boolean mouseClicked(int scaledW, int scaledH, int displayW, int displayH, int rawMouseX, int rawMouseY, int button) {
         if (button != 0) {
             return false;
         }
-        Panel p = computePanel(scaledW, scaledH);
+        VirtualSpace vs = computeSpace(scaledW, scaledH, displayW, displayH);
+        int mouseX = Math.round(rawMouseX * vs.mxScale);
+        int mouseY = Math.round(rawMouseY * vs.myScale);
+        Panel p = computePanel(vs.vw, vs.vh);
 
         if (hit(mouseX, mouseY, p.closeX, p.closeY, p.closeS, p.closeS)) {
             return false;
@@ -579,8 +585,11 @@ public final class ComModGuiRenderer {
         return false;
     }
 
-    public static boolean isCloseButtonHit(int scaledW, int scaledH, int mouseX, int mouseY) {
-        Panel p = computePanel(scaledW, scaledH);
+    public static boolean isCloseButtonHit(int scaledW, int scaledH, int displayW, int displayH, int rawMouseX, int rawMouseY) {
+        VirtualSpace vs = computeSpace(scaledW, scaledH, displayW, displayH);
+        int mouseX = Math.round(rawMouseX * vs.mxScale);
+        int mouseY = Math.round(rawMouseY * vs.myScale);
+        Panel p = computePanel(vs.vw, vs.vh);
         return hit(mouseX, mouseY, p.closeX, p.closeY, p.closeS, p.closeS);
     }
 
@@ -656,9 +665,23 @@ public final class ComModGuiRenderer {
         return mx >= x && mx <= x + w && my >= y && my <= y + h;
     }
 
-    private static Panel computePanel(int scaledW, int scaledH) {
-        float w = Math.min(440.0f, Math.max(340.0f, scaledW * 0.72f));
-        float h = Math.min(256.0f, Math.max(200.0f, scaledH * 0.70f));
+    private static VirtualSpace computeSpace(int scaledW, int scaledH, int displayW, int displayH) {
+        float uiScale = displayH >= 400 ? 2.0f : Math.max(1.0f, displayH / 360.0f);
+        float uiW = displayW > 0 ? (displayW / uiScale) : scaledW;
+        float uiH = displayH > 0 ? (displayH / uiScale) : scaledH;
+        float targetScaleW = (uiW * 0.62f) / 440.0f;
+        float targetScaleH = (uiH * 0.63f) / 256.0f;
+        float panelScale = clamp(Math.min(targetScaleW, targetScaleH), 1.0f, 1.42f);
+        float vw = uiW / panelScale;
+        float vh = uiH / panelScale;
+        float mxScale = scaledW > 0 ? (vw / scaledW) : 1.0f;
+        float myScale = scaledH > 0 ? (vh / scaledH) : 1.0f;
+        return new VirtualSpace(vw, vh, mxScale, myScale);
+    }
+
+    private static Panel computePanel(float scaledW, float scaledH) {
+        float w = Math.min(440.0f, Math.max(340.0f, scaledW * 0.90f));
+        float h = Math.min(256.0f, Math.max(200.0f, scaledH * 0.88f));
         float x = (scaledW - w) * 0.5f;
         float y = (scaledH - h) * 0.5f;
 
@@ -688,6 +711,17 @@ public final class ComModGuiRenderer {
         float contentH = h - HEADER_H - 12.0f;
 
         return new Panel(x, y, w, h, tabModsX, tabSettingsX, tabWaypointsX, tabY, tabW, tabWaypointsW, tabH, closeX, closeY, closeS, btnX, btnW, btnExportY, btnImportY, btnNewProfY, btnEditHudY, contentX, contentY, contentW, contentH);
+    }
+
+    private static final class VirtualSpace {
+        final float vw, vh, mxScale, myScale;
+
+        VirtualSpace(float vw, float vh, float mxScale, float myScale) {
+            this.vw = vw;
+            this.vh = vh;
+            this.mxScale = mxScale;
+            this.myScale = myScale;
+        }
     }
 
     private static final class Panel {
