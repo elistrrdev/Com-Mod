@@ -3,6 +3,7 @@ package dev.elistrr.com.render;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL13;
 
 import javax.imageio.ImageIO;
 import java.awt.BasicStroke;
@@ -80,6 +81,13 @@ public final class ComGL {
     public static void beginOverlayF(float orthoWidth, float orthoHeight, int displayWidth, int displayHeight) {
         currentPixelScale = (orthoWidth > 0.0f && displayWidth > 0) ? (displayWidth / orthoWidth) : 2.0f;
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        try {
+            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+        } catch (Throwable ignored) {
+        }
+        GL11.glMatrixMode(GL11.GL_TEXTURE);
+        GL11.glPushMatrix();
+        GL11.glLoadIdentity();
         GL11.glMatrixMode(GL11.GL_PROJECTION);
         GL11.glPushMatrix();
         GL11.glLoadIdentity();
@@ -94,6 +102,7 @@ public final class ComGL {
         GL11.glEnable(GL11.GL_BLEND);
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
         GL11.glShadeModel(GL11.GL_SMOOTH);
+        GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_MODE, GL11.GL_MODULATE);
     }
 
     public static void endOverlay() {
@@ -101,6 +110,9 @@ public final class ComGL {
         GL11.glPopMatrix();
         GL11.glMatrixMode(GL11.GL_PROJECTION);
         GL11.glPopMatrix();
+        GL11.glMatrixMode(GL11.GL_TEXTURE);
+        GL11.glPopMatrix();
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPopAttrib();
     }
 
@@ -768,8 +780,8 @@ public final class ComGL {
         g.setStroke(new BasicStroke(6.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         g.draw(new Arc2D.Double(cx - r, cy - r, r * 2.0, r * 2.0, 18.0, 144.0, Arc2D.OPEN));
         g.draw(new Arc2D.Double(cx - r, cy - r, r * 2.0, r * 2.0, 198.0, 144.0, Arc2D.OPEN));
-        drawArrowHead(g, cx, cy, r, Math.toRadians(18.0), -1.0);
-        drawArrowHead(g, cx, cy, r, Math.toRadians(198.0), -1.0);
+        drawArrowHead(g, cx, cy, r, Math.toRadians(18.0), 1.0);
+        drawArrowHead(g, cx, cy, r, Math.toRadians(198.0), 1.0);
         Path2D.Double eye = new Path2D.Double();
         eye.moveTo(cx - 21.0, cy);
         eye.quadTo(cx, cy - 17.5, cx + 21.0, cy);

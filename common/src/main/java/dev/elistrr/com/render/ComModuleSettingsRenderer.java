@@ -510,9 +510,7 @@ public final class ComModuleSettingsRenderer {
 
     private static void drawRow(Row row, float x, float y, float w, float h, int mx, int my, boolean inClip) {
         if (row.indent > 0) {
-            float ix = x + (row.indent - 1) * 8.0f;
-            float iw = w - (row.indent - 1) * 8.0f;
-            ComGL.drawRect(ix, y - ROW_GAP, iw, h + ROW_GAP, 0x3A101317);
+            ComGL.drawRect(x, y - ROW_GAP, w, h + ROW_GAP, 0x3A101317);
             x = x + row.indent * 8.0f;
             w = w - row.indent * 8.0f - 4.0f;
         }

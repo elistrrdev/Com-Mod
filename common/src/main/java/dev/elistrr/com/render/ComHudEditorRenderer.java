@@ -37,37 +37,38 @@ public final class ComHudEditorRenderer {
 
     public static void render(int scaledW, int scaledH, int mouseX, int mouseY) {
         ComGL.beginOverlay(scaledW, scaledH);
+        try {
+            ComGL.drawRoundedOutline(0.5f, 0.5f, scaledW - 1.0f, scaledH - 1.0f, 0.0f, 1.4f, 0xB83CE0D8);
 
-        ComGL.drawRoundedOutline(0.5f, 0.5f, scaledW - 1.0f, scaledH - 1.0f, 0.0f, 1.4f, 0xB83CE0D8);
+            HudLayoutManager hud = ComRuntime.getHud();
+            if (hud.getSnapLineX() >= 0.0f) {
+                ComGL.drawRect(hud.getSnapLineX() - 0.5f, 0.0f, 1.0f, scaledH, 0xCC3CE0D8);
+            }
+            if (hud.getSnapLineY() >= 0.0f) {
+                ComGL.drawRect(0.0f, hud.getSnapLineY() - 0.5f, scaledW, 1.0f, 0xCC3CE0D8);
+            }
 
-        HudLayoutManager hud = ComRuntime.getHud();
-        if (hud.getSnapLineX() >= 0.0f) {
-            ComGL.drawRect(hud.getSnapLineX() - 0.5f, 0.0f, 1.0f, scaledH, 0xCC3CE0D8);
+            List<HudElement> visible = hud.getVisibleElements();
+            for (HudElement el : visible) {
+                drawHudElement(el, scaledW, scaledH, mouseX, mouseY);
+            }
+
+            float cx = scaledW * 0.5f;
+            float cy = scaledH * 0.5f;
+            float gapDeg = RingAnimator.getGapAngleDegrees(System.currentTimeMillis());
+            ComGL.drawOscillatingRing(cx, cy - 30.0f, 20.0f, 2.0f, gapDeg, ComConstants.COLOR_ACCENT);
+            ComGL.drawLogo(cx, cy - 30.0f, 26.0f, 0xFFFFFFFF);
+            ComFont.bold().drawCenteredString("COM CLIENT", cx, cy - 2.0f, 10.5f, 0xFFFFFFFF);
+
+            float bx = cx - MODS_BTN_W * 0.5f;
+            float by = cy + 16.0f;
+            boolean hoverMods = hit(mouseX, mouseY, bx, by, MODS_BTN_W, MODS_BTN_H);
+            ComGL.drawRoundedRect(bx, by, MODS_BTN_W, MODS_BTN_H, 4.0f, hoverMods ? 0xB8353942 : 0x96202328);
+            ComGL.drawRoundedOutline(bx, by, MODS_BTN_W, MODS_BTN_H, 4.0f, 0.9f, hoverMods ? 0x80FFFFFF : 0x3AFFFFFF);
+            ComFont.semibold().drawCenteredString("MODS", cx, by + (MODS_BTN_H - 9.5f) * 0.5f, 9.5f, hoverMods ? 0xFFFFFFFF : 0xFFE6EAF0);
+        } finally {
+            ComGL.endOverlay();
         }
-        if (hud.getSnapLineY() >= 0.0f) {
-            ComGL.drawRect(0.0f, hud.getSnapLineY() - 0.5f, scaledW, 1.0f, 0xCC3CE0D8);
-        }
-
-        List<HudElement> visible = hud.getVisibleElements();
-        for (HudElement el : visible) {
-            drawHudElement(el, scaledW, scaledH, mouseX, mouseY);
-        }
-
-        float cx = scaledW * 0.5f;
-        float cy = scaledH * 0.5f;
-        float gapDeg = RingAnimator.getGapAngleDegrees(System.currentTimeMillis());
-        ComGL.drawOscillatingRing(cx, cy - 30.0f, 20.0f, 2.0f, gapDeg, ComConstants.COLOR_ACCENT);
-        ComGL.drawLogo(cx, cy - 30.0f, 26.0f, 0xFFFFFFFF);
-        ComFont.bold().drawCenteredString("COM CLIENT", cx, cy - 2.0f, 10.5f, 0xFFFFFFFF);
-
-        float bx = cx - MODS_BTN_W * 0.5f;
-        float by = cy + 16.0f;
-        boolean hoverMods = hit(mouseX, mouseY, bx, by, MODS_BTN_W, MODS_BTN_H);
-        ComGL.drawRoundedRect(bx, by, MODS_BTN_W, MODS_BTN_H, 4.0f, hoverMods ? 0xB8353942 : 0x96202328);
-        ComGL.drawRoundedOutline(bx, by, MODS_BTN_W, MODS_BTN_H, 4.0f, 0.9f, hoverMods ? 0x80FFFFFF : 0x3AFFFFFF);
-        ComFont.semibold().drawCenteredString("MODS", cx, by + (MODS_BTN_H - 9.5f) * 0.5f, 9.5f, hoverMods ? 0xFFFFFFFF : 0xFFE6EAF0);
-
-        ComGL.endOverlay();
     }
 
     private static void drawHudElement(HudElement el, int scaledW, int scaledH, int mouseX, int mouseY) {
@@ -87,14 +88,15 @@ public final class ComHudEditorRenderer {
 
             String[] lines = el.getPreviewLines();
             float lineH = Math.max(6.5f, (h - 4.0f) / Math.max(1, lines.length));
-            float textSize = Math.min(8.5f * el.getScale(), Math.max(5.5f, lineH - 1.5f));
+            float textScale = Math.min(el.getScale(), Math.max(0.45f, (lineH - 1.5f) / 8.0f));
             for (int i = 0; i < lines.length; i++) {
-                ComFont.medium().drawString(
+                VanillaFont.drawString(
                     lines[i],
                     x + 4.0f,
                     y + 2.5f + i * lineH,
-                    textSize,
-                    0xFFFFFFFF
+                    textScale,
+                    0xFFFFFFFF,
+                    true
                 );
             }
         }

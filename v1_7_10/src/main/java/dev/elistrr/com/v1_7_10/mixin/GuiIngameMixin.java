@@ -150,7 +150,7 @@ public abstract class GuiIngameMixin {
         mGetEnchLevel = enchClass.getMethod("a", int.class, stackClass);
         mGetHealth = livingClass.getMethod("aS");
         mGetMaxHealth = livingClass.getMethod("aY");
-        mGetSwing = livingClass.getMethod("e", float.class);
+        mGetSwing = livingClass.getMethod("k", float.class);
         mGetTotalTime = worldClass.getMethod("I");
         mGetDayTime = worldClass.getMethod("J");
         mGetBiome = worldClass.getMethod("a", int.class, int.class);
@@ -166,20 +166,30 @@ public abstract class GuiIngameMixin {
             @Override
             public void draw(Object nativeStack, float x, float y, float scale, boolean showGlint) {
                 if (cachedMc == null || cachedRenderItem == null || nativeStack == null) return;
+                GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+                GL11.glPushMatrix();
                 try {
                     Object fr = fFontRenderer.get(cachedMc);
                     Object tm = mGetTextureManager.invoke(cachedMc);
-                    GL11.glPushMatrix();
-                    GL11.glTranslatef(x, y, 0.0f);
+                    GL11.glTranslatef(x, y, 200.0f);
                     GL11.glScalef(scale, scale, 1.0f);
+                    GL11.glEnable(GL11.GL_TEXTURE_2D);
+                    GL11.glEnable(GL11.GL_ALPHA_TEST);
+                    GL11.glAlphaFunc(GL11.GL_GREATER, 0.1f);
+                    GL11.glEnable(GL11.GL_DEPTH_TEST);
+                    GL11.glEnable(GL11.GL_BLEND);
+                    GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                    GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
                     mEnableGuiLight.invoke(null);
                     mRenderItemGui.invoke(cachedRenderItem, fr, tm, nativeStack, Integer.valueOf(0), Integer.valueOf(0));
-                    mDisableGuiLight.invoke(null);
-                    GL11.glPopMatrix();
-                    GL11.glDisable(GL11.GL_LIGHTING);
-                    GL11.glEnable(GL11.GL_BLEND);
-                    GL11.glDisable(GL11.GL_DEPTH_TEST);
                 } catch (Throwable ignored) {
+                } finally {
+                    try {
+                        mDisableGuiLight.invoke(null);
+                    } catch (Throwable ignored) {
+                    }
+                    GL11.glPopMatrix();
+                    GL11.glPopAttrib();
                 }
             }
         };
@@ -340,7 +350,7 @@ public abstract class GuiIngameMixin {
             int sh = ((Integer) mGetScaledH.invoke(sr)).intValue();
             HudRenderer.renderIngame(sw, sh, dw, dh, hideGui, debugOpen);
         } catch (Throwable ex) {
-            ComDebug.log("1.7.10 GuiIngame HUD error: " + ex);
+            ComDebug.log("1.7.10 GuiIngame HUD error: " + ex + " at " + (ex.getStackTrace().length > 0 ? ex.getStackTrace()[0] : "none"));
         }
     }
 }

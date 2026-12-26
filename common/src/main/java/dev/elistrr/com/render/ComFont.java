@@ -219,6 +219,7 @@ public final class ComFont {
         float drawY = Math.round(y * ps) / ps;
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, atlas.textureId);
+        GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_MODE, GL11.GL_MODULATE);
         ComGL.color(argb);
         GL11.glBegin(GL11.GL_QUADS);
         for (int i = 0; i < text.length(); i++) {

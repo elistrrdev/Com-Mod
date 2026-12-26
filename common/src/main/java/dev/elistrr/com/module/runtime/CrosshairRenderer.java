@@ -3,7 +3,9 @@ package dev.elistrr.com.module.runtime;
 import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.config.ModuleConfigs;
 import dev.elistrr.com.render.ComGL;
+import dev.elistrr.com.render.ComGuiState;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL14;
 
 public final class CrosshairRenderer {
     public static final String[] SHAPES = {"Cross", "Dot", "Circle", "Square", "Chevron", "T-Shape"};
@@ -13,6 +15,17 @@ public final class CrosshairRenderer {
     }
 
     public static void renderIngame(int scaledW, int scaledH, int displayW, int displayH) {
+        if (ComGuiState.isSuppressCrosshair()) {
+            return;
+        }
+        renderCrosshairInternal(scaledW, scaledH, displayW, displayH);
+    }
+
+    public static void renderOverlayOnly(int scaledW, int scaledH, int displayW, int displayH) {
+        renderCrosshairInternal(scaledW, scaledH, displayW, displayH);
+    }
+
+    private static void renderCrosshairInternal(int scaledW, int scaledH, int displayW, int displayH) {
         if (!ComRuntime.isModuleEnabled("crosshair")) {
             return;
         }
@@ -37,10 +50,13 @@ public final class CrosshairRenderer {
         }
 
         ComGL.beginOverlayF(scaledW, scaledH, displayW, displayH);
-        float cx = scaledW * 0.5f;
-        float cy = scaledH * 0.5f;
-        renderStyle(style, cx, cy, 1.0f, true);
-        ComGL.endOverlay();
+        try {
+            float cx = scaledW * 0.5f;
+            float cy = scaledH * 0.5f;
+            renderStyle(style, cx, cy, 1.0f, true);
+        } finally {
+            ComGL.endOverlay();
+        }
     }
 
     public static void renderStyle(ModuleConfigs.CrosshairStyle st, float cx, float cy, float previewMul, boolean liveDynamics) {
@@ -66,19 +82,25 @@ public final class CrosshairRenderer {
 
         boolean blendInvert = liveDynamics && st.vanillaBlending;
         if (blendInvert) {
-            GL11.glBlendFunc(GL11.GL_ONE_MINUS_DST_COLOR, GL11.GL_ONE_MINUS_SRC_COLOR);
+            try {
+                GL14.glBlendFuncSeparate(GL11.GL_ONE_MINUS_DST_COLOR, GL11.GL_ONE_MINUS_SRC_COLOR, GL11.GL_ONE, GL11.GL_ZERO);
+            } catch (Throwable ignored) {
+                GL11.glBlendFunc(GL11.GL_ONE_MINUS_DST_COLOR, GL11.GL_ONE_MINUS_SRC_COLOR);
+            }
         }
 
-        if (st.tab == 1) {
-            renderPreset(st.presetIndex, cx, cy, sc, mainColor, st.outline, st.outlineThickness * sc, HudRenderer.parseArgb(st.outlineColor, 0xFF000000));
-        } else if (st.tab == 2) {
-            renderCustomGrid(st.customGrid, cx, cy, sc, mainColor, st.outline, st.outlineThickness * sc, HudRenderer.parseArgb(st.outlineColor, 0xFF000000));
-        } else {
-            renderSimple(st, cx, cy, sc, dynGap, mainColor);
-        }
-
-        if (blendInvert) {
-            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        try {
+            if (st.tab == 1) {
+                renderPreset(st.presetIndex, cx, cy, sc, mainColor, st.outline, st.outlineThickness * sc, HudRenderer.parseArgb(st.outlineColor, 0xFF000000));
+            } else if (st.tab == 2) {
+                renderCustomGrid(st.customGrid, cx, cy, sc, mainColor, st.outline, st.outlineThickness * sc, HudRenderer.parseArgb(st.outlineColor, 0xFF000000));
+            } else {
+                renderSimple(st, cx, cy, sc, dynGap, mainColor);
+            }
+        } finally {
+            if (blendInvert) {
+                GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            }
         }
     }
 

@@ -4,15 +4,13 @@ import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.config.ComSettings;
 import dev.elistrr.com.config.ModuleConfigs;
 import dev.elistrr.com.hud.HudElement;
-import dev.elistrr.com.render.ComFont;
 import dev.elistrr.com.render.ComGL;
+import dev.elistrr.com.render.VanillaFont;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public final class HudRenderer {
-    private static final float FONT_SIZE = 8.0f;
-
     private HudRenderer() {
     }
 
@@ -41,43 +39,44 @@ public final class HudRenderer {
         }
 
         ComGL.beginOverlayF(scaledW, scaledH, displayW, displayH);
-
-        if (drawFps) {
-            HudElement el = findElement("fps");
-            if (el != null) renderFps(el, scaledW, scaledH, false);
+        try {
+            if (drawFps) {
+                HudElement el = findElement("fps");
+                if (el != null) renderFps(el, scaledW, scaledH, false);
+            }
+            if (drawCps) {
+                HudElement el = findElement("cps");
+                if (el != null) renderCps(el, scaledW, scaledH, false);
+            }
+            if (drawTss) {
+                HudElement el = findElement("toggle_sneak_sprint");
+                if (el != null) renderToggleSprintSneak(el, scaledW, scaledH, false);
+            }
+            if (drawArmor) {
+                HudElement el = findElement("armor_status");
+                if (el != null) renderArmorStatus(el, scaledW, scaledH, false);
+            }
+            if (drawKeys) {
+                HudElement el = findElement("key_strokes");
+                if (el != null) renderKeyStrokes(el, scaledW, scaledH, false);
+            }
+            if (drawCoords) {
+                HudElement el = findElement("coordinates");
+                if (el != null) renderCoordinates(el, scaledW, scaledH, false);
+            }
+            if (drawDay) {
+                HudElement el = findElement("day_counter");
+                if (el != null) renderDayCounter(el, scaledW, scaledH, false);
+            }
+            if (drawBreak) {
+                ModuleConfigs.ArmorStatusConfig ac = ComRuntime.getModuleConfigs().armorStatus;
+                int col = parseArgb(ac.breakAlertColor, 0xFFFFFF55);
+                float bs = 1.35f * ac.breakAlertScale;
+                drawText(ModuleSnapshots.breakAlertActiveText, scaledW * 0.5f - VanillaFont.getWidth(ModuleSnapshots.breakAlertActiveText, bs) * 0.5f, scaledH * 0.38f, bs, col, true);
+            }
+        } finally {
+            ComGL.endOverlay();
         }
-        if (drawCps) {
-            HudElement el = findElement("cps");
-            if (el != null) renderCps(el, scaledW, scaledH, false);
-        }
-        if (drawTss) {
-            HudElement el = findElement("toggle_sneak_sprint");
-            if (el != null) renderToggleSprintSneak(el, scaledW, scaledH, false);
-        }
-        if (drawArmor) {
-            HudElement el = findElement("armor_status");
-            if (el != null) renderArmorStatus(el, scaledW, scaledH, false);
-        }
-        if (drawKeys) {
-            HudElement el = findElement("key_strokes");
-            if (el != null) renderKeyStrokes(el, scaledW, scaledH, false);
-        }
-        if (drawCoords) {
-            HudElement el = findElement("coordinates");
-            if (el != null) renderCoordinates(el, scaledW, scaledH, false);
-        }
-        if (drawDay) {
-            HudElement el = findElement("day_counter");
-            if (el != null) renderDayCounter(el, scaledW, scaledH, false);
-        }
-        if (drawBreak) {
-            ModuleConfigs.ArmorStatusConfig ac = ComRuntime.getModuleConfigs().armorStatus;
-            int col = parseArgb(ac.breakAlertColor, 0xFFFFFF55);
-            float sz = 11.0f * ac.breakAlertScale;
-            drawText(ModuleSnapshots.breakAlertActiveText, scaledW * 0.5f - ComFont.bold().getWidth(ModuleSnapshots.breakAlertActiveText, sz) * 0.5f, scaledH * 0.38f, sz, col, true);
-        }
-
-        ComGL.endOverlay();
     }
 
     public static boolean renderEditorPreview(HudElement el, int scaledW, int scaledH) {
@@ -183,7 +182,7 @@ public final class HudRenderer {
         ModuleConfigs.HudStyleConfig st = cfg.style;
         el.setScale(cfg.scale);
         float s = cfg.scale;
-        float fs = FONT_SIZE * s;
+        float lineH = VanillaFont.getLineHeight(s);
 
         List<String[]> parts = new ArrayList<String[]>();
         double xVal = preview ? 500.0 : ModuleSnapshots.posX;
@@ -216,25 +215,25 @@ public final class HudRenderer {
 
         boolean vertical = "Vertical".equalsIgnoreCase(cfg.listMode);
         float pad = 4.0f * s;
-        float lineH = fs + 2.5f * s;
+        float rowStep = lineH + 2.5f * s;
         float totalW = 0.0f;
         float totalH = 0.0f;
         if (vertical) {
             for (int i = 0; i < parts.size(); i++) {
-                float lw = ComFont.medium().getWidth(parts.get(i)[0] + parts.get(i)[1], fs);
+                float lw = VanillaFont.getWidth(parts.get(i)[0] + parts.get(i)[1], s);
                 if (lw > totalW) totalW = lw;
             }
             totalW += pad * 2.0f;
-            totalH = parts.size() * lineH + pad;
+            totalH = parts.size() * rowStep + pad;
         } else {
             String sep = "  ";
-            float sepW = ComFont.medium().getWidth(sep, fs);
+            float sepW = VanillaFont.getWidth(sep, s);
             for (int i = 0; i < parts.size(); i++) {
-                totalW += ComFont.medium().getWidth(parts.get(i)[0] + parts.get(i)[1], fs);
+                totalW += VanillaFont.getWidth(parts.get(i)[0] + parts.get(i)[1], s);
                 if (i < parts.size() - 1) totalW += sepW;
             }
             totalW += pad * 2.0f;
-            totalH = fs + pad * 1.6f;
+            totalH = lineH + pad * 1.6f;
         }
 
         float bx = el.getX(scaledW);
@@ -253,14 +252,14 @@ public final class HudRenderer {
             int lCol = parseArgb(p[2], 0xFFFFFFFF);
             int tCol = parseArgb(p[3], 0xFFFFFFFF);
             if (!p[0].isEmpty()) {
-                drawText(p[0], cx, cy, fs, lCol, cfg.textShadow);
+                drawText(p[0], cx, cy, s, lCol, cfg.textShadow);
             }
-            float lw = p[0].isEmpty() ? 0.0f : ComFont.medium().getWidth(p[0], fs);
-            drawText(p[1], cx + lw, cy, fs, tCol, cfg.textShadow);
+            float lw = p[0].isEmpty() ? 0.0f : VanillaFont.getWidth(p[0], s);
+            drawText(p[1], cx + lw, cy, s, tCol, cfg.textShadow);
             if (vertical) {
-                cy += lineH;
+                cy += rowStep;
             } else {
-                cx += lw + ComFont.medium().getWidth(p[1] + "  ", fs);
+                cx += lw + VanillaFont.getWidth(p[1] + "  ", s);
             }
         }
     }
@@ -370,13 +369,14 @@ public final class HudRenderer {
         if (cfg.border && cfg.borderThickness > 0.01f) {
             ComGL.drawRoundedOutline(x, y, w, h, r, cfg.borderThickness * s, parseArgb(cfg.borderColor, 0xFFFFFFFF));
         }
-        float mainSz = 7.4f * s;
+        float mainScale = 0.92f * s;
+        float mainH = VanillaFont.getLineHeight(mainScale);
         if (sub != null && !sub.isEmpty()) {
-            float subSz = 5.0f * s;
-            drawText(main, x + (w - ComFont.semibold().getWidth(main, mainSz)) * 0.5f, y + h * 0.5f - mainSz * 0.85f, mainSz, fg, cfg.textShadow);
-            drawText(sub, x + (w - ComFont.medium().getWidth(sub, subSz)) * 0.5f, y + h * 0.5f + 0.8f * s, subSz, fg, cfg.textShadow);
+            float subScale = 0.62f * s;
+            drawText(main, x + (w - VanillaFont.getWidth(main, mainScale)) * 0.5f, y + h * 0.5f - mainH * 0.85f, mainScale, fg, cfg.textShadow);
+            drawText(sub, x + (w - VanillaFont.getWidth(sub, subScale)) * 0.5f, y + h * 0.5f + 0.8f * s, subScale, fg, cfg.textShadow);
         } else {
-            drawText(main, x + (w - ComFont.semibold().getWidth(main, mainSz)) * 0.5f, y + (h - mainSz) * 0.5f, mainSz, fg, cfg.textShadow);
+            drawText(main, x + (w - VanillaFont.getWidth(main, mainScale)) * 0.5f, y + (h - mainH) * 0.5f, mainScale, fg, cfg.textShadow);
         }
     }
 
@@ -418,7 +418,8 @@ public final class HudRenderer {
         float step = 20.0f * s;
         float x = el.getX(scaledW);
         float y = el.getY(scaledH);
-        float fs = 7.0f * s;
+        float ts = 0.88f * s;
+        float fs = VanillaFont.getLineHeight(ts);
         float cx = x;
         float cy = y;
 
@@ -460,7 +461,8 @@ public final class HudRenderer {
 
             if (cfg.itemCount && slot.count > 1) {
                 String cText = String.valueOf(slot.count);
-                drawText(cText, ix + iconS - ComFont.bold().getWidth(cText, 6.0f * s), iy + iconS - 6.5f * s, 6.0f * s, 0xFFFFFFFF, cfg.textShadow);
+                float cScale = 0.78f * s;
+                drawText(cText, ix + iconS - VanillaFont.getWidth(cText, cScale), iy + iconS - VanillaFont.getLineHeight(cScale), cScale, 0xFFFFFFFF, cfg.textShadow);
             }
 
             boolean isArmor = i > 0 || preview;
@@ -488,7 +490,7 @@ public final class HudRenderer {
             }
 
             if (!label.isEmpty()) {
-                float tw = ComFont.medium().getWidth(label, fs);
+                float tw = VanillaFont.getWidth(label, ts);
                 float tx = ix + iconS + 3.0f * s;
                 float ty = iy + (iconS - fs) * 0.5f;
                 if ("Left".equalsIgnoreCase(pos)) {
@@ -500,7 +502,7 @@ public final class HudRenderer {
                     tx = ix + (iconS - tw) * 0.5f;
                     ty = iy + iconS + 1.5f * s;
                 }
-                drawText(label, tx, ty, fs, textCol, cfg.textShadow);
+                drawText(label, tx, ty, ts, textCol, cfg.textShadow);
             }
 
             if (horiz) {
@@ -513,12 +515,13 @@ public final class HudRenderer {
         if (cfg.protection && (!cfg.onlyShowInInventory || ModuleSnapshots.inventoryOpen || preview)) {
             int pLvl = preview ? 8 : ModuleSnapshots.protectionLevel;
             String pText = "Prot " + pLvl;
-            float pSz = 7.2f * cfg.protectionScale;
-            float pW = ComFont.medium().getWidth(pText, pSz) + 6.0f;
+            float pScale = 0.9f * cfg.protectionScale;
+            float pH = VanillaFont.getLineHeight(pScale);
+            float pW = VanillaFont.getWidth(pText, pScale) + 6.0f;
             if (cfg.protectionBg) {
-                ComGL.drawRect(x, cy + 2.0f, pW, pSz + 4.0f, 0x6F000000);
+                ComGL.drawRect(x, cy + 2.0f, pW, pH + 4.0f, 0x6F000000);
             }
-            drawText(pText, x + 3.0f, cy + 4.0f, pSz, parseArgb(cfg.protectionTextColor, 0xFFFFFFFF), cfg.protectionShadow);
+            drawText(pText, x + 3.0f, cy + 4.0f, pScale, parseArgb(cfg.protectionTextColor, 0xFFFFFFFF), cfg.protectionShadow);
         }
     }
 
@@ -532,19 +535,19 @@ public final class HudRenderer {
 
     private static void drawStyledTextBox(HudElement el, ModuleConfigs.HudStyleConfig st, String mainText, String sep, String tail, String sepColorHex, int scaledW, int scaledH, boolean forceBg) {
         float s = st.scale;
-        float fontSize = FONT_SIZE * s;
+        float fontH = VanillaFont.getLineHeight(s);
         String openBr = st.showBrackets ? "[" : "";
         String closeBr = st.showBrackets ? "]" : "";
-        float openW = openBr.isEmpty() ? 0.0f : ComFont.medium().getWidth(openBr, fontSize);
-        float mainW = ComFont.medium().getWidth(mainText, fontSize);
-        float sepW = sep == null ? 0.0f : ComFont.medium().getWidth(sep, fontSize);
-        float tailW = tail == null ? 0.0f : ComFont.medium().getWidth(tail, fontSize);
-        float closeW = closeBr.isEmpty() ? 0.0f : ComFont.medium().getWidth(closeBr, fontSize);
+        float openW = openBr.isEmpty() ? 0.0f : VanillaFont.getWidth(openBr, s);
+        float mainW = VanillaFont.getWidth(mainText, s);
+        float sepW = sep == null ? 0.0f : VanillaFont.getWidth(sep, s);
+        float tailW = tail == null ? 0.0f : VanillaFont.getWidth(tail, s);
+        float closeW = closeBr.isEmpty() ? 0.0f : VanillaFont.getWidth(closeBr, s);
         float textW = openW + mainW + sepW + tailW + closeW;
         float padX = 4.0f * s;
         float padY = 3.0f * s;
         float autoW = textW + padX * 2.0f;
-        float autoH = fontSize + padY * 2.0f;
+        float autoH = fontH + padY * 2.0f;
         boolean drawBg = st.showBackground || forceBg;
         float boxW = (drawBg && st.staticWidth) ? Math.max(autoW, st.bgWidth * s) : autoW;
         float boxH = (drawBg && st.staticHeight) ? Math.max(autoH, st.bgHeight * s) : autoH;
@@ -554,16 +557,16 @@ public final class HudRenderer {
         if (y + boxH > scaledH) y = Math.max(0.0f, scaledH - boxH);
         if (drawBg) drawBgAndBorder(x, y, boxW, boxH, st);
         float tx = x + (boxW - textW) * 0.5f;
-        float ty = y + (boxH - fontSize) * 0.5f;
+        float ty = y + (boxH - fontH) * 0.5f;
         int textCol = parseArgb(st.textColor, 0xFFFFFFFF);
         int bracketCol = parseArgb(st.bracketColor, textCol);
         int sepCol = sepColorHex == null ? textCol : parseArgb(sepColorHex, textCol);
         float cx = tx;
-        if (!openBr.isEmpty()) { drawText(openBr, cx, ty, fontSize, bracketCol, st.textShadow); cx += openW; }
-        drawText(mainText, cx, ty, fontSize, textCol, st.textShadow); cx += mainW;
-        if (sep != null) { drawText(sep, cx, ty, fontSize, sepCol, st.textShadow); cx += sepW; }
-        if (tail != null) { drawText(tail, cx, ty, fontSize, textCol, st.textShadow); cx += tailW; }
-        if (!closeBr.isEmpty()) drawText(closeBr, cx, ty, fontSize, bracketCol, st.textShadow);
+        if (!openBr.isEmpty()) { drawText(openBr, cx, ty, s, bracketCol, st.textShadow); cx += openW; }
+        drawText(mainText, cx, ty, s, textCol, st.textShadow); cx += mainW;
+        if (sep != null) { drawText(sep, cx, ty, s, sepCol, st.textShadow); cx += sepW; }
+        if (tail != null) { drawText(tail, cx, ty, s, textCol, st.textShadow); cx += tailW; }
+        if (!closeBr.isEmpty()) drawText(closeBr, cx, ty, s, bracketCol, st.textShadow);
     }
 
     private static void drawBgAndBorder(float x, float y, float w, float h, ModuleConfigs.HudStyleConfig st) {
@@ -576,13 +579,8 @@ public final class HudRenderer {
         }
     }
 
-    private static void drawText(String s, float x, float y, float size, int argb, boolean shadow) {
-        if (shadow) {
-            int alpha = (argb >>> 24) & 0xFF;
-            int shAlpha = Math.max(0, Math.min(255, (alpha * 180) / 255));
-            ComFont.medium().drawString(s, x + 0.65f, y + 0.65f, size, (shAlpha << 24));
-        }
-        ComFont.medium().drawString(s, x, y, size, argb);
+    private static void drawText(String s, float x, float y, float scale, int argb, boolean shadow) {
+        VanillaFont.drawString(s, x, y, scale, argb, shadow);
     }
 
     private static int lerpArgb(int a, int b, float t) {

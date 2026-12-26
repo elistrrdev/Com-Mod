@@ -44,6 +44,7 @@ public abstract class MinecraftMixin {
     private static Field fKeyJump;
     private static Field fKeyCode;
     private static Field fKeyPressed;
+    private static Method mSetKeyBindState;
     private static Method mDisplayGui;
     private static Method mResize;
     private static Method mUpdateFb;
@@ -54,8 +55,6 @@ public abstract class MinecraftMixin {
     private static int savedWinH = 720;
     private static int savedWinX = 100;
     private static int savedWinY = 100;
-    private static boolean comRawLmbWasDown = false;
-    private static boolean comRawRmbWasDown = false;
 
     private static void ensureReflect() throws Exception {
         if (comMcInit) {
@@ -85,6 +84,7 @@ public abstract class MinecraftMixin {
         fKeyCode.setAccessible(true);
         fKeyPressed = kbClass.getDeclaredField("h");
         fKeyPressed.setAccessible(true);
+        mSetKeyBindState = kbClass.getMethod("a", int.class, boolean.class);
         mDisplayGui = mcClass.getMethod("a", guiScreen);
         mResize = mcClass.getDeclaredMethod("a", int.class, int.class);
         mResize.setAccessible(true);
@@ -159,6 +159,26 @@ public abstract class MinecraftMixin {
         return wheel;
     }
 
+    @Redirect(
+        method = "p()V",
+        at = @At(value = "INVOKE", target = "Lbal;a(IZ)V", ordinal = 0),
+        remap = false
+    )
+    private void comRedirectMouseKeyState(int keyCode, boolean pressed) {
+        if (pressed) {
+            if (keyCode == -100) {
+                CpsTracker.recordRawLeft();
+            } else if (keyCode == -99) {
+                CpsTracker.recordRawRight();
+            }
+        }
+        try {
+            ensureReflect();
+            mSetKeyBindState.invoke(null, Integer.valueOf(keyCode), Boolean.valueOf(pressed));
+        } catch (Throwable ignored) {
+        }
+    }
+
     @Inject(method = "p()V", at = @At("RETURN"), remap = false)
     private void comRunTick(CallbackInfo ci) {
         try {
@@ -194,14 +214,6 @@ public abstract class MinecraftMixin {
 
             boolean lmbDown = Mouse.isButtonDown(0);
             boolean rmbDown = Mouse.isButtonDown(1);
-            if (lmbDown && !comRawLmbWasDown) {
-                CpsTracker.recordRawLeft();
-            }
-            if (rmbDown && !comRawRmbWasDown) {
-                CpsTracker.recordRawRight();
-            }
-            comRawLmbWasDown = lmbDown;
-            comRawRmbWasDown = rmbDown;
 
             ZoomController.updateInput(inWorldNoGui);
 

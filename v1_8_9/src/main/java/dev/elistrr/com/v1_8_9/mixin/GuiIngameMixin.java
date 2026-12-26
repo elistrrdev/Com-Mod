@@ -73,6 +73,13 @@ public abstract class GuiIngameMixin {
     private static Method mRenderItemNoGlint;
     private static Method mEnableGuiLight;
     private static Method mDisableGuiLight;
+    private static Method mBflEnableTex;
+    private static Method mBflEnableDepth;
+    private static Method mBflDisableDepth;
+    private static Method mBflEnableBlend;
+    private static Method mBflEnableAlpha;
+    private static Method mBflDisableLight;
+    private static Method mBflColor;
     private static Method mPlaySound;
     private static Method mGetStackItem;
     private static Method mGetMaxUseDuration;
@@ -173,29 +180,54 @@ public abstract class GuiIngameMixin {
         mRenderItemNoGlint = riClass.getMethod("a", stackClass, int.class, int.class);
         mEnableGuiLight = rhClass.getMethod("c");
         mDisableGuiLight = rhClass.getMethod("a");
+        Class<?> bflClass = Class.forName("bfl");
+        mBflEnableTex = bflClass.getMethod("w");
+        mBflEnableDepth = bflClass.getMethod("j");
+        mBflDisableDepth = bflClass.getMethod("i");
+        mBflEnableBlend = bflClass.getMethod("l");
+        mBflEnableAlpha = bflClass.getMethod("d");
+        mBflDisableLight = bflClass.getMethod("f");
+        mBflColor = bflClass.getMethod("c", float.class, float.class, float.class, float.class);
         mPlaySound = entityClass.getMethod("a", String.class, float.class, float.class);
 
         ModuleSnapshots.itemIconDrawer = new ModuleSnapshots.ItemIconDrawer() {
             @Override
             public void draw(Object nativeStack, float x, float y, float scale, boolean showGlint) {
                 if (cachedMc == null || nativeStack == null) return;
+                GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+                GL11.glPushMatrix();
                 try {
                     Object ri = mGetRenderItem.invoke(cachedMc);
-                    GL11.glPushMatrix();
-                    GL11.glTranslatef(x, y, 0.0f);
+                    GL11.glTranslatef(x, y, 200.0f);
                     GL11.glScalef(scale, scale, 1.0f);
+                    GL11.glEnable(GL11.GL_TEXTURE_2D);
+                    GL11.glEnable(GL11.GL_ALPHA_TEST);
+                    GL11.glAlphaFunc(GL11.GL_GREATER, 0.1f);
+                    GL11.glEnable(GL11.GL_DEPTH_TEST);
+                    GL11.glEnable(GL11.GL_BLEND);
+                    GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                    GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+                    mBflEnableTex.invoke(null);
+                    mBflEnableAlpha.invoke(null);
+                    mBflEnableDepth.invoke(null);
+                    mBflEnableBlend.invoke(null);
+                    mBflColor.invoke(null, Float.valueOf(1.0f), Float.valueOf(1.0f), Float.valueOf(1.0f), Float.valueOf(1.0f));
                     mEnableGuiLight.invoke(null);
                     if (showGlint) {
                         mRenderItemGui.invoke(ri, nativeStack, Integer.valueOf(0), Integer.valueOf(0));
                     } else {
                         mRenderItemNoGlint.invoke(ri, nativeStack, Integer.valueOf(0), Integer.valueOf(0));
                     }
-                    mDisableGuiLight.invoke(null);
-                    GL11.glPopMatrix();
-                    GL11.glDisable(GL11.GL_LIGHTING);
-                    GL11.glEnable(GL11.GL_BLEND);
-                    GL11.glDisable(GL11.GL_DEPTH_TEST);
                 } catch (Throwable ignored) {
+                } finally {
+                    try {
+                        mDisableGuiLight.invoke(null);
+                        mBflDisableLight.invoke(null);
+                        mBflDisableDepth.invoke(null);
+                    } catch (Throwable ignored) {
+                    }
+                    GL11.glPopMatrix();
+                    GL11.glPopAttrib();
                 }
             }
         };
@@ -333,7 +365,7 @@ public abstract class GuiIngameMixin {
 
     @Inject(method = "b()Z", at = @At("HEAD"), cancellable = true, remap = false)
     private void comShowCrosshair(CallbackInfoReturnable<Boolean> cir) {
-        if (ComGuiState.isAnyOpen() || ComRuntime.isModuleEnabled("crosshair")) {
+        if (ComGuiState.isAnyOpen() || ComGuiState.isSuppressCrosshair() || ComRuntime.isModuleEnabled("crosshair")) {
             cir.setReturnValue(Boolean.FALSE);
         }
     }

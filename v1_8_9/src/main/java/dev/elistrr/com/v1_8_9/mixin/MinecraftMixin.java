@@ -15,7 +15,6 @@ import org.lwjgl.opengl.Display;
 import org.lwjgl.opengl.DisplayMode;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -46,6 +45,9 @@ public abstract class MinecraftMixin {
     private static Field fKeyAttack;
     private static Field fKeyCode;
     private static Field fKeyPressed;
+    private static Field fIsSwingInProgress;
+    private static Field fSwingProgressInt;
+    private static Method mSetKeyBindState;
     private static Method mDisplayGui;
     private static Method mResize;
     private static Method mUpdateFb;
@@ -58,8 +60,6 @@ public abstract class MinecraftMixin {
     private static int savedWinH = 720;
     private static int savedWinX = 100;
     private static int savedWinY = 100;
-    private static boolean comRawLmbWasDown = false;
-    private static boolean comRawRmbWasDown = false;
 
     private static void ensureReflect() throws Exception {
         if (comMcInit) {
@@ -70,6 +70,7 @@ public abstract class MinecraftMixin {
         Class<?> gsClass = Class.forName("avh");
         Class<?> kbClass = Class.forName("avb");
         Class<?> playerClass = Class.forName("bew");
+        Class<?> livingClass = Class.forName("pr");
         cGuiScreenClass = guiScreen;
         fWorld = mcClass.getField("f");
         fCurrentScreen = mcClass.getField("m");
@@ -91,6 +92,9 @@ public abstract class MinecraftMixin {
         fKeyCode.setAccessible(true);
         fKeyPressed = kbClass.getDeclaredField("h");
         fKeyPressed.setAccessible(true);
+        fIsSwingInProgress = livingClass.getField("ar");
+        fSwingProgressInt = livingClass.getField("as");
+        mSetKeyBindState = kbClass.getMethod("a", int.class, boolean.class);
         mDisplayGui = mcClass.getMethod("a", guiScreen);
         mResize = mcClass.getDeclaredMethod("a", int.class, int.class);
         mResize.setAccessible(true);
@@ -168,20 +172,22 @@ public abstract class MinecraftMixin {
     }
 
     @Redirect(
-        method = "b(Z)V",
-        at = @At(value = "INVOKE", target = "Lbew;bS()Z"),
+        method = "s()V",
+        at = @At(value = "INVOKE", target = "Lavb;a(IZ)V", ordinal = 0),
         remap = false
     )
-    private boolean comRedirectUseWhileDigging(@Coerce Object player) {
+    private void comRedirectMouseKeyState(int keyCode, boolean pressed) {
+        if (pressed) {
+            if (keyCode == -100) {
+                CpsTracker.recordRawLeft();
+            } else if (keyCode == -99) {
+                CpsTracker.recordRawRight();
+            }
+        }
         try {
             ensureReflect();
-            boolean using = Boolean.TRUE.equals(mIsUsingItem.invoke(player));
-            if (using && Visuals17State.useItemWhileDigging()) {
-                return false;
-            }
-            return using;
+            mSetKeyBindState.invoke(null, Integer.valueOf(keyCode), Boolean.valueOf(pressed));
         } catch (Throwable ignored) {
-            return false;
         }
     }
 
@@ -216,14 +222,6 @@ public abstract class MinecraftMixin {
 
             boolean lmbDown = Mouse.isButtonDown(0);
             boolean rmbDown = Mouse.isButtonDown(1);
-            if (lmbDown && !comRawLmbWasDown) {
-                CpsTracker.recordRawLeft();
-            }
-            if (rmbDown && !comRawRmbWasDown) {
-                CpsTracker.recordRawRight();
-            }
-            comRawLmbWasDown = lmbDown;
-            comRawRmbWasDown = rmbDown;
 
             ZoomController.updateInput(inWorldNoGui);
 
@@ -249,10 +247,19 @@ public abstract class MinecraftMixin {
                 ModuleSnapshots.updateKeyFades();
                 ModuleSnapshots.checkCopyCoordsKey(inWorldNoGui);
 
-                if (inWorldNoGui && Visuals17State.alwaysSwing()) {
+                if (inWorldNoGui && (Visuals17State.useItemWhileDigging() || Visuals17State.alwaysSwing())) {
                     Object player = fPlayer.get(this);
                     if (player != null && isKeyBindDown(fKeyAttack.get(gs)) && Boolean.TRUE.equals(mIsUsingItem.invoke(player))) {
-                        mSwingItem.invoke(player);
+                        if (Visuals17State.alwaysSwing()) {
+                            mSwingItem.invoke(player);
+                        } else {
+                            boolean swinging = fIsSwingInProgress.getBoolean(player);
+                            int swingInt = fSwingProgressInt.getInt(player);
+                            if (!swinging || swingInt >= 3 || swingInt < 0) {
+                                fIsSwingInProgress.setBoolean(player, true);
+                                fSwingProgressInt.setInt(player, -1);
+                            }
+                        }
                     }
                 }
             }
