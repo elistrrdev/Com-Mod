@@ -63,7 +63,7 @@ public final class NickHiderState {
     }
 
     public static String transformText(String text) {
-        if (inComGui || !isEnabled() || text == null || text.isEmpty()) {
+        if (!isEnabled() || text == null || text.isEmpty()) {
             return text;
         }
         ModuleConfigs.NickHiderConfig c = cfg();

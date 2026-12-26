@@ -22,7 +22,7 @@ public abstract class RendererLivingEntityMixin {
     private static Field fRiddenBy;
     private static Method mGuiEnabled;
 
-    @Inject(method = "b(Lpk;)Z", at = @At("RETURN"), cancellable = true, remap = false)
+    @Inject(method = "a(Lpr;)Z", at = @At("RETURN"), cancellable = true, remap = false)
     private void comNametagsCanRenderOwn(@Coerce Object entity, CallbackInfoReturnable<Boolean> cir) {
         if (!NametagsState.isEnabled()) {
             return;

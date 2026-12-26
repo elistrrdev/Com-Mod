@@ -64,6 +64,10 @@ public final class ComGL {
     private static int iconNickHiderTex = -1;
     private static int iconClockTex = -1;
     private static int iconMemoryUsageTex = -1;
+    private static int backArrowTex = -1;
+    private static int chevronRightTex = -1;
+    private static int chevronLeftTex = -1;
+    private static int chevronDownTex = -1;
 
     private ComGL() {
     }
@@ -561,33 +565,64 @@ public final class ComGL {
     }
 
     public static void drawBackArrow(float cx, float cy, float half, int argb) {
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glLineWidth(1.4f);
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
-        color(argb);
-        GL11.glBegin(GL11.GL_LINES);
-        GL11.glVertex2f(cx + half, cy);
-        GL11.glVertex2f(cx - half, cy);
-        GL11.glVertex2f(cx - half, cy);
-        GL11.glVertex2f(cx - half * 0.1f, cy - half * 0.8f);
-        GL11.glVertex2f(cx - half, cy);
-        GL11.glVertex2f(cx - half * 0.1f, cy + half * 0.8f);
-        GL11.glEnd();
-        GL11.glDisable(GL11.GL_LINE_SMOOTH);
+        if (backArrowTex <= 0) {
+            backArrowTex = bakeBackArrowTexture();
+        }
+        drawIconTex(backArrowTex, cx, cy, half * 2.55f, argb);
     }
 
     public static void drawChevron(float cx, float cy, float size, boolean right, int argb) {
-        float dir = right ? 1.0f : -1.0f;
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glLineWidth(1.2f);
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
-        color(argb);
-        GL11.glBegin(GL11.GL_LINE_STRIP);
-        GL11.glVertex2f(cx - dir * size * 0.45f, cy - size);
-        GL11.glVertex2f(cx + dir * size * 0.55f, cy);
-        GL11.glVertex2f(cx - dir * size * 0.45f, cy + size);
-        GL11.glEnd();
-        GL11.glDisable(GL11.GL_LINE_SMOOTH);
+        int tex;
+        if (right) {
+            if (chevronRightTex <= 0) {
+                chevronRightTex = bakeChevronTexture(0);
+            }
+            tex = chevronRightTex;
+        } else {
+            if (chevronLeftTex <= 0) {
+                chevronLeftTex = bakeChevronTexture(180);
+            }
+            tex = chevronLeftTex;
+        }
+        drawIconTex(tex, cx, cy, size * 2.35f, argb);
+    }
+
+    public static void drawChevronDown(float cx, float cy, float size, int argb) {
+        if (chevronDownTex <= 0) {
+            chevronDownTex = bakeChevronTexture(90);
+        }
+        drawIconTex(chevronDownTex, cx, cy, size * 2.35f, argb);
+    }
+
+    private static int bakeBackArrowTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(9.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawLine(72, 48, 25, 48);
+        Path2D.Double head = new Path2D.Double();
+        head.moveTo(46, 26);
+        head.lineTo(23, 48);
+        head.lineTo(46, 70);
+        g.draw(head);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeChevronTexture(double deg) {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.translate(48.0, 48.0);
+        g.rotate(Math.toRadians(deg));
+        g.setStroke(new BasicStroke(11.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        Path2D.Double p = new Path2D.Double();
+        p.moveTo(-12.0, -24.0);
+        p.lineTo(14.0, 0.0);
+        p.lineTo(-12.0, 24.0);
+        g.draw(p);
+        g.dispose();
+        return uploadRgbaImage(img, true);
     }
 
     public static void drawResetIcon(float cx, float cy, float radius, int argb) {

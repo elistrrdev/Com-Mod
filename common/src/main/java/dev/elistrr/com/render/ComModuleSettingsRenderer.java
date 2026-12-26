@@ -1066,20 +1066,11 @@ public final class ComModuleSettingsRenderer {
     }
 
     private static void drawExpandChevron(float cx, float cy, boolean expanded, int argb) {
-        if (!expanded) {
-            ComGL.drawChevron(cx, cy, 2.6f, true, argb);
-            return;
+        if (expanded) {
+            ComGL.drawChevronDown(cx, cy, 2.8f, argb);
+        } else {
+            ComGL.drawChevron(cx, cy, 2.8f, true, argb);
         }
-        org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL11.GL_TEXTURE_2D);
-        org.lwjgl.opengl.GL11.glLineWidth(1.2f);
-        org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL11.GL_LINE_SMOOTH);
-        ComGL.color(argb);
-        org.lwjgl.opengl.GL11.glBegin(org.lwjgl.opengl.GL11.GL_LINE_STRIP);
-        org.lwjgl.opengl.GL11.glVertex2f(cx - 2.6f, cy - 1.2f);
-        org.lwjgl.opengl.GL11.glVertex2f(cx, cy + 1.5f);
-        org.lwjgl.opengl.GL11.glVertex2f(cx + 2.6f, cy - 1.2f);
-        org.lwjgl.opengl.GL11.glEnd();
-        org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL11.GL_LINE_SMOOTH);
     }
 
     private static void drawMoveCrossIcon(float cx, float cy, float half, int argb) {

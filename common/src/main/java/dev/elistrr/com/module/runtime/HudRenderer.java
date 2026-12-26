@@ -627,6 +627,9 @@ public final class HudRenderer {
 
             if (cfg.showDurabilityBar && slot.damageable && !slot.unbreakable && slot.maxDamage > 0) {
                 float pct = Math.max(0.0f, Math.min(1.0f, (slot.maxDamage - slot.damage) / (float) slot.maxDamage));
+                if (cfg.lowDurabilityIndicator && pct <= 0.15f && ((System.currentTimeMillis() / 250L) & 1L) == 0L) {
+                    ComGL.drawRoundedOutline(ix - 0.5f * s, iy - 0.5f * s, iconS + 1.0f * s, iconS + 1.0f * s, 1.5f * s, 1.0f * s, 0xCCFF3333);
+                }
                 float bw = 13.0f * s;
                 float bh = 1.6f * s;
                 ComGL.drawRect(ix + 1.5f * s, iy + iconS - 2.2f * s, bw, bh, 0xFF000000);
@@ -858,7 +861,8 @@ public final class HudRenderer {
                 int dotCol = (0xFF << 24) | (e.liquidColor & 0x00FFFFFF);
                 ComGL.drawRoundedRect(tx + tile * 0.25f, ty + tile * 0.2f, tile * 0.5f, tile * 0.5f, tile * 0.25f, dotCol);
                 if (cfg.durationBars && (cfg.barShowOnComHud || cfg.barShowOnHudIcons)) {
-                    drawPotionBar(cfg, e, tx + 2.0f * s, ty + tile - 3.0f * s, tile - 4.0f * s, 2.0f * s);
+                    boolean barTop = "Top".equalsIgnoreCase(cfg.barPosition);
+                    drawPotionBar(cfg, e, tx + 2.0f * s, barTop ? (ty + 1.0f * s) : (ty + tile - 3.0f * s), tile - 4.0f * s, 2.0f * s);
                 }
                 boolean blinking = !preview && cfg.blink && !e.permanent && e.durationTicks <= cfg.blinkDuration * 20;
                 if (cfg.showEffectDuration && (!blinking || blinkOn)) {
@@ -930,7 +934,8 @@ public final class HudRenderer {
                 }
             }
             if (cfg.durationBars && cfg.barShowOnComHud) {
-                drawPotionBar(cfg, e, tx, ry + rowH - 2.2f * s, maxW - 18.0f * s, 1.6f * s);
+                boolean barTop = "Top".equalsIgnoreCase(cfg.barPosition);
+                drawPotionBar(cfg, e, tx, barTop ? (ry + 0.5f * s) : (ry + rowH - 2.2f * s), maxW - 18.0f * s, 1.6f * s);
             }
         }
     }
