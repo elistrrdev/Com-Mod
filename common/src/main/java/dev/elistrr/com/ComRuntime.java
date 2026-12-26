@@ -6,6 +6,7 @@ import dev.elistrr.com.hud.HudLayoutManager;
 public final class ComRuntime {
     private static final ProfileManager PROFILES = new ProfileManager();
     private static final HudLayoutManager HUD = new HudLayoutManager();
+    private static volatile boolean fullscreenRefreshPending = false;
 
     private ComRuntime() {
     }
@@ -37,5 +38,17 @@ public final class ComRuntime {
         } else {
             PROFILES.getActiveProfile().favorites.add(id);
         }
+    }
+
+    public static void requestFullscreenRefresh() {
+        fullscreenRefreshPending = true;
+    }
+
+    public static boolean consumeFullscreenRefresh() {
+        if (fullscreenRefreshPending) {
+            fullscreenRefreshPending = false;
+            return true;
+        }
+        return false;
     }
 }

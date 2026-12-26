@@ -795,7 +795,7 @@ public final class ComSettingsRenderer {
         if (activeSubTab == SubTab.GENERAL) {
             r.add(SettingRow.section("GENERAL"));
             r.add(SettingRow.togglePair(
-                "Borderless Fullscreen", new BoolGetter() { public boolean get() { return s.borderlessFullscreen; } }, new BoolSetter() { public void set(boolean v) { s.borderlessFullscreen = v; } },
+                "Borderless Fullscreen", new BoolGetter() { public boolean get() { return s.borderlessFullscreen; } }, new BoolSetter() { public void set(boolean v) { if (s.borderlessFullscreen != v) { s.borderlessFullscreen = v; ComRuntime.requestFullscreenRefresh(); } } },
                 "Raw Mouse Input", new BoolGetter() { public boolean get() { return s.rawMouseInput; } }, new BoolSetter() { public void set(boolean v) { s.rawMouseInput = v; } }
             ));
             r.add(SettingRow.togglePair(

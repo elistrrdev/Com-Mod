@@ -114,6 +114,16 @@ public abstract class MinecraftMixin {
                     applyBorderless(this, true);
                 }
             }
+            if (ComRuntime.consumeFullscreenRefresh() && fFullscreen.getBoolean(this)) {
+                boolean wantBorderless = ComRuntime.getProfiles().getActiveProfile().settings.borderlessFullscreen;
+                ComDebug.log("1.7.10 instant fullscreen mode switch -> borderless=" + wantBorderless);
+                applyBorderless(this, false);
+                if (wantBorderless) {
+                    applyBorderless(this, true);
+                } else {
+                    mToggleFs.invoke(this);
+                }
+            }
             boolean active = Display.isActive();
             if (active != comLastActive) {
                 comLastActive = active;
