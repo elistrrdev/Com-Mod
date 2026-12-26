@@ -13,7 +13,19 @@
     "EntityRendererMixin",
     "EntityPlayerSPMixin",
     "RendererLivingEntityMixin",
-    "InventoryEffectRendererMixin"
+    "InventoryEffectRendererMixin",
+    "GuiNewChatMixin",
+    "GuiChatMixin",
+    "GuiScreenResourcePacksMixin",
+    "GuiSlotMixin",
+    "ResourcePackListEntryMixin",
+    "ClearGlassMixin",
+    "FontRendererMixin",
+    "AbstractClientPlayerMixin",
+    "RenderGlobalParticleMixin",
+    "EffectRendererMixin",
+    "RenderMixin",
+    "EntityPlayerMixin"
   ],
   "server": []
 }

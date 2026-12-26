@@ -39,6 +39,10 @@ public final class HudRenderer {
             && (!ModuleSnapshots.tabListOpen || ComRuntime.getModuleConfigs().directionHud.showWithTab);
         boolean drawScoreboard = false;
         boolean drawPing = ComRuntime.isModuleEnabled("ping") && ComRuntime.getModuleConfigs().ping.pingHud;
+        boolean drawItemCounter = ComRuntime.isModuleEnabled("item_counter");
+        boolean drawPotionCounter = ComRuntime.isModuleEnabled("potion_counter");
+        boolean drawClock = ComRuntime.isModuleEnabled("clock");
+        boolean drawMemory = ComRuntime.isModuleEnabled("memory_usage");
         boolean drawTitles = ComRuntime.isModuleEnabled("titles")
             && ModuleSnapshots.activeTitleAlpha > 0.02f
             && ((!ModuleSnapshots.activeTitle.isEmpty() && ComRuntime.getModuleConfigs().titles.showTitle)
@@ -48,7 +52,8 @@ public final class HudRenderer {
         boolean drawWpErr = WaypointManager.lastErrorUntilMs > System.currentTimeMillis() && !WaypointManager.lastError.isEmpty();
 
         if (!drawFps && !drawCps && !drawTss && !drawArmor && !drawKeys && !drawCoords && !drawDay
-            && !drawPotions && !drawDir && !drawScoreboard && !drawPing && !drawTitles && !drawBreak && !drawSbNotice && !drawWpErr) {
+            && !drawPotions && !drawDir && !drawScoreboard && !drawPing && !drawItemCounter && !drawPotionCounter
+            && !drawClock && !drawMemory && !drawTitles && !drawBreak && !drawSbNotice && !drawWpErr) {
             return;
         }
 
@@ -101,6 +106,22 @@ public final class HudRenderer {
             if (drawPing) {
                 HudElement el = findElement("ping");
                 if (el != null) renderPing(el, scaledW, scaledH, false);
+            }
+            if (drawItemCounter) {
+                HudElement el = findElement("item_counter");
+                if (el != null) renderItemCounter(el, scaledW, scaledH, false);
+            }
+            if (drawPotionCounter) {
+                HudElement el = findElement("potion_counter");
+                if (el != null) renderPotionCounter(el, scaledW, scaledH, false);
+            }
+            if (drawClock) {
+                HudElement el = findElement("clock");
+                if (el != null) renderClock(el, scaledW, scaledH, false);
+            }
+            if (drawMemory) {
+                HudElement el = findElement("memory_usage");
+                if (el != null) renderMemoryUsage(el, scaledW, scaledH, false);
             }
             if (drawBreak) {
                 ModuleConfigs.ArmorStatusConfig ac = ComRuntime.getModuleConfigs().armorStatus;
@@ -181,6 +202,26 @@ public final class HudRenderer {
                 return true;
             }
             return false;
+        }
+        if ("item_counter".equals(id)) {
+            renderItemCounter(el, scaledW, scaledH, true);
+            return true;
+        }
+        if ("potion_counter".equals(id)) {
+            renderPotionCounter(el, scaledW, scaledH, true);
+            return true;
+        }
+        if ("tab_editor".equals(id)) {
+            renderTabEditorPreview(el, scaledW, scaledH);
+            return true;
+        }
+        if ("clock".equals(id)) {
+            renderClock(el, scaledW, scaledH, true);
+            return true;
+        }
+        if ("memory_usage".equals(id)) {
+            renderMemoryUsage(el, scaledW, scaledH, true);
+            return true;
         }
         return false;
     }
@@ -1244,5 +1285,260 @@ public final class HudRenderer {
         if (ms <= 120) return parseArgb(cfg.mediumPingColor, 0xFFFFFF55);
         if (ms <= 250) return parseArgb(cfg.highPingColor, 0xFFFF5555);
         return parseArgb(cfg.extremelyHighPingColor, 0xFFAA0000);
+    }
+
+    private static void renderItemCounter(HudElement el, int scaledW, int scaledH, boolean preview) {
+        ModuleConfigs.ItemCounterConfig cfg = ComRuntime.getModuleConfigs().itemCounter;
+        ModuleConfigs.HudStyleConfig st = cfg.style;
+        float s = cfg.scale;
+        st.scale = s;
+        el.setScale(s);
+
+        List<String> items = cfg.selectedItems;
+        boolean useSample = (items == null || items.isEmpty());
+        int count = useSample ? (preview ? 2 : 0) : items.size();
+        if (count == 0) {
+            if (!preview) return;
+            count = 2;
+        }
+
+        float cell = 18.0f * s;
+        float gap = cfg.grouped ? (2.0f * s) : (4.0f * s);
+        float pad = 3.0f * s;
+        float x = el.getX(scaledW);
+        float y = el.getY(scaledH);
+        float totalW = count * cell + (count - 1) * gap + pad * 2.0f;
+        float totalH = cell + pad * 2.0f;
+        if (x + totalW > scaledW) x = Math.max(0.0f, scaledW - totalW);
+        if (y + totalH > scaledH) y = Math.max(0.0f, scaledH - totalH);
+        el.setRenderedBounds(x, y, totalW, totalH);
+
+        if (cfg.grouped) {
+            drawBgAndBorder(x, y, totalW, totalH, st);
+        }
+
+        for (int i = 0; i < count; i++) {
+            float cx = x + pad + i * (cell + gap);
+            float cy = y + pad;
+            if (!cfg.grouped) {
+                drawBgAndBorder(cx - 1.5f * s, cy - 1.5f * s, cell + 3.0f * s, cell + 3.0f * s, st);
+            }
+            Object stack = null;
+            int qty = 0;
+            String fallbackLbl = "";
+            if (useSample) {
+                stack = i == 0 ? ItemCatalog.samplePearlStack : ItemCatalog.sampleGappleStack;
+                qty = i == 0 ? 16 : 64;
+                fallbackLbl = i == 0 ? "EP" : "GA";
+            } else {
+                String id = items.get(i);
+                stack = ItemCatalog.getSampleStack(id);
+                qty = ItemCatalog.getCount(id);
+                String dn = ItemCatalog.getDisplayName(id);
+                fallbackLbl = dn.length() > 2 ? dn.substring(0, 2) : dn;
+            }
+            if (stack != null && ModuleSnapshots.itemIconDrawer != null) {
+                ModuleSnapshots.itemIconDrawer.draw(stack, cx + 1.0f * s, cy + 1.0f * s, s, false);
+            } else {
+                ComGL.drawRect(cx + 2.0f * s, cy + 2.0f * s, 14.0f * s, 14.0f * s, 0x44FFFFFF);
+                drawText(fallbackLbl, cx + 3.0f * s, cy + 5.0f * s, 0.7f * s, 0xFFFFFFFF, true);
+            }
+            String num = String.valueOf(qty);
+            float nw = VanillaFont.getWidth(num, 0.78f * s);
+            drawText(num, cx + cell - nw, cy + cell - VanillaFont.getLineHeight(0.78f * s) + 1.0f * s, 0.78f * s, 0xFFFFFFFF, true);
+        }
+    }
+
+    private static void renderPotionCounter(HudElement el, int scaledW, int scaledH, boolean preview) {
+        ModuleConfigs.PotionCounterConfig cfg = ComRuntime.getModuleConfigs().potionCounter;
+        ModuleConfigs.HudStyleConfig st = cfg.style;
+        float s = cfg.scale;
+        st.scale = s;
+        el.setScale(s);
+
+        boolean isSoup = "Soup".equalsIgnoreCase(cfg.healingType);
+        int qty = preview ? (isSoup ? 8 : 12) : (isSoup ? ItemCatalog.soupCount : ItemCatalog.healingPotionCount);
+        Object stack = isSoup ? ItemCatalog.sampleSoupStack : ItemCatalog.sampleHealingPotionStack;
+        String num = String.valueOf(qty);
+
+        float iconSize = 16.0f * s;
+        float pad = 3.0f * s;
+        float nw = VanillaFont.getWidth(num, s);
+        float nh = VanillaFont.getLineHeight(s);
+        float totalW = iconSize + 3.0f * s + nw + pad * 2.0f;
+        float totalH = Math.max(iconSize, nh) + pad * 2.0f;
+        float x = el.getX(scaledW);
+        float y = el.getY(scaledH);
+        if (x + totalW > scaledW) x = Math.max(0.0f, scaledW - totalW);
+        if (y + totalH > scaledH) y = Math.max(0.0f, scaledH - totalH);
+        el.setRenderedBounds(x, y, totalW, totalH);
+
+        drawBgAndBorder(x, y, totalW, totalH, st);
+
+        float ix = x + pad;
+        float iy = y + (totalH - iconSize) * 0.5f;
+        if (stack != null && ModuleSnapshots.itemIconDrawer != null) {
+            ModuleSnapshots.itemIconDrawer.draw(stack, ix, iy, s, false);
+        } else {
+            ComGL.drawModuleIcon("potion_counter", ix + iconSize * 0.5f, iy + iconSize * 0.5f, 12.0f * s, isSoup ? 0xFFE8A45E : 0xFFFF5E7E);
+        }
+        drawText(num, ix + iconSize + 3.0f * s, y + (totalH - nh) * 0.5f, s, parseArgb(st.textColor, 0xFFFFFFFF), st.textShadow);
+    }
+
+    private static void renderTabEditorPreview(HudElement el, int scaledW, int scaledH) {
+        if (TabEditorState.hasLiveTablist && TabEditorState.liveEditorRenderer != null) {
+            el.setScale(ComRuntime.getModuleConfigs().tabEditor.scale);
+            ComGL.endOverlay();
+            try {
+                TabEditorState.liveEditorRenderer.run();
+            } finally {
+                ComGL.beginOverlay(scaledW, scaledH);
+            }
+            return;
+        }
+        ModuleConfigs.TabEditorConfig cfg = ComRuntime.getModuleConfigs().tabEditor;
+        float s = cfg.scale;
+        el.setScale(s);
+
+        String[] names = {
+            "Steve", "Alex", "Jordan", "Sam",
+            "Taylor", "Morgan", "Casey", "Riley",
+            "Jamie", "Quinn", "Avery", "Robin"
+        };
+        int[] pings = {18, 24, 38, 52, 64, 79, 95, 118, 142, 186, 224, 310};
+        int[] skinTop = {
+            0xFF3E2A1C, 0xFFB86A30, 0xFF28282E, 0xFF5A3820,
+            0xFFD8B268, 0xFF1F2A40, 0xFF704020, 0xFF423426,
+            0xFF9C5230, 0xFF2D2520, 0xFF684830, 0xFF344858
+        };
+        int[] skinFace = {
+            0xFFB88868, 0xFFE5B89B, 0xFFD9B294, 0xFFC49272,
+            0xFFEAC8AA, 0xFFCFA386, 0xFFAA7B5B, 0xFFE0B896,
+            0xFFC89674, 0xFFDEAE8E, 0xFFB28264, 0xFFE6C0A2
+        };
+        boolean is17 = cfg.use1710Design;
+        int bgCol = TabEditorState.parseArgb(cfg.backgroundColor, 0x80000000);
+        int hdrCol = TabEditorState.parseArgb(cfg.headerColor, 0x80000000);
+        int ftrCol = TabEditorState.parseArgb(cfg.footerColor, 0x80000000);
+        int baseRowCol = TabEditorState.parseArgb(cfg.rowColor, 0x20FFFFFF);
+
+        int cols = is17 ? 3 : 2;
+        int rows = (names.length + cols - 1) / cols;
+        float slotW = (is17 ? 100.0f : 112.0f) * s;
+        float rowH = 9.0f * s;
+        float colGap = is17 ? (1.0f * s) : (2.0f * s);
+        float innerW = slotW * cols + colGap * (cols - 1);
+        float boxW = innerW + 2.0f * s;
+        float hdrH = (!is17 && !cfg.disableHeader) ? (20.0f * s) : 0.0f;
+        float ftrH = (!is17 && !cfg.disableFooter) ? (12.0f * s) : 0.0f;
+        float bodyH = rows * rowH + 1.0f * s;
+        float boxH = hdrH + bodyH + ftrH + (hdrH > 0 ? 1.0f * s : 0.0f) + (ftrH > 0 ? 1.0f * s : 0.0f);
+
+        float x = cfg.lockToVanillaPosition ? (scaledW - boxW) * 0.5f : el.getX(scaledW);
+        float y = cfg.lockToVanillaPosition ? 10.0f : el.getY(scaledH);
+        if (x + boxW > scaledW) x = Math.max(0.0f, scaledW - boxW);
+        if (y + boxH > scaledH) y = Math.max(0.0f, scaledH - boxH);
+        el.setRenderedBounds(x, y, boxW, boxH);
+
+        float curY = y;
+        if (hdrH > 0.0f) {
+            ComGL.drawRect(x, curY, boxW, hdrH, hdrCol);
+            String h1 = "\u00a7b\u00a7lOnline Players";
+            String h2 = "\u00a77" + names.length + " / 100 players online";
+            drawText(h1, x + (boxW - VanillaFont.getWidth(h1, 0.85f * s)) * 0.5f, curY + 2.0f * s, 0.85f * s, 0xFFFFFFFF, true);
+            drawText(h2, x + (boxW - VanillaFont.getWidth(h2, 0.72f * s)) * 0.5f, curY + 11.2f * s, 0.72f * s, 0xFFBBBBBB, true);
+            curY += hdrH + 1.0f * s;
+        }
+        ComGL.drawRect(x, curY, boxW, bodyH, bgCol);
+        for (int i = 0; i < names.length; i++) {
+            int col = is17 ? (i % cols) : (i / rows);
+            int row = is17 ? (i / cols) : (i % rows);
+            float rx = x + 1.0f * s + col * (slotW + colGap);
+            float ry = curY + 1.0f * s + row * rowH;
+            int rCol = (cfg.highlightOwnName && i == 0)
+                ? TabEditorState.parseArgb(cfg.ownNameColor, 0x66FF0000)
+                : (cfg.usePingColorForRow ? TabEditorState.getPingRowTint(pings[i]) : baseRowCol);
+            ComGL.drawRect(rx, ry, slotW, rowH - 1.0f * s, rCol);
+            float tx = rx + 1.0f * s;
+            if (!is17 && cfg.displayPlayerHead) {
+                float hs = 8.0f * s;
+                ComGL.drawRect(tx, ry, hs, hs, skinFace[i]);
+                ComGL.drawRect(tx, ry, hs, 2.2f * s, skinTop[i]);
+                ComGL.drawRect(tx + 1.5f * s, ry + 4.0f * s, 1.3f * s, 1.0f * s, 0xFF1A1A1A);
+                ComGL.drawRect(tx + 5.2f * s, ry + 4.0f * s, 1.3f * s, 1.0f * s, 0xFF1A1A1A);
+                ComGL.drawRect(tx + 2.8f * s, ry + 6.0f * s, 2.4f * s, 0.9f * s, 0xFF7A4B38);
+                tx += hs + 2.0f * s;
+            }
+            int nameCol = (cfg.highlightOwnName && i == 0) ? (TabEditorState.parseArgb(cfg.ownNameColor, 0xFFFF0000) | 0xFF000000) : 0xFFFFFFFF;
+            drawText(names[i], tx, ry + 0.5f * s, 0.8f * s, nameCol, cfg.addShadowForName);
+            if (!cfg.hidePing && (!cfg.hidePingIfOver500 || pings[i] <= 500)) {
+                if (cfg.displayPingAsNumber) {
+                    String pStr = String.valueOf(pings[i]);
+                    float pw = VanillaFont.getWidth(pStr, 0.72f * s);
+                    drawText(pStr, rx + slotW - pw - 2.0f * s, ry + 0.8f * s, 0.72f * s, TabEditorState.getPingColor(pings[i]), cfg.pingNumberShadow);
+                } else {
+                    int bars = pings[i] < 100 ? 5 : (pings[i] < 180 ? 4 : (pings[i] < 260 ? 3 : 2));
+                    int bCol = bars >= 4 ? 0xFF42E342 : (bars == 3 ? 0xFFE5D23A : 0xFFE07A3A);
+                    for (int b = 0; b < 5; b++) {
+                        float bh = (1.8f + b * 1.15f) * s;
+                        ComGL.drawRect(rx + slotW - 11.5f * s + b * 1.9f * s, ry + 7.2f * s - bh, 1.25f * s, bh, b < bars ? bCol : 0xFF555555);
+                    }
+                }
+            }
+        }
+        curY += bodyH;
+        if (ftrH > 0.0f) {
+            curY += 1.0f * s;
+            ComGL.drawRect(x, curY, boxW, ftrH, ftrCol);
+            String fTxt = "\u00a77Ping: \u00a7a24ms \u00a78| \u00a77TPS: \u00a7a20.0";
+            drawText(fTxt, x + (boxW - VanillaFont.getWidth(fTxt, 0.74f * s)) * 0.5f, curY + 2.5f * s, 0.74f * s, 0xFFCCCCCC, true);
+        }
+    }
+
+    private static long lastClockSec = -1L;
+    private static String cachedClockKey = "";
+    private static String cachedClockText = "12:00 PM";
+
+    private static void renderClock(HudElement el, int scaledW, int scaledH, boolean preview) {
+        ModuleConfigs.ClockConfig cfg = ComRuntime.getModuleConfigs().clock;
+        ModuleConfigs.HudStyleConfig st = cfg.style;
+        el.setScale(st.scale);
+        long sec = System.currentTimeMillis() / 1000L;
+        String fmtKey = (cfg.militaryTime ? "24" : "12") + ":" + (cfg.showAmPm ? "a" : "") + ":" + (cfg.showSeconds ? "s" : "");
+        if (sec != lastClockSec || !fmtKey.equals(cachedClockKey)) {
+            lastClockSec = sec;
+            cachedClockKey = fmtKey;
+            String pattern;
+            if (cfg.militaryTime) {
+                pattern = cfg.showSeconds ? "HH:mm:ss" : "HH:mm";
+            } else {
+                pattern = cfg.showSeconds ? "h:mm:ss" : "h:mm";
+                if (cfg.showAmPm) {
+                    pattern += " a";
+                }
+            }
+            cachedClockText = new java.text.SimpleDateFormat(pattern).format(new java.util.Date());
+        }
+        drawStyledTextBox(el, st, cachedClockText, null, null, null, scaledW, scaledH, false);
+    }
+
+    private static void renderMemoryUsage(HudElement el, int scaledW, int scaledH, boolean preview) {
+        ModuleConfigs.MemoryUsageConfig cfg = ComRuntime.getModuleConfigs().memoryUsage;
+        ModuleConfigs.HudStyleConfig st = cfg.style;
+        el.setScale(st.scale);
+        Runtime rt = Runtime.getRuntime();
+        long max = rt.maxMemory();
+        long used = rt.totalMemory() - rt.freeMemory();
+        int pct = max > 0 ? (int) Math.max(0L, Math.min(100L, (used * 100L) / max)) : 0;
+        String text = "Mem: " + pct + "%";
+        String prevColor = st.textColor;
+        if (cfg.colorBasedOnUsage) {
+            st.textColor = pct < 50 ? cfg.lowMemColor : (pct < 80 ? cfg.medMemColor : cfg.highMemColor);
+        }
+        try {
+            drawStyledTextBox(el, st, text, null, null, null, scaledW, scaledH, false);
+        } finally {
+            st.textColor = prevColor;
+        }
     }
 }

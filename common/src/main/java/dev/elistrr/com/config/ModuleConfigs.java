@@ -18,6 +18,16 @@ public class ModuleConfigs {
     public TitlesConfig titles = new TitlesConfig();
     public WaypointsConfig waypoints = new WaypointsConfig();
     public PingConfig ping = new PingConfig();
+    public ItemCounterConfig itemCounter = new ItemCounterConfig();
+    public PotionCounterConfig potionCounter = new PotionCounterConfig();
+    public PackOrganizerConfig packOrganizer = new PackOrganizerConfig();
+    public ChatConfig chat = new ChatConfig();
+    public TabEditorConfig tabEditor = new TabEditorConfig();
+    public NametagsConfig nametags = new NametagsConfig();
+    public ParticleChangerConfig particleChanger = new ParticleChangerConfig();
+    public NickHiderConfig nickHider = new NickHiderConfig();
+    public ClockConfig clock = new ClockConfig();
+    public MemoryUsageConfig memoryUsage = new MemoryUsageConfig();
 
     public void normalize() {
         if (visuals17 == null) {
@@ -87,6 +97,46 @@ public class ModuleConfigs {
             ping = new PingConfig();
         }
         ping.normalize();
+        if (itemCounter == null) {
+            itemCounter = new ItemCounterConfig();
+        }
+        itemCounter.normalize();
+        if (potionCounter == null) {
+            potionCounter = new PotionCounterConfig();
+        }
+        potionCounter.normalize();
+        if (packOrganizer == null) {
+            packOrganizer = new PackOrganizerConfig();
+        }
+        packOrganizer.normalize();
+        if (chat == null) {
+            chat = new ChatConfig();
+        }
+        chat.normalize();
+        if (tabEditor == null) {
+            tabEditor = new TabEditorConfig();
+        }
+        tabEditor.normalize();
+        if (nametags == null) {
+            nametags = new NametagsConfig();
+        }
+        nametags.normalize();
+        if (particleChanger == null) {
+            particleChanger = new ParticleChangerConfig();
+        }
+        particleChanger.normalize();
+        if (nickHider == null) {
+            nickHider = new NickHiderConfig();
+        }
+        nickHider.normalize();
+        if (clock == null) {
+            clock = new ClockConfig();
+        }
+        clock.normalize();
+        if (memoryUsage == null) {
+            memoryUsage = new MemoryUsageConfig();
+        }
+        memoryUsage.normalize();
     }
 
     public void collapseAllExpanded() {
@@ -184,6 +234,47 @@ public class ModuleConfigs {
             ping.spikesExpanded = false;
             ping.prefixExpanded = false;
             if (ping.style != null) ping.style.collapseExpanded();
+        }
+        if (itemCounter != null) {
+            itemCounter.itemsDropdownExpanded = false;
+            if (itemCounter.style != null) itemCounter.style.collapseExpanded();
+        }
+        if (potionCounter != null && potionCounter.style != null) {
+            potionCounter.style.collapseExpanded();
+        }
+        if (chat != null) {
+            chat.stackExpanded = false;
+            chat.mentionExpanded = false;
+            chat.mentionSoundExpanded = false;
+            chat.copyExpanded = false;
+            chat.hoverImageExpanded = false;
+            chat.smoothExpanded = false;
+            chat.timestampsExpanded = false;
+            chat.timestampsOnMessagesExpanded = false;
+            chat.searchExpanded = false;
+            chat.searchOverrideBtnExpanded = false;
+            chat.aliasesExpanded = false;
+            chat.tabsExpanded = false;
+            chat.tabsShowOutsideExpanded = false;
+            chat.popupsExpanded = false;
+            chat.popupsOverrideDurationExpanded = false;
+        }
+        if (tabEditor != null) {
+            tabEditor.highlightOwnExpanded = false;
+            tabEditor.pingNumberExpanded = false;
+            tabEditor.dynamicPingExpanded = false;
+        }
+        if (nametags != null) {
+            nametags.replaceOwnColorExpanded = false;
+        }
+        if (particleChanger != null) {
+            particleChanger.collapseAll();
+        }
+        if (clock != null && clock.style != null) {
+            clock.style.collapseExpanded();
+        }
+        if (memoryUsage != null && memoryUsage.style != null) {
+            memoryUsage.style.collapseExpanded();
         }
     }
 
@@ -1018,6 +1109,395 @@ public class ModuleConfigs {
             if (mediumPingColor == null || mediumPingColor.isEmpty()) mediumPingColor = "#ffffff55";
             if (highPingColor == null || highPingColor.isEmpty()) highPingColor = "#ffff5555";
             if (extremelyHighPingColor == null || extremelyHighPingColor.isEmpty()) extremelyHighPingColor = "#ffaa0000";
+        }
+    }
+
+    public static class ItemCounterConfig {
+        public float scale = 1.0f;
+        public boolean grouped = true;
+        public java.util.List<String> selectedItems = new java.util.ArrayList<String>();
+        public boolean itemsDropdownExpanded = false;
+        public HudStyleConfig style = new HudStyleConfig(true, false);
+
+        public ItemCounterConfig() {
+            style.bgColor = "#6f000000";
+            style.borderColor = "#6f000000";
+            style.border = false;
+            style.borderThickness = 0.5f;
+            style.roundedCorners = false;
+        }
+
+        public void normalize() {
+            if (style == null) style = new HudStyleConfig(true, false);
+            style.normalize();
+            scale = Math.max(0.5f, Math.min(3.0f, scale));
+            style.scale = scale;
+            if (selectedItems == null) {
+                selectedItems = new java.util.ArrayList<String>();
+            }
+        }
+    }
+
+    public static class PotionCounterConfig {
+        public float scale = 1.0f;
+        public String healingType = "Potion";
+        public HudStyleConfig style = new HudStyleConfig(true, false);
+
+        public PotionCounterConfig() {
+            style.textShadow = true;
+            style.showBackground = true;
+            style.textColor = "#ffffffff";
+            style.bgColor = "#6f000000";
+            style.borderColor = "#9f000000";
+        }
+
+        public void normalize() {
+            if (style == null) style = new HudStyleConfig(true, false);
+            style.normalize();
+            scale = Math.max(0.5f, Math.min(3.0f, scale));
+            style.scale = scale;
+            if (healingType == null || (!"Potion".equalsIgnoreCase(healingType) && !"Soup".equalsIgnoreCase(healingType))) {
+                healingType = "Potion";
+            }
+        }
+    }
+
+    public static class PackOrganizerConfig {
+        public boolean showIncompatiblePacks = true;
+        public boolean clearGlass = false;
+        public boolean coloredString = true;
+        public boolean transparentBackground = false;
+        public boolean packPreviews = true;
+
+        public void normalize() {
+        }
+    }
+
+    public static class ChatConfig {
+        public boolean unlimitedChat = true;
+        public boolean modernChatLength = false;
+        public boolean superLongChat = false;
+        public boolean chatHeightFix = true;
+        public boolean textShadow = true;
+        public boolean hideIncomingMessages = false;
+        public boolean keepChatHistory = true;
+
+        public boolean stackSpamMessages = false;
+        public boolean stackExpanded = false;
+        public boolean ignoreBlankMessages = false;
+        public boolean ignoreLineBreaks = false;
+        public boolean timeBasedStacking = true;
+        public int stackTimeframeSec = 10;
+
+        public boolean mentionPing = true;
+        public boolean mentionExpanded = false;
+        public boolean mentionSoundExpanded = false;
+        public String mentionSound = "minecraft:random.orb";
+        public int mentionVolume = 25;
+        public boolean pingExactMatch = false;
+
+        public boolean showChatHeads = false;
+
+        public boolean copyChat = false;
+        public boolean copyExpanded = false;
+        public boolean rightClickToCopy = true;
+        public String copyChatKey = "LCONTROL";
+
+        public boolean hoverImagePreview = false;
+        public boolean hoverImageExpanded = false;
+        public String customDomainWhitelist = "";
+        public int minImageSize = 0;
+        public int maxImageSize = 30;
+        public boolean fullscreenPreviewShift = true;
+
+        public boolean smoothChat = true;
+        public boolean smoothExpanded = false;
+        public int smoothChatSpeed = 3;
+
+        public boolean timestamps = false;
+        public boolean timestampsExpanded = false;
+        public boolean timestampsOnHover = false;
+        public boolean timestampsOnMessages = true;
+        public boolean timestampsOnMessagesExpanded = false;
+        public String timestampColor = "Gray";
+        public boolean timestampItalics = true;
+        public boolean timestampBold = false;
+        public boolean timestampBrackets = true;
+        public boolean twelveHourClock = true;
+        public boolean showAmPm = false;
+        public boolean showSeconds = false;
+
+        public boolean chatSearch = false;
+        public boolean searchExpanded = false;
+        public String chatSearchKey = "F";
+        public boolean searchOutsideChat = true;
+        public boolean onlyShowMatches = false;
+        public boolean dimOtherMessages = true;
+        public boolean caseSensitiveSearch = false;
+        public boolean searchOperators = true;
+        public String highlightStyle = "Background";
+        public String highlightBgColor = "#66ffff55";
+        public boolean overrideButtonColor = false;
+        public boolean searchOverrideBtnExpanded = false;
+        public String searchButtonColor = "#80000000";
+
+        public boolean commandAliases = false;
+        public boolean aliasesExpanded = false;
+
+        public boolean chatTabs = false;
+        public boolean tabsExpanded = false;
+        public boolean rememberLastTab = true;
+        public boolean showCurrentTabOutsideChat = true;
+        public boolean tabsShowOutsideExpanded = false;
+        public boolean showTabWithoutMessages = false;
+        public boolean switchTabOnCommand = true;
+        public String switchTabKey = "TAB";
+        public boolean switchTabOutsideChat = true;
+        public boolean pmTab = true;
+        public boolean playerPmTabs = true;
+        public boolean customTabs = true;
+
+        public boolean chatPopups = false;
+        public boolean popupsExpanded = false;
+        public String popupPosition = "Top Center";
+        public int maxShownPopups = 5;
+        public String popupSound = "minecraft:random.orb";
+        public boolean overridePopupDuration = true;
+        public boolean popupsOverrideDurationExpanded = false;
+        public int popupSecondsShown = 15;
+        public String popupFirstKey = "Y";
+        public String popupSecondKey = "N";
+        public String popupThirdKey = "NONE";
+        public String popupDismissKey = "X";
+        public boolean hideRequestMessages = false;
+        public boolean hypixelFriendRequests = true;
+        public boolean hypixelPartyInvites = true;
+        public boolean hypixelDuelRequests = true;
+        public boolean hypixelGuildInvites = true;
+        public boolean teleportRequests = true;
+
+        public boolean chatVisible = true;
+        public String toggleChatVisibilityKey = "NONE";
+        public String chatPeekKey = "NONE";
+        public boolean scrollWhilePeeking = false;
+        public float backgroundOpacity = 1.0f;
+        public float inputFieldOpacity = 1.0f;
+
+        public String highlightedNameColor = "Off";
+        public boolean highlightNameBold = false;
+        public boolean highlightNameItalic = false;
+        public boolean highlightNameUnderline = false;
+        public boolean highlightNameStrikethrough = false;
+        public boolean highlightNameObfuscated = false;
+
+        public String profanityFilterLevel = "OFF";
+        public boolean hideFilteredMessages = false;
+
+        public void normalize() {
+            stackTimeframeSec = Math.max(1, Math.min(60, stackTimeframeSec));
+            mentionVolume = Math.max(0, Math.min(100, mentionVolume));
+            minImageSize = Math.max(0, Math.min(100, minImageSize));
+            maxImageSize = Math.max(10, Math.min(100, maxImageSize));
+            smoothChatSpeed = Math.max(1, Math.min(10, smoothChatSpeed));
+            maxShownPopups = Math.max(1, Math.min(10, maxShownPopups));
+            popupSecondsShown = Math.max(3, Math.min(30, popupSecondsShown));
+            backgroundOpacity = Math.max(0.0f, Math.min(1.0f, backgroundOpacity));
+            inputFieldOpacity = Math.max(0.0f, Math.min(1.0f, inputFieldOpacity));
+            if (mentionSound == null || mentionSound.isEmpty()) mentionSound = "minecraft:random.orb";
+            if (copyChatKey == null || copyChatKey.isEmpty()) copyChatKey = "LCONTROL";
+            if (customDomainWhitelist == null) customDomainWhitelist = "";
+            if (timestampColor == null || timestampColor.isEmpty()) timestampColor = "Gray";
+            if (chatSearchKey == null || chatSearchKey.isEmpty()) chatSearchKey = "F";
+            if (highlightStyle == null || (!"Background".equalsIgnoreCase(highlightStyle) && !"Underline".equalsIgnoreCase(highlightStyle) && !"Off".equalsIgnoreCase(highlightStyle))) {
+                highlightStyle = "Background";
+            }
+            if (highlightBgColor == null || highlightBgColor.isEmpty()) highlightBgColor = "#66ffff55";
+            if (searchButtonColor == null || searchButtonColor.isEmpty()) searchButtonColor = "#80000000";
+            if (switchTabKey == null || switchTabKey.isEmpty()) switchTabKey = "TAB";
+            if (popupPosition == null || popupPosition.isEmpty()) popupPosition = "Top Center";
+            if (popupSound == null || popupSound.isEmpty()) popupSound = "minecraft:random.orb";
+            if (popupFirstKey == null || popupFirstKey.isEmpty()) popupFirstKey = "Y";
+            if (popupSecondKey == null || popupSecondKey.isEmpty()) popupSecondKey = "N";
+            if (popupThirdKey == null || popupThirdKey.isEmpty()) popupThirdKey = "NONE";
+            if (popupDismissKey == null || popupDismissKey.isEmpty()) popupDismissKey = "X";
+            if (toggleChatVisibilityKey == null || toggleChatVisibilityKey.isEmpty()) toggleChatVisibilityKey = "NONE";
+            if (chatPeekKey == null || chatPeekKey.isEmpty()) chatPeekKey = "NONE";
+            if (highlightedNameColor == null || highlightedNameColor.isEmpty()) highlightedNameColor = "Off";
+            if (profanityFilterLevel == null || profanityFilterLevel.isEmpty()) profanityFilterLevel = "OFF";
+        }
+    }
+
+    public static class TabEditorConfig {
+        public boolean use1710Design = false;
+        public String tabKeybind = "TAB";
+        public float scale = 1.0f;
+        public boolean lockToVanillaPosition = true;
+
+        public boolean toggleTab = false;
+        public boolean disableHeader = false;
+        public boolean displayPlayerHead = true;
+        public boolean disableFooter = false;
+        public boolean hideHypixelNpc = false;
+
+        public String headerColor = "#80000000";
+        public String footerColor = "#80000000";
+        public String backgroundColor = "#80000000";
+        public boolean usePingColorForRow = false;
+        public String rowColor = "#20ffffff";
+
+        public boolean highlightOwnName = false;
+        public boolean highlightOwnExpanded = false;
+        public String ownNameColor = "#ffff0000";
+        public boolean addShadowForName = true;
+        public boolean moveSelfToTop = false;
+
+        public boolean hidePing = false;
+        public boolean hidePingIfOver500 = true;
+        public boolean displayPingAsNumber = false;
+        public boolean pingNumberExpanded = false;
+        public boolean pingNumberShadow = false;
+        public boolean dynamicPingNumberColor = false;
+        public boolean dynamicPingExpanded = false;
+        public String lowPingColor = "#ff55ff55";
+        public String mediumPingColor = "#ffffff55";
+        public String highPingColor = "#ffff5555";
+        public String extremelyHighPingColor = "#ffaa0000";
+        public String staticPingNumberColor = "#ffffff55";
+
+        public void normalize() {
+            scale = Math.max(0.5f, Math.min(2.5f, scale));
+            if (tabKeybind == null || tabKeybind.isEmpty()) tabKeybind = "TAB";
+            if (headerColor == null || headerColor.isEmpty()) headerColor = "#80000000";
+            if (footerColor == null || footerColor.isEmpty()) footerColor = "#80000000";
+            if (backgroundColor == null || backgroundColor.isEmpty()) backgroundColor = "#80000000";
+            if (rowColor == null || rowColor.isEmpty()) rowColor = "#20ffffff";
+            if (ownNameColor == null || ownNameColor.isEmpty()) ownNameColor = "#ffff0000";
+            if (lowPingColor == null || lowPingColor.isEmpty()) lowPingColor = "#ff55ff55";
+            if (mediumPingColor == null || mediumPingColor.isEmpty()) mediumPingColor = "#ffffff55";
+            if (highPingColor == null || highPingColor.isEmpty()) highPingColor = "#ffff5555";
+            if (extremelyHighPingColor == null || extremelyHighPingColor.isEmpty()) extremelyHighPingColor = "#ffaa0000";
+            if (staticPingNumberColor == null || staticPingNumberColor.isEmpty()) staticPingNumberColor = "#ffffff55";
+        }
+    }
+
+    public static class NametagsConfig {
+        public boolean showOwnNametag = true;
+        public boolean nametagShadow = false;
+        public boolean hideNametagsInF1 = true;
+        public float backgroundOpacity = 0.25f;
+        public boolean hideF5WithPassengers = false;
+        public boolean replaceOwnNametagColor = false;
+        public boolean replaceOwnColorExpanded = false;
+        public String ownNametagColor = "#ffffffff";
+
+        public void normalize() {
+            backgroundOpacity = Math.max(0.0f, Math.min(1.0f, backgroundOpacity));
+            if (ownNametagColor == null || ownNametagColor.isEmpty()) ownNametagColor = "#ffffffff";
+        }
+    }
+
+    public static class ParticleEntry {
+        public float multiplier = 1.0f;
+        public float scale = 1.0f;
+        public boolean hidden = false;
+        public boolean customColor = false;
+        public String color = "#ffffffff";
+        public boolean expanded = false;
+
+        public void normalize() {
+            multiplier = Math.max(0.25f, Math.min(10.0f, multiplier));
+            scale = Math.max(0.25f, Math.min(2.0f, scale));
+            if (color == null || color.isEmpty()) color = "#ffffffff";
+        }
+    }
+
+    public static class ParticleChangerConfig {
+        public boolean hideAllParticles = false;
+        public boolean hideFirstPersonParticles = false;
+        public boolean hideBlockBreakParticles = false;
+        public boolean alwaysEnchantStrikes = false;
+        public ParticleEntry crit = new ParticleEntry();
+        public ParticleEntry sharpness = new ParticleEntry();
+        public ParticleEntry potion = new ParticleEntry();
+        public ParticleEntry flame = new ParticleEntry();
+        public ParticleEntry smoke = new ParticleEntry();
+        public ParticleEntry explosion = new ParticleEntry();
+        public ParticleEntry heart = new ParticleEntry();
+        public ParticleEntry blockBreak = new ParticleEntry();
+
+        public void normalize() {
+            if (crit == null) crit = new ParticleEntry();
+            if (sharpness == null) sharpness = new ParticleEntry();
+            if (potion == null) potion = new ParticleEntry();
+            if (flame == null) flame = new ParticleEntry();
+            if (smoke == null) smoke = new ParticleEntry();
+            if (explosion == null) explosion = new ParticleEntry();
+            if (heart == null) heart = new ParticleEntry();
+            if (blockBreak == null) blockBreak = new ParticleEntry();
+            crit.normalize();
+            sharpness.normalize();
+            potion.normalize();
+            flame.normalize();
+            smoke.normalize();
+            explosion.normalize();
+            heart.normalize();
+            blockBreak.normalize();
+        }
+
+        public void collapseAll() {
+            crit.expanded = false;
+            sharpness.expanded = false;
+            potion.expanded = false;
+            flame.expanded = false;
+            smoke.expanded = false;
+            explosion.expanded = false;
+            heart.expanded = false;
+            blockBreak.expanded = false;
+        }
+    }
+
+    public static class NickHiderConfig {
+        public boolean hideRealName = true;
+        public boolean hideName = false;
+        public String nickname = "You";
+        public boolean hideOthersNames = false;
+        public String customSuffix = "Player";
+        public boolean hideLobbyId = false;
+        public boolean hideOwnSkin = false;
+        public boolean useRealSkin = false;
+        public boolean hideOthersSkins = false;
+
+        public void normalize() {
+            if (nickname == null) nickname = "You";
+            if (customSuffix == null || customSuffix.isEmpty()) customSuffix = "Player";
+        }
+    }
+
+    public static class ClockConfig {
+        public boolean militaryTime = false;
+        public boolean showAmPm = true;
+        public boolean showSeconds = false;
+        public HudStyleConfig style = new HudStyleConfig(true, false);
+
+        public void normalize() {
+            if (style == null) style = new HudStyleConfig(true, false);
+            style.normalize();
+        }
+    }
+
+    public static class MemoryUsageConfig {
+        public boolean colorBasedOnUsage = true;
+        public String lowMemColor = "#ff55ff55";
+        public String medMemColor = "#ffffff55";
+        public String highMemColor = "#ffff5555";
+        public HudStyleConfig style = new HudStyleConfig(true, false);
+
+        public void normalize() {
+            if (style == null) style = new HudStyleConfig(true, false);
+            style.normalize();
+            if (lowMemColor == null || lowMemColor.isEmpty()) lowMemColor = "#ff55ff55";
+            if (medMemColor == null || medMemColor.isEmpty()) medMemColor = "#ffffff55";
+            if (highMemColor == null || highMemColor.isEmpty()) highMemColor = "#ffff5555";
         }
     }
 }

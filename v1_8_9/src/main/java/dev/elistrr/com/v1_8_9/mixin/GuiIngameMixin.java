@@ -42,7 +42,15 @@ public abstract class GuiIngameMixin {
     private static Field fObjectMouseOver;
     private static Field fEntityHit;
     private static Field fInventory;
+    private static Field fMainInv;
     private static Field fArmorArr;
+    private static Method mItemRegId;
+    private static Object itemRegistry;
+    private static Class<?> cItemStack;
+    private static Class<?> cItemClass;
+    private static Class<?> cItemPotion;
+    private static java.lang.reflect.Constructor<?> cStackFromItem;
+    private static java.lang.reflect.Constructor<?> cStackFromItemDmg;
     private static Field fStackSize;
     private static Field fPosX;
     private static Field fPosY;
@@ -188,7 +196,15 @@ public abstract class GuiIngameMixin {
         fObjectMouseOver = mcClass.getField("s");
         fEntityHit = mopClass.getField("d");
         fInventory = playerClass.getField("bi");
+        fMainInv = invClass.getField("a");
         fArmorArr = invClass.getField("b");
+        cItemStack = stackClass;
+        cItemClass = Class.forName("zw");
+        cItemPotion = Class.forName("aai");
+        itemRegistry = cItemClass.getField("e").get(null);
+        mItemRegId = Class.forName("cx").getMethod("c", Object.class);
+        cStackFromItem = stackClass.getConstructor(cItemClass);
+        cStackFromItemDmg = stackClass.getConstructor(cItemClass, int.class, int.class);
         fStackSize = stackClass.getField("b");
         fPosX = entityClass.getField("s");
         fPosY = entityClass.getField("t");
@@ -388,7 +404,28 @@ public abstract class GuiIngameMixin {
         if (player == null || world == null) {
             ModuleSnapshots.SCOREBOARD_LINES.clear();
             ModuleSnapshots.scoreboardTitle = "";
+            dev.elistrr.com.module.runtime.TabEditorState.hasLiveTablist = false;
+            dev.elistrr.com.module.runtime.NickHiderState.clearOthers();
             return;
+        }
+        try {
+            Object selfName = player.getClass().getMethod("e_").invoke(player);
+            if (selfName != null) {
+                dev.elistrr.com.module.runtime.NickHiderState.setLocalPlayerName(selfName.toString());
+            }
+            if (dev.elistrr.com.module.runtime.NickHiderState.isEnabled() && dev.elistrr.com.module.runtime.NickHiderState.cfg().hideOthersNames) {
+                java.util.List<?> pe = (java.util.List<?>) Class.forName("adm").getField("j").get(world);
+                if (pe != null) {
+                    for (int i = 0; i < pe.size(); i++) {
+                        Object p = pe.get(i);
+                        if (p != null && p != player) {
+                            Object pn = p.getClass().getMethod("e_").invoke(p);
+                            if (pn != null) dev.elistrr.com.module.runtime.NickHiderState.registerOtherPlayer(pn.toString());
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
         }
         try {
             Object sb = mWorldScoreboard.invoke(world);
@@ -463,6 +500,67 @@ public abstract class GuiIngameMixin {
             }
         }
         ModuleSnapshots.protectionLevel = protSum;
+
+        if (!dev.elistrr.com.module.runtime.ItemCatalog.isCatalogLoaded()) {
+            try {
+                Object potItem = Class.forName("zy").getField("bz").get(null);
+                if (potItem != null) {
+                    dev.elistrr.com.module.runtime.ItemCatalog.sampleHealingPotionStack = cStackFromItemDmg.newInstance(potItem, Integer.valueOf(1), Integer.valueOf(16421));
+                }
+                int ok = 0;
+                int fail = 0;
+                for (Object itemObj : (Iterable<?>) itemRegistry) {
+                    if (itemObj == null) continue;
+                    try {
+                        Object regKey = mItemRegId.invoke(itemRegistry, itemObj);
+                        String idStr = regKey == null ? "" : regKey.toString();
+                        Object sample = cStackFromItem.newInstance(itemObj);
+                        String disp = String.valueOf(mGetDisplayName.invoke(sample));
+                        if (disp != null && !disp.isEmpty()) {
+                            dev.elistrr.com.module.runtime.ItemCatalog.register(idStr, disp, sample);
+                            ok++;
+                        }
+                    } catch (Throwable ignored) {
+                        fail++;
+                    }
+                }
+                dev.elistrr.com.module.runtime.ItemCatalog.finishCatalogLoad();
+                ComDebug.log("1.8.9 ItemCatalog loaded count=" + dev.elistrr.com.module.runtime.ItemCatalog.CATALOG.size() + " ok=" + ok + " fail=" + fail);
+            } catch (Throwable ex) {
+                ComDebug.log("1.8.9 ItemCatalog load error: " + ex);
+            }
+        }
+        dev.elistrr.com.module.runtime.ItemCatalog.INVENTORY_COUNTS.clear();
+        int potCount = 0;
+        int soupCnt = 0;
+        if (inv != null) {
+            Object[] main = (Object[]) fMainInv.get(inv);
+            if (main != null) {
+                for (int i = 0; i < main.length; i++) {
+                    Object st = main[i];
+                    if (st == null) continue;
+                    int sz = fStackSize.getInt(st);
+                    Object itemObj = mGetStackItem.invoke(st);
+                    if (itemObj == null) continue;
+                    Object regKey = mItemRegId.invoke(itemRegistry, itemObj);
+                    String idStr = regKey == null ? "" : regKey.toString().toLowerCase();
+                    if (!idStr.isEmpty()) {
+                        Integer prev = dev.elistrr.com.module.runtime.ItemCatalog.INVENTORY_COUNTS.get(idStr);
+                        dev.elistrr.com.module.runtime.ItemCatalog.INVENTORY_COUNTS.put(idStr, Integer.valueOf((prev == null ? 0 : prev.intValue()) + sz));
+                    }
+                    if ("minecraft:mushroom_stew".equals(idStr) || "mushroom_stew".equals(idStr)) {
+                        soupCnt += sz;
+                    } else if (cItemPotion.isInstance(itemObj)) {
+                        int meta = ((Integer) mGetDamage.invoke(st)).intValue();
+                        if ((meta & 0x4000) != 0 && ((meta & 0xF) == 5)) {
+                            potCount += sz;
+                        }
+                    }
+                }
+            }
+        }
+        dev.elistrr.com.module.runtime.ItemCatalog.healingPotionCount = potCount;
+        dev.elistrr.com.module.runtime.ItemCatalog.soupCount = soupCnt;
 
         ModuleSnapshots.ItemSlot held = ModuleSnapshots.ARMOR_SLOTS[0];
         int useCount = ((Integer) mGetUseCount.invoke(player)).intValue();

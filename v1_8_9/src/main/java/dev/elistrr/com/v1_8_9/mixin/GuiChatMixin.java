@@ -1,0 +1,193 @@
+package dev.elistrr.com.v1_8_9.mixin;
+
+import dev.elistrr.com.ComRuntime;
+import dev.elistrr.com.config.ModuleConfigs;
+import dev.elistrr.com.module.runtime.ChatState;
+import org.lwjgl.input.Keyboard;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+
+@Mixin(targets = "awv", remap = false)
+public abstract class GuiChatMixin {
+    private static boolean comGcInit = false;
+    private static Field fInput;
+    private static Field fMc;
+    private static Field fWidth;
+    private static Field fHeight;
+    private static Field fFont;
+    private static Field fIngame;
+    private static Method mSetMaxLen;
+    private static Method mIsSingleplayer;
+    private static Method mGetChatGui;
+    private static Method mGetChatComp;
+    private static Method mGetUnformatted;
+    private static Method mDrawRect;
+    private static Method mFrDraw;
+
+    private static void ensureReflect() throws Exception {
+        if (comGcInit) {
+            return;
+        }
+        Class<?> awv = Class.forName("awv");
+        Class<?> axu = Class.forName("axu");
+        Class<?> ave = Class.forName("ave");
+        Class<?> avw = Class.forName("avw");
+        Class<?> avo = Class.forName("avo");
+        Class<?> avt = Class.forName("avt");
+        Class<?> avp = Class.forName("avp");
+        Class<?> avn = Class.forName("avn");
+        Class<?> eu = Class.forName("eu");
+        fInput = awv.getDeclaredField("a");
+        fInput.setAccessible(true);
+        fMc = axu.getDeclaredField("j");
+        fMc.setAccessible(true);
+        fWidth = axu.getField("l");
+        fHeight = axu.getField("m");
+        fFont = ave.getField("k");
+        fIngame = ave.getField("q");
+        mSetMaxLen = avw.getMethod("f", int.class);
+        mIsSingleplayer = ave.getMethod("E");
+        mGetChatGui = avo.getMethod("d");
+        mGetChatComp = avt.getMethod("a", int.class, int.class);
+        mGetUnformatted = eu.getMethod("c");
+        mDrawRect = avp.getMethod("a", int.class, int.class, int.class, int.class, int.class);
+        mFrDraw = avn.getMethod("a", String.class, float.class, float.class, int.class, boolean.class);
+        comGcInit = true;
+    }
+
+    @Inject(method = "b()V", at = @At("RETURN"), remap = false)
+    private void comInitChatLength(CallbackInfo ci) {
+        if (!ChatState.isEnabled()) {
+            return;
+        }
+        try {
+            ensureReflect();
+            ModuleConfigs.ChatConfig c = ChatState.cfg();
+            Object mc = fMc.get(this);
+            Object input = fInput.get(this);
+            if (mc == null || input == null) return;
+            boolean sp = Boolean.TRUE.equals(mIsSingleplayer.invoke(mc));
+            if (sp && c.superLongChat) {
+                mSetMaxLen.invoke(input, Integer.valueOf(2048));
+            } else if (c.modernChatLength) {
+                mSetMaxLen.invoke(input, Integer.valueOf(256));
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @Redirect(
+        method = "a(IIF)V",
+        at = @At(value = "INVOKE", target = "Lawv;a(IIIII)V"),
+        remap = false
+    )
+    private void comRedirectInputBarRect(int left, int top, int right, int bottom, int color) {
+        try {
+            ensureReflect();
+            if (ChatState.isEnabled()) {
+                color = ChatState.getAlphaScaledColor(color, ChatState.cfg().inputFieldOpacity);
+            }
+            mDrawRect.invoke(null, Integer.valueOf(left), Integer.valueOf(top), Integer.valueOf(right), Integer.valueOf(bottom), Integer.valueOf(color));
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @Inject(method = "a(IIF)V", at = @At("RETURN"), remap = false)
+    private void comDrawChatSearchOverlay(int mouseX, int mouseY, float partialTicks, CallbackInfo ci) {
+        if (!ChatState.isEnabled()) return;
+        ModuleConfigs.ChatConfig c = ChatState.cfg();
+        if (!c.chatSearch || !ChatState.searchOpen) return;
+        try {
+            ensureReflect();
+            Object mc = fMc.get(this);
+            Object fr = mc == null ? null : fFont.get(mc);
+            if (fr == null) return;
+            int sh = fHeight.getInt(this);
+            int bx = 2;
+            int by = sh - 28;
+            int bw = 180;
+            int bh = 12;
+            int bg = c.overrideButtonColor ? dev.elistrr.com.module.runtime.HudRenderer.parseArgb(c.searchButtonColor, 0x80000000) : 0xB0000000;
+            mDrawRect.invoke(null, Integer.valueOf(bx), Integer.valueOf(by), Integer.valueOf(bx + bw), Integer.valueOf(by + bh), Integer.valueOf(bg));
+            String shown = ChatState.searchQuery.isEmpty() ? "\u00a77Search chat..." : (ChatState.searchQuery + (ChatState.searchFocused ? "_" : ""));
+            mFrDraw.invoke(fr, shown, Float.valueOf(bx + 3.0f), Float.valueOf(by + 2.0f), Integer.valueOf(0xFFFFFFFF), Boolean.TRUE);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @Inject(method = "a(CI)V", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comChatSearchKeyTyped(char typedChar, int keyCode, CallbackInfo ci) {
+        if (!ChatState.isEnabled()) return;
+        ModuleConfigs.ChatConfig c = ChatState.cfg();
+        if (!c.chatSearch || !ChatState.searchOpen || !ChatState.searchFocused) {
+            return;
+        }
+        if (keyCode == Keyboard.KEY_ESCAPE) {
+            ChatState.searchOpen = false;
+            ChatState.searchFocused = false;
+            ci.cancel();
+            return;
+        }
+        if (keyCode == Keyboard.KEY_RETURN || keyCode == Keyboard.KEY_NUMPADENTER) {
+            ChatState.searchFocused = false;
+            ci.cancel();
+            return;
+        }
+        if (keyCode == Keyboard.KEY_BACK) {
+            if (!ChatState.searchQuery.isEmpty()) {
+                ChatState.searchQuery = ChatState.searchQuery.substring(0, ChatState.searchQuery.length() - 1);
+            }
+            ci.cancel();
+            return;
+        }
+        if (typedChar >= 32 && typedChar <= 126 && ChatState.searchQuery.length() < 64) {
+            ChatState.searchQuery += typedChar;
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "a(III)V", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comChatMouseClicked(int mouseX, int mouseY, int button, CallbackInfo ci) {
+        if (!ChatState.isEnabled()) return;
+        ModuleConfigs.ChatConfig c = ChatState.cfg();
+        try {
+            ensureReflect();
+            if (c.chatSearch && ChatState.searchOpen) {
+                int sh = fHeight.getInt(this);
+                if (mouseX >= 2 && mouseX <= 182 && mouseY >= sh - 28 && mouseY <= sh - 16) {
+                    ChatState.searchFocused = true;
+                    ci.cancel();
+                    return;
+                }
+                ChatState.searchFocused = false;
+            }
+            if (c.copyChat) {
+                boolean rmbCopy = c.rightClickToCopy && button == 1;
+                boolean keyCopy = false;
+                if (button == 0 && c.copyChatKey != null && !"NONE".equalsIgnoreCase(c.copyChatKey)) {
+                    int code = Keyboard.getKeyIndex(c.copyChatKey.toUpperCase());
+                    keyCopy = code > 0 && Keyboard.isKeyDown(code);
+                }
+                if (rmbCopy || keyCopy) {
+                    Object mc = fMc.get(this);
+                    Object ig = mc == null ? null : fIngame.get(mc);
+                    Object chat = ig == null ? null : mGetChatGui.invoke(ig);
+                    if (chat != null) {
+                        Object comp = mGetChatComp.invoke(chat, Integer.valueOf(mouseX), Integer.valueOf(mouseY));
+                        if (comp != null) {
+                            ChatState.copyToClipboard(String.valueOf(mGetUnformatted.invoke(comp)));
+                            ci.cancel();
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+}

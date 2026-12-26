@@ -31,6 +31,7 @@ public final class ComGuiState {
     public static void open(Object screen, View nextView) {
         activeScreen = screen;
         view = nextView;
+        dev.elistrr.com.module.runtime.NickHiderState.setInComGui(view != View.NONE);
         selectedModuleId = null;
         ComHudEditorRenderer.resetInteraction();
         ComModGuiRenderer.resetFocus();
@@ -45,6 +46,7 @@ public final class ComGuiState {
             dev.elistrr.com.ComRuntime.getModuleConfigs().collapseAllExpanded();
         }
         view = nextView;
+        dev.elistrr.com.module.runtime.NickHiderState.setInComGui(view != View.NONE);
         if (nextView != View.MODULE_SETTINGS) {
             selectedModuleId = null;
         }
@@ -60,6 +62,7 @@ public final class ComGuiState {
         dev.elistrr.com.ComRuntime.getModuleConfigs().collapseAllExpanded();
         selectedModuleId = moduleId;
         view = View.MODULE_SETTINGS;
+        dev.elistrr.com.module.runtime.NickHiderState.setInComGui(true);
         ComHudEditorRenderer.resetInteraction();
         ComModGuiRenderer.resetFocus();
     }
@@ -85,6 +88,7 @@ public final class ComGuiState {
         dev.elistrr.com.ComRuntime.getModuleConfigs().collapseAllExpanded();
         activeScreen = null;
         view = View.NONE;
+        dev.elistrr.com.module.runtime.NickHiderState.setInComGui(false);
         selectedModuleId = null;
         ComHudEditorRenderer.resetInteraction();
         ComModGuiRenderer.resetFocus();

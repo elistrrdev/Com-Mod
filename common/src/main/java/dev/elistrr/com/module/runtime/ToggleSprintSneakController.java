@@ -202,7 +202,6 @@ public final class ToggleSprintSneakController {
         boolean active = cfg.toggleFlyBoost ? flyBoostToggled : boostHeld;
         if (active != lastFlyBoostActive) {
             lastFlyBoostActive = active;
-            ComDebug.log("fly_boost active=" + active + " amount=" + cfg.flyBoostAmount);
         }
         return active ? cfg.flyBoostAmount : 1.0f;
     }

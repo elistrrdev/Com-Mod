@@ -185,12 +185,23 @@ public final class ComHudEditorRenderer {
             float ny = resizeBottom ? resizeAnchorY : resizeAnchorY - draggingElement.getRenderH();
             draggingElement.setPosition(nx, ny, scaledW, scaledH);
         } else {
+            String id = draggingElement.getModuleId();
+            if ("tab_editor".equals(id)) {
+                ComRuntime.getModuleConfigs().tabEditor.lockToVanillaPosition = false;
+            } else if ("scoreboard".equals(id)) {
+                ComRuntime.getModuleConfigs().scoreboard.lockToVanillaPosition = false;
+            } else if ("titles".equals(id)) {
+                ComRuntime.getModuleConfigs().titles.lockToVanillaPosition = false;
+            }
             ComRuntime.getHud().moveWithSnap(draggingElement, mouseX - dragOffsetX, mouseY - dragOffsetY, scaledW, scaledH);
         }
     }
 
     public static void mouseReleased() {
         if (draggingElement != null) {
+            dev.elistrr.com.ComDebug.log("HUD moved " + draggingElement.getModuleId()
+                + " nx=" + draggingElement.getNx() + " ny=" + draggingElement.getNy()
+                + " scale=" + draggingElement.getScale());
             ComRuntime.getHud().savePositionsToProfile();
         }
         resetInteraction();
@@ -223,6 +234,18 @@ public final class ComHudEditorRenderer {
             ComRuntime.getModuleConfigs().scoreboard.scale = sc;
         } else if ("titles".equals(id)) {
             ComRuntime.getModuleConfigs().titles.scale = sc;
+        } else if ("tab_editor".equals(id)) {
+            ComRuntime.getModuleConfigs().tabEditor.scale = sc;
+        } else if ("item_counter".equals(id)) {
+            ComRuntime.getModuleConfigs().itemCounter.scale = sc;
+            ComRuntime.getModuleConfigs().itemCounter.style.scale = sc;
+        } else if ("potion_counter".equals(id)) {
+            ComRuntime.getModuleConfigs().potionCounter.scale = sc;
+            ComRuntime.getModuleConfigs().potionCounter.style.scale = sc;
+        } else if ("clock".equals(id)) {
+            ComRuntime.getModuleConfigs().clock.style.scale = sc;
+        } else if ("memory_usage".equals(id)) {
+            ComRuntime.getModuleConfigs().memoryUsage.style.scale = sc;
         }
     }
 

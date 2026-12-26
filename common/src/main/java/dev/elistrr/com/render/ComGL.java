@@ -54,6 +54,16 @@ public final class ComGL {
     private static int iconTitlesTex = -1;
     private static int iconWaypointsTex = -1;
     private static int iconPingTex = -1;
+    private static int iconItemCounterTex = -1;
+    private static int iconPotionCounterTex = -1;
+    private static int iconPackOrganizerTex = -1;
+    private static int iconChatTex = -1;
+    private static int iconTabEditorTex = -1;
+    private static int iconNametagsTex = -1;
+    private static int iconParticleChangerTex = -1;
+    private static int iconNickHiderTex = -1;
+    private static int iconClockTex = -1;
+    private static int iconMemoryUsageTex = -1;
 
     private ComGL() {
     }
@@ -836,6 +846,76 @@ public final class ComGL {
             drawIconTex(iconPingTex, cx, cy, size, argb);
             return;
         }
+        if ("item_counter".equals(moduleId)) {
+            if (iconItemCounterTex <= 0) {
+                iconItemCounterTex = bakeItemCounterTexture();
+            }
+            drawIconTex(iconItemCounterTex, cx, cy, size, argb);
+            return;
+        }
+        if ("potion_counter".equals(moduleId)) {
+            if (iconPotionCounterTex <= 0) {
+                iconPotionCounterTex = bakePotionCounterTexture();
+            }
+            drawIconTex(iconPotionCounterTex, cx, cy, size, argb);
+            return;
+        }
+        if ("pack_organizer".equals(moduleId)) {
+            if (iconPackOrganizerTex <= 0) {
+                iconPackOrganizerTex = bakePackOrganizerTexture();
+            }
+            drawIconTex(iconPackOrganizerTex, cx, cy, size, argb);
+            return;
+        }
+        if ("chat".equals(moduleId)) {
+            if (iconChatTex <= 0) {
+                iconChatTex = bakeChatTexture();
+            }
+            drawIconTex(iconChatTex, cx, cy, size, argb);
+            return;
+        }
+        if ("tab_editor".equals(moduleId)) {
+            if (iconTabEditorTex <= 0) {
+                iconTabEditorTex = bakeTabEditorTexture();
+            }
+            drawIconTex(iconTabEditorTex, cx, cy, size, argb);
+            return;
+        }
+        if ("nametags".equals(moduleId)) {
+            if (iconNametagsTex <= 0) {
+                iconNametagsTex = bakeNametagsTexture();
+            }
+            drawIconTex(iconNametagsTex, cx, cy, size, argb);
+            return;
+        }
+        if ("particle_changer".equals(moduleId)) {
+            if (iconParticleChangerTex <= 0) {
+                iconParticleChangerTex = bakeParticleChangerTexture();
+            }
+            drawIconTex(iconParticleChangerTex, cx, cy, size, argb);
+            return;
+        }
+        if ("nick_hider".equals(moduleId)) {
+            if (iconNickHiderTex <= 0) {
+                iconNickHiderTex = bakeNickHiderTexture();
+            }
+            drawIconTex(iconNickHiderTex, cx, cy, size, argb);
+            return;
+        }
+        if ("clock".equals(moduleId)) {
+            if (iconClockTex <= 0) {
+                iconClockTex = bakeClockTexture();
+            }
+            drawIconTex(iconClockTex, cx, cy, size, argb);
+            return;
+        }
+        if ("memory_usage".equals(moduleId)) {
+            if (iconMemoryUsageTex <= 0) {
+                iconMemoryUsageTex = bakeMemoryUsageTexture();
+            }
+            drawIconTex(iconMemoryUsageTex, cx, cy, size, argb);
+            return;
+        }
         drawModuleBadgeIcon(cx, cy, size * 0.42f, argb);
     }
 
@@ -968,6 +1048,190 @@ public final class ComGL {
         g.fillRoundRect(46, 38, 11, 42, 4, 4);
         g.fillRoundRect(62, 26, 11, 54, 4, 4);
         g.fillRoundRect(78, 14, 10, 66, 4, 4);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeItemCounterTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(5.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawRoundRect(16, 20, 44, 44, 8, 8);
+        g.fillRoundRect(26, 30, 24, 24, 4, 4);
+        g.setColor(new Color(255, 255, 255, 255));
+        g.fillOval(50, 46, 32, 32);
+        g.setComposite(java.awt.AlphaComposite.Clear);
+        g.setStroke(new BasicStroke(5.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawLine(66, 54, 66, 70);
+        g.drawLine(58, 62, 74, 62);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakePotionCounterTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(5.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawRoundRect(28, 14, 20, 9, 4, 4);
+        Path2D.Double flask = new Path2D.Double();
+        flask.moveTo(31, 23);
+        flask.lineTo(31, 38);
+        flask.lineTo(16, 66);
+        flask.quadTo(12, 76, 22, 76);
+        flask.lineTo(54, 76);
+        flask.quadTo(64, 76, 60, 66);
+        flask.lineTo(45, 38);
+        flask.lineTo(45, 23);
+        g.draw(flask);
+        g.fillOval(50, 48, 32, 32);
+        g.setComposite(java.awt.AlphaComposite.Clear);
+        g.setStroke(new BasicStroke(5.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawLine(66, 56, 66, 72);
+        g.drawLine(58, 64, 74, 64);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakePackOrganizerTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        Path2D.Double folder = new Path2D.Double();
+        folder.moveTo(14, 28);
+        folder.lineTo(14, 72);
+        folder.quadTo(14, 78, 20, 78);
+        folder.lineTo(76, 78);
+        folder.quadTo(82, 78, 82, 72);
+        folder.lineTo(82, 34);
+        folder.quadTo(82, 28, 76, 28);
+        folder.lineTo(48, 28);
+        folder.lineTo(41, 18);
+        folder.lineTo(20, 18);
+        folder.quadTo(14, 18, 14, 24);
+        folder.closePath();
+        g.fill(folder);
+        g.setComposite(java.awt.AlphaComposite.Clear);
+        g.fillRoundRect(24, 42, 48, 6, 3, 3);
+        g.fillRoundRect(24, 56, 34, 6, 3, 3);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeChatTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        Path2D.Double bubble = new Path2D.Double();
+        bubble.moveTo(22, 18);
+        bubble.lineTo(74, 18);
+        bubble.quadTo(84, 18, 84, 28);
+        bubble.lineTo(84, 58);
+        bubble.quadTo(84, 68, 74, 68);
+        bubble.lineTo(40, 68);
+        bubble.lineTo(22, 82);
+        bubble.lineTo(24, 68);
+        bubble.lineTo(22, 68);
+        bubble.quadTo(12, 68, 12, 58);
+        bubble.lineTo(12, 28);
+        bubble.quadTo(12, 18, 22, 18);
+        bubble.closePath();
+        g.fill(bubble);
+        g.setComposite(java.awt.AlphaComposite.Clear);
+        g.fillOval(26, 38, 10, 10);
+        g.fillOval(43, 38, 10, 10);
+        g.fillOval(60, 38, 10, 10);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeTabEditorTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(5.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawRoundRect(12, 16, 72, 64, 10, 10);
+        g.fillRoundRect(22, 28, 22, 8, 3, 3);
+        g.fillRoundRect(52, 28, 22, 8, 3, 3);
+        g.fillRoundRect(22, 44, 22, 8, 3, 3);
+        g.fillRoundRect(52, 44, 22, 8, 3, 3);
+        g.fillRoundRect(22, 60, 22, 8, 3, 3);
+        g.fillRoundRect(52, 60, 22, 8, 3, 3);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeNametagsTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(5.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawRoundRect(10, 28, 76, 40, 10, 10);
+        g.fillRoundRect(22, 43, 52, 10, 5, 5);
+        g.fillRoundRect(34, 14, 28, 8, 4, 4);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeParticleChangerTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.fillOval(18, 18, 16, 16);
+        g.fillOval(62, 22, 12, 12);
+        g.fillOval(26, 62, 14, 14);
+        g.fillOval(58, 56, 20, 20);
+        Path2D.Double star = new Path2D.Double();
+        double cx = 48.0, cy = 44.0, r1 = 16.0, r2 = 5.5;
+        for (int i = 0; i < 8; i++) {
+            double r = (i % 2 == 0) ? r1 : r2;
+            double a = Math.toRadians(i * 45.0 - 90.0);
+            if (i == 0) star.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+            else star.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+        }
+        star.closePath();
+        g.fill(star);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeNickHiderTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(6.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawOval(16, 28, 64, 40);
+        g.fillOval(40, 40, 16, 16);
+        g.drawLine(20, 74, 76, 22);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeClockTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(6.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawOval(14, 14, 68, 68);
+        g.drawLine(48, 48, 48, 28);
+        g.drawLine(48, 48, 64, 56);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeMemoryUsageTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(5.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawRoundRect(16, 24, 64, 42, 8, 8);
+        g.fillRoundRect(26, 34, 12, 22, 3, 3);
+        g.fillRoundRect(42, 34, 12, 22, 3, 3);
+        g.fillRoundRect(58, 34, 12, 22, 3, 3);
+        for (int i = 0; i < 4; i++) {
+            g.fillRect(24 + i * 14, 68, 6, 12);
+        }
         g.dispose();
         return uploadRgbaImage(img, true);
     }

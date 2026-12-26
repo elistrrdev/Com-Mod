@@ -1,0 +1,19 @@
+package dev.elistrr.com.v1_8_9.mixin;
+
+import dev.elistrr.com.module.runtime.NickHiderState;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
+
+@Mixin(targets = "avn", remap = false)
+public abstract class FontRendererMixin {
+    @ModifyVariable(method = "a(Ljava/lang/String;FFIZ)I", at = @At("HEAD"), argsOnly = true, remap = false)
+    private String comNickHiderDraw(String text) {
+        return NickHiderState.transformText(text);
+    }
+
+    @ModifyVariable(method = "a(Ljava/lang/String;)I", at = @At("HEAD"), argsOnly = true, remap = false)
+    private String comNickHiderWidth(String text) {
+        return NickHiderState.transformText(text);
+    }
+}

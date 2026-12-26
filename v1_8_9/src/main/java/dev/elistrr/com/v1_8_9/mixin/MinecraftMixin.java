@@ -354,7 +354,17 @@ public abstract class MinecraftMixin {
                 ToggleSprintSneakController.updateKeys(inWorldNoGui, guiOpen, sprintDown, sneakDown, fwdDown);
 
                 ModuleSnapshots.thirdPersonView = fThirdPerson.getInt(gs);
-                ModuleSnapshots.tabListOpen = isKeyBindDown(fKeyPlayerList.get(gs));
+                Object tabKb = fKeyPlayerList.get(gs);
+                int tabCode = tabKb == null ? 0 : fKeyCode.getInt(tabKb);
+                boolean rawTabDown = tabCode > 0 && Keyboard.isKeyDown(tabCode);
+                boolean tabActive = dev.elistrr.com.module.runtime.TabEditorState.updateTabKey(inWorldNoGui, rawTabDown);
+                ModuleSnapshots.tabListOpen = tabActive;
+                if (dev.elistrr.com.module.runtime.TabEditorState.isEnabled() && dev.elistrr.com.module.runtime.TabEditorState.cfg().toggleTab && tabKb != null) {
+                    fKeyPressed.setBoolean(tabKb, tabActive);
+                }
+                Object curScr = fCurrentScreen.get(this);
+                boolean isChatScr = curScr != null && curScr.getClass().getName().equals("awv");
+                dev.elistrr.com.module.runtime.ChatState.updateKeys(inWorldNoGui, isChatScr);
                 boolean nextSmoothCam = ZoomController.applySmoothCameraState(fSmoothCam.getBoolean(gs));
                 if (nextSmoothCam != fSmoothCam.getBoolean(gs)) {
                     fSmoothCam.setBoolean(gs, nextSmoothCam);

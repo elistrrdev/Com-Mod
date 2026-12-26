@@ -27,6 +27,7 @@ public class HudLayoutManager {
         elements.add(new HudElement("coordinates", "Coordinates", new String[]{"(X: 500, Y: 62, Z: 250) N"}, 0.01f, 0.94f, 146.0f, 14.0f));
         elements.add(new HudElement("armor_status", "Armor Status", new String[]{"Diamond Chest", "Diamond Boots"}, 0.85f, 0.72f, 80.0f, 36.0f));
         elements.add(new HudElement("scoreboard", "Scoreboard", new String[]{"Com Client", "Player   0"}, 0.84f, 0.40f, 86.0f, 52.0f));
+        elements.add(new HudElement("tab_editor", "Tab Editor", new String[]{"Steve  18ms", "Alex   24ms"}, 0.28f, 0.02f, 228.0f, 88.0f));
         elements.add(new HudElement("direction_hud", "Direction HUD", new String[]{"| NW  N  NE |"}, 0.42f, 0.02f, 82.0f, 14.0f));
         elements.add(new HudElement("ping", "Ping", new String[]{"[24 ms]"}, 0.90f, 0.02f, 54.0f, 16.0f));
         elements.add(new HudElement("clock", "Clock", new String[]{"12:00"}, 0.91f, 0.08f, 48.0f, 16.0f));
@@ -50,6 +51,7 @@ public class HudLayoutManager {
                 el.clearRenderedBounds();
             }
         }
+        dev.elistrr.com.ComDebug.log("HUD loaded positions count=" + saved.size());
     }
 
     public void savePositionsToProfile() {

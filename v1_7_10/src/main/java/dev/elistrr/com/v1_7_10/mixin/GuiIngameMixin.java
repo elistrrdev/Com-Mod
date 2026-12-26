@@ -35,7 +35,14 @@ public abstract class GuiIngameMixin {
     private static Field fObjectMouseOver;
     private static Field fEntityHit;
     private static Field fInventory;
+    private static Field fMainInv;
     private static Field fArmorArr;
+    private static Object itemRegistry;
+    private static Method mItemRegId;
+    private static Class<?> cItemClass;
+    private static Class<?> cItemPotion;
+    private static Constructor<?> cStackFromItem;
+    private static Constructor<?> cStackFromItemDmg;
     private static Field fStackSize;
     private static Field fPosX;
     private static Field fPosY;
@@ -151,7 +158,14 @@ public abstract class GuiIngameMixin {
         fEntityHit = mopClass.getField("g");
         fFontRenderer = mcClass.getField("l");
         fInventory = playerClass.getField("bm");
+        fMainInv = invClass.getField("a");
         fArmorArr = invClass.getField("b");
+        cItemClass = Class.forName("adb");
+        cItemPotion = Class.forName("adp");
+        itemRegistry = cItemClass.getField("e").get(null);
+        mItemRegId = Class.forName("cw").getMethod("c", Object.class);
+        cStackFromItem = stackClass.getConstructor(cItemClass);
+        cStackFromItemDmg = stackClass.getConstructor(cItemClass, int.class, int.class);
         fStackSize = stackClass.getField("b");
         fPosX = entityClass.getField("s");
         fPosY = entityClass.getField("t");
@@ -317,6 +331,7 @@ public abstract class GuiIngameMixin {
         if (player == null || world == null) {
             ModuleSnapshots.SCOREBOARD_LINES.clear();
             ModuleSnapshots.scoreboardTitle = "";
+            dev.elistrr.com.module.runtime.TabEditorState.hasLiveTablist = false;
             return;
         }
         try {
@@ -330,6 +345,25 @@ public abstract class GuiIngameMixin {
         ModuleSnapshots.posX = fPosX.getDouble(player);
         ModuleSnapshots.posY = fPosY.getDouble(player);
         ModuleSnapshots.posZ = fPosZ.getDouble(player);
+        try {
+            Object selfName = player.getClass().getMethod("b_").invoke(player);
+            if (selfName != null) {
+                dev.elistrr.com.module.runtime.NickHiderState.setLocalPlayerName(selfName.toString());
+            }
+            if (dev.elistrr.com.module.runtime.NickHiderState.isEnabled() && dev.elistrr.com.module.runtime.NickHiderState.cfg().hideOthersNames) {
+                java.util.List<?> pe = (java.util.List<?>) Class.forName("ahb").getField("h").get(world);
+                if (pe != null) {
+                    for (int i = 0; i < pe.size(); i++) {
+                        Object p = pe.get(i);
+                        if (p != null && p != player) {
+                            Object pn = p.getClass().getMethod("b_").invoke(p);
+                            if (pn != null) dev.elistrr.com.module.runtime.NickHiderState.registerOtherPlayer(pn.toString());
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
         ModuleSnapshots.yaw = fYaw.getFloat(player);
         ModuleSnapshots.pitch = fPitch.getFloat(player);
         ModuleSnapshots.playerHealth = ((Float) mGetHealth.invoke(player)).floatValue();
@@ -387,6 +421,67 @@ public abstract class GuiIngameMixin {
             }
         }
         ModuleSnapshots.protectionLevel = protSum;
+
+        if (!dev.elistrr.com.module.runtime.ItemCatalog.isCatalogLoaded()) {
+            try {
+                Object potItem = Class.forName("ade").getField("bn").get(null);
+                if (potItem != null) {
+                    dev.elistrr.com.module.runtime.ItemCatalog.sampleHealingPotionStack = cStackFromItemDmg.newInstance(potItem, Integer.valueOf(1), Integer.valueOf(16421));
+                }
+                int ok = 0;
+                int fail = 0;
+                for (Object itemObj : (Iterable<?>) itemRegistry) {
+                    if (itemObj == null) continue;
+                    try {
+                        Object regKey = mItemRegId.invoke(itemRegistry, itemObj);
+                        String idStr = regKey == null ? "" : regKey.toString();
+                        Object sample = cStackFromItem.newInstance(itemObj);
+                        String disp = String.valueOf(mGetDisplayName.invoke(sample));
+                        if (disp != null && !disp.isEmpty()) {
+                            dev.elistrr.com.module.runtime.ItemCatalog.register(idStr, disp, sample);
+                            ok++;
+                        }
+                    } catch (Throwable ignored) {
+                        fail++;
+                    }
+                }
+                dev.elistrr.com.module.runtime.ItemCatalog.finishCatalogLoad();
+                ComDebug.log("1.7.10 ItemCatalog loaded count=" + dev.elistrr.com.module.runtime.ItemCatalog.CATALOG.size() + " ok=" + ok + " fail=" + fail);
+            } catch (Throwable ex) {
+                ComDebug.log("1.7.10 ItemCatalog load error: " + ex);
+            }
+        }
+        dev.elistrr.com.module.runtime.ItemCatalog.INVENTORY_COUNTS.clear();
+        int potCount = 0;
+        int soupCnt = 0;
+        if (inv != null) {
+            Object[] main = (Object[]) fMainInv.get(inv);
+            if (main != null) {
+                for (int i = 0; i < main.length; i++) {
+                    Object st = main[i];
+                    if (st == null) continue;
+                    int sz = fStackSize.getInt(st);
+                    Object itemObj = mGetStackItem.invoke(st);
+                    if (itemObj == null) continue;
+                    Object regKey = mItemRegId.invoke(itemRegistry, itemObj);
+                    String idStr = regKey == null ? "" : regKey.toString().toLowerCase();
+                    if (!idStr.isEmpty()) {
+                        Integer prev = dev.elistrr.com.module.runtime.ItemCatalog.INVENTORY_COUNTS.get(idStr);
+                        dev.elistrr.com.module.runtime.ItemCatalog.INVENTORY_COUNTS.put(idStr, Integer.valueOf((prev == null ? 0 : prev.intValue()) + sz));
+                    }
+                    if ("minecraft:mushroom_stew".equals(idStr) || "mushroom_stew".equals(idStr)) {
+                        soupCnt += sz;
+                    } else if (cItemPotion.isInstance(itemObj)) {
+                        int meta = ((Integer) mGetDamage.invoke(st)).intValue();
+                        if ((meta & 0x4000) != 0 && ((meta & 0xF) == 5)) {
+                            potCount += sz;
+                        }
+                    }
+                }
+            }
+        }
+        dev.elistrr.com.module.runtime.ItemCatalog.healingPotionCount = potCount;
+        dev.elistrr.com.module.runtime.ItemCatalog.soupCount = soupCnt;
         lastPartialTicks = partialTicks;
         ModuleSnapshots.ItemSlot held = ModuleSnapshots.ARMOR_SLOTS[0];
         int useCount = ((Integer) mGetUseCount.invoke(player)).intValue();
@@ -597,6 +692,22 @@ public abstract class GuiIngameMixin {
         }
     }
 
+    @Redirect(
+        method = "a(FZII)V",
+        at = @At(value = "INVOKE", target = "Lbal;d()Z"),
+        remap = false
+    )
+    private boolean comRedirectTabKey(@Coerce Object kb) {
+        if (dev.elistrr.com.module.runtime.TabEditorState.isEnabled()) {
+            return false;
+        }
+        try {
+            return ((Boolean) Class.forName("bal").getMethod("d").invoke(kb)).booleanValue();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     @Inject(method = "a(FZII)V", at = @At("RETURN"), remap = false)
     private void comRenderHud(float partialTicks, boolean hasScreen, int mouseX, int mouseY, CallbackInfo ci) {
         if (ComGuiState.isAnyOpen()) {
@@ -618,8 +729,111 @@ public abstract class GuiIngameMixin {
             int sw = ((Integer) mGetScaledW.invoke(sr)).intValue();
             int sh = ((Integer) mGetScaledH.invoke(sr)).intValue();
             HudRenderer.renderIngame(sw, sh, dw, dh, hideGui, debugOpen);
+            if (!hideGui && dev.elistrr.com.module.runtime.TabEditorState.isEnabled() && (ModuleSnapshots.tabListOpen || dev.elistrr.com.module.runtime.TabEditorState.toggleTabActive)) {
+                render1710CustomTab(mc, sw, sh);
+            }
         } catch (Throwable ex) {
             ComDebug.log("1.7.10 GuiIngame HUD error: " + ex + " at " + (ex.getStackTrace().length > 0 ? ex.getStackTrace()[0] : "none"));
+        }
+    }
+
+    private void render1710CustomTab(Object mc, int sw, int sh) {
+        try {
+            dev.elistrr.com.config.ModuleConfigs.TabEditorConfig cfg = dev.elistrr.com.module.runtime.TabEditorState.cfg();
+            Object player = fPlayer.get(mc);
+            Object fr = fFontRenderer.get(mc);
+            if (player == null || fr == null) return;
+            Object nh = Class.forName("bjk").getField("a").get(player);
+            if (nh == null) return;
+            java.util.List<?> rawList = (java.util.List<?>) Class.forName("bjb").getField("b").get(nh);
+            int maxPlayers = Class.forName("bjb").getField("c").getInt(nh);
+            String selfName = String.valueOf(Class.forName("yz").getMethod("b_").invoke(player));
+            Field fName = Class.forName("bjl").getField("a");
+            Field fPing = Class.forName("bjl").getField("b");
+
+            java.util.List<Object> list = new java.util.ArrayList<Object>();
+            java.util.List<Object> selfList = new java.util.ArrayList<Object>();
+            if (rawList != null) {
+                for (Object info : rawList) {
+                    if (info == null) continue;
+                    String nm = String.valueOf(fName.get(info));
+                    if (cfg.hideHypixelNpc && dev.elistrr.com.module.runtime.TabEditorState.isHypixelNpc(nm, nm, null)) continue;
+                    if (cfg.moveSelfToTop && nm.equalsIgnoreCase(selfName)) selfList.add(info);
+                    else list.add(info);
+                }
+            }
+            list.addAll(0, selfList);
+            int totalSlots = Math.max(list.size(), Math.min(80, Math.max(1, maxPlayers)));
+            int rows = totalSlots;
+            int cols = 1;
+            while (rows > 20) {
+                cols++;
+                rows = (totalSlots + cols - 1) / cols;
+            }
+            int colW = Math.min(150, 300 / cols);
+            int boxW = cols * colW + 1;
+            int boxH = rows * 9 + 1;
+            float s = cfg.scale;
+            float drawX = (sw - boxW * s) * 0.5f;
+            float drawY = 10.0f;
+            dev.elistrr.com.hud.HudElement el = HudRenderer.findElement("tab_editor");
+            if (el != null) {
+                el.setScale(s);
+                if (!cfg.lockToVanillaPosition) {
+                    drawX = el.getX(sw);
+                    drawY = el.getY(sh);
+                }
+                el.setRenderedBounds(drawX, drawY, boxW * s, boxH * s);
+            }
+            int bgCol = dev.elistrr.com.module.runtime.TabEditorState.parseArgb(cfg.backgroundColor, 0x80000000);
+            int baseRowCol = dev.elistrr.com.module.runtime.TabEditorState.parseArgb(cfg.rowColor, 0x20FFFFFF);
+            GL11.glPushMatrix();
+            try {
+                GL11.glTranslatef(drawX, drawY, 0.0f);
+                GL11.glScalef(s, s, 1.0f);
+                dev.elistrr.com.render.ComGL.drawRect(-1.0f, -1.0f, cols * colW + 1.0f, rows * 9.0f + 1.0f, bgCol);
+                for (int i = 0; i < totalSlots; i++) {
+                    int sx = (i % cols) * colW;
+                    int sy = (i / cols) * 9;
+                    Object info = i < list.size() ? list.get(i) : null;
+                    int ping = info == null ? 0 : fPing.getInt(info);
+                    String nm = info == null ? "" : String.valueOf(fName.get(info));
+                    boolean isSelf = info != null && nm.equalsIgnoreCase(selfName);
+                    int rCol;
+                    if (isSelf && cfg.highlightOwnName) {
+                        int ownC = dev.elistrr.com.module.runtime.TabEditorState.parseArgb(cfg.ownNameColor, 0x66FF0000);
+                        int oa = (ownC >>> 24) & 0xFF;
+                        rCol = oa > 200 ? ((0x66 << 24) | (ownC & 0x00FFFFFF)) : ownC;
+                    } else if (info != null && cfg.usePingColorForRow) {
+                        rCol = dev.elistrr.com.module.runtime.TabEditorState.getPingRowTint(ping);
+                    } else {
+                        rCol = baseRowCol;
+                    }
+                    dev.elistrr.com.render.ComGL.drawRect(sx, sy, colW - 1.0f, 8.0f, rCol);
+                    if (info == null) continue;
+                    int nameCol = (isSelf && cfg.highlightOwnName) ? (dev.elistrr.com.module.runtime.TabEditorState.parseArgb(cfg.ownNameColor, 0xFFFF0000) | 0xFF000000) : 0xFFFFFFFF;
+                    GL11.glEnable(GL11.GL_TEXTURE_2D);
+                    GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+                    mFrDraw.invoke(fr, nm, Integer.valueOf(sx), Integer.valueOf(sy), Integer.valueOf(nameCol), Boolean.valueOf(cfg.addShadowForName));
+                    if (!cfg.hidePing && (!cfg.hidePingIfOver500 || ping <= 500)) {
+                        if (cfg.displayPingAsNumber) {
+                            String pStr = String.valueOf(Math.max(0, ping));
+                            int pw = ((Integer) mFrWidth.invoke(fr, pStr)).intValue();
+                            mFrDraw.invoke(fr, pStr, Integer.valueOf(sx + colW - pw - 2), Integer.valueOf(sy), Integer.valueOf(dev.elistrr.com.module.runtime.TabEditorState.getPingColor(ping)), Boolean.valueOf(cfg.pingNumberShadow));
+                        } else {
+                            int bars = ping < 0 ? 0 : (ping < 150 ? 5 : (ping < 300 ? 4 : (ping < 600 ? 3 : (ping < 1000 ? 2 : 1))));
+                            for (int b = 0; b < 5; b++) {
+                                float bh = 1.5f + b * 1.1f;
+                                dev.elistrr.com.render.ComGL.drawRect(sx + colW - 11.5f + b * 1.9f, sy + 7.2f - bh, 1.3f, bh, b < bars ? 0xFF42E342 : 0xFF555555);
+                            }
+                        }
+                    }
+                }
+            } finally {
+                GL11.glPopMatrix();
+            }
+        } catch (Throwable ex) {
+            ComDebug.log("1.7.10 tab editor error: " + ex);
         }
     }
 }

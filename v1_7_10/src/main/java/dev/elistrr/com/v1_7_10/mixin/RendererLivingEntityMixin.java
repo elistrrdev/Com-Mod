@@ -1,13 +1,52 @@
 package dev.elistrr.com.v1_7_10.mixin;
 
 import dev.elistrr.com.module.runtime.HitColorState;
+import dev.elistrr.com.module.runtime.NametagsState;
 import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Coerce;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 
 @Mixin(targets = "boh", remap = false)
 public abstract class RendererLivingEntityMixin {
+    private static Method mMcGet;
+    private static Field fMcPlayer;
+    private static Field fRiddenBy;
+    private static Method mGuiEnabled;
+
+    @Inject(method = "b(Lsv;)Z", at = @At("RETURN"), cancellable = true, remap = false)
+    private void comNametagsCanRenderOwn(@Coerce Object entity, CallbackInfoReturnable<Boolean> cir) {
+        if (!NametagsState.isEnabled()) {
+            return;
+        }
+        try {
+            if (mMcGet == null) {
+                Class<?> bao = Class.forName("bao");
+                mMcGet = bao.getMethod("B");
+                fMcPlayer = bao.getField("h");
+                mGuiEnabled = bao.getMethod("w");
+                fRiddenBy = Class.forName("sa").getField("l");
+            }
+            if (!Boolean.TRUE.equals(mGuiEnabled.invoke(null)) && NametagsState.shouldHideInF1()) {
+                cir.setReturnValue(Boolean.FALSE);
+                return;
+            }
+            Object mc = mMcGet.invoke(null);
+            if (mc != null && entity == fMcPlayer.get(mc) && !Boolean.TRUE.equals(cir.getReturnValue())) {
+                boolean hasPassenger = fRiddenBy.get(entity) != null;
+                if (NametagsState.shouldShowOwnNametag(hasPassenger)) {
+                    cir.setReturnValue(Boolean.TRUE);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
     @Redirect(
         method = "a(Lsv;DDDFF)V",
         at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL11;glColor4f(FFFF)V"),

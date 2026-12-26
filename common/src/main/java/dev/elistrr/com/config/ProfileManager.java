@@ -187,11 +187,15 @@ public class ProfileManager {
             } else {
                 loaded.moduleConfigs.normalize();
             }
+            if (loaded.hudPositions == null) {
+                loaded.hudPositions = new LinkedHashMap<String, ProfileData.HudPos>();
+            }
             synchronized (this) {
                 profiles.add(loaded);
                 activeIndex = profiles.size() - 1;
                 saveDefaultStore();
             }
+            dev.elistrr.com.ComRuntime.getHud().loadPositionsFromProfile();
             return loaded;
         }
     }

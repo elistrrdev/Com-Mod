@@ -103,6 +103,25 @@ public abstract class GuiScreenMixin {
     @Inject(method = "a(CI)V", at = @At("HEAD"), cancellable = true, remap = false)
     private void comKeyTyped(char typedChar, int keyCode, CallbackInfo ci) {
         if (!ComGuiState.isActive(this)) {
+            if (dev.elistrr.com.module.runtime.PackOrganizerState.isEnabled() && dev.elistrr.com.module.runtime.PackOrganizerState.searchFocused) {
+                if (keyCode == Keyboard.KEY_ESCAPE || keyCode == Keyboard.KEY_RETURN || keyCode == Keyboard.KEY_NUMPADENTER) {
+                    dev.elistrr.com.module.runtime.PackOrganizerState.searchFocused = false;
+                } else if (keyCode == Keyboard.KEY_BACK) {
+                    String q = dev.elistrr.com.module.runtime.PackOrganizerState.searchQuery;
+                    if (!q.isEmpty()) {
+                        dev.elistrr.com.module.runtime.PackOrganizerState.searchQuery = q.substring(0, q.length() - 1);
+                        if (dev.elistrr.com.module.runtime.PackOrganizerState.onSearchChanged != null) {
+                            dev.elistrr.com.module.runtime.PackOrganizerState.onSearchChanged.run();
+                        }
+                    }
+                } else if (typedChar >= 32 && typedChar <= 126 && dev.elistrr.com.module.runtime.PackOrganizerState.searchQuery.length() < 48) {
+                    dev.elistrr.com.module.runtime.PackOrganizerState.searchQuery += typedChar;
+                    if (dev.elistrr.com.module.runtime.PackOrganizerState.onSearchChanged != null) {
+                        dev.elistrr.com.module.runtime.PackOrganizerState.onSearchChanged.run();
+                    }
+                }
+                ci.cancel();
+            }
             return;
         }
         try {
@@ -112,6 +131,11 @@ public abstract class GuiScreenMixin {
                 return;
             }
             int modKey = Keyboard.getKeyIndex(ComRuntime.getProfiles().getActiveProfile().settings.keyModMenu);
+            if (ComGuiState.getView() == ComGuiState.View.HUD_EDITOR && (keyCode == Keyboard.KEY_RSHIFT || (modKey > 0 && keyCode == modKey))) {
+                ComGuiState.setView(ComGuiState.View.MODS);
+                ci.cancel();
+                return;
+            }
             if (ComGuiState.shouldCloseOnKey(keyCode, modKey)) {
                 Object mc = fMc.get(this);
                 ComGuiState.close();
