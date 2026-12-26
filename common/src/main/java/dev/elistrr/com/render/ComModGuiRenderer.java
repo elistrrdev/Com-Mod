@@ -384,6 +384,13 @@ public final class ComModGuiRenderer {
     }
 
     public static boolean mouseClicked(int scaledW, int scaledH, int displayW, int displayH, int rawMouseX, int rawMouseY, int button) {
+        if (button == 1 && ComGuiState.getView() == ComGuiState.View.MODULE_SETTINGS && "crosshair".equals(ComGuiState.getSelectedModuleId())) {
+            VirtualSpace vs = computeSpace(scaledW, scaledH, displayW, displayH);
+            int mouseX = Math.round(rawMouseX * vs.mxScale);
+            int mouseY = Math.round(rawMouseY * vs.myScale);
+            Panel p = computePanel(vs.vw, vs.vh);
+            return ComModuleSettingsRenderer.mouseClicked("crosshair", p.contentX, p.contentY, p.contentW, p.contentH, mouseX, mouseY, 1);
+        }
         if (button != 0) {
             return false;
         }
@@ -556,7 +563,7 @@ public final class ComModGuiRenderer {
     private static boolean clickModuleSettings(Panel p, int mx, int my) {
         String id = ComGuiState.getSelectedModuleId();
         if (id != null && ComModuleSettingsRenderer.isSupported(id)) {
-            return ComModuleSettingsRenderer.mouseClicked(id, p.contentX, p.contentY, p.contentW, p.contentH, mx, my);
+            return ComModuleSettingsRenderer.mouseClicked(id, p.contentX, p.contentY, p.contentW, p.contentH, mx, my, 0);
         }
         float px = p.contentX;
         float py = p.contentY;

@@ -701,7 +701,10 @@ public final class ComSettingsRenderer {
         dev.elistrr.com.config.ModuleConfigs.HudStyleConfig[] styles = {
             mc.fps.style,
             mc.cps.style,
-            mc.toggleSprintSneak.style
+            mc.toggleSprintSneak.style,
+            mc.armorStatus.style,
+            mc.coordinates.style,
+            mc.dayCounter.style
         };
         for (dev.elistrr.com.config.ModuleConfigs.HudStyleConfig st : styles) {
             if ("globalTextColor".equals(id)) {

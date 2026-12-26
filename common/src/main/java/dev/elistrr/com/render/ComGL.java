@@ -40,6 +40,11 @@ public final class ComGL {
     private static int iconCpsTex = -1;
     private static int iconSprintTex = -1;
     private static int iconZoomTex = -1;
+    private static int iconArmorTex = -1;
+    private static int iconKeyStrokesTex = -1;
+    private static int iconCoordsTex = -1;
+    private static int iconDayCounterTex = -1;
+    private static int iconCrosshairTex = -1;
 
     private ComGL() {
     }
@@ -715,6 +720,41 @@ public final class ComGL {
             drawIconTex(iconZoomTex, cx, cy, size, argb);
             return;
         }
+        if ("armor_status".equals(moduleId)) {
+            if (iconArmorTex <= 0) {
+                iconArmorTex = bakeArmorTexture();
+            }
+            drawIconTex(iconArmorTex, cx, cy, size, argb);
+            return;
+        }
+        if ("key_strokes".equals(moduleId)) {
+            if (iconKeyStrokesTex <= 0) {
+                iconKeyStrokesTex = bakeKeyStrokesTexture();
+            }
+            drawIconTex(iconKeyStrokesTex, cx, cy, size, argb);
+            return;
+        }
+        if ("coordinates".equals(moduleId)) {
+            if (iconCoordsTex <= 0) {
+                iconCoordsTex = bakeCoordsTexture();
+            }
+            drawIconTex(iconCoordsTex, cx, cy, size, argb);
+            return;
+        }
+        if ("day_counter".equals(moduleId)) {
+            if (iconDayCounterTex <= 0) {
+                iconDayCounterTex = bakeDayCounterTexture();
+            }
+            drawIconTex(iconDayCounterTex, cx, cy, size, argb);
+            return;
+        }
+        if ("crosshair".equals(moduleId)) {
+            if (iconCrosshairTex <= 0) {
+                iconCrosshairTex = bakeCrosshairTexture();
+            }
+            drawIconTex(iconCrosshairTex, cx, cy, size, argb);
+            return;
+        }
         drawModuleBadgeIcon(cx, cy, size * 0.42f, argb);
     }
 
@@ -866,6 +906,87 @@ public final class ComGL {
         g.draw(new Ellipse2D.Double(18, 16, 44, 44));
         g.setStroke(new BasicStroke(11.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         g.drawLine(58, 56, 78, 76);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeArmorTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        Path2D.Double sh = new Path2D.Double();
+        sh.moveTo(48, 12);
+        sh.lineTo(80, 24);
+        sh.lineTo(76, 52);
+        sh.quadTo(72, 74, 48, 86);
+        sh.quadTo(24, 74, 20, 52);
+        sh.lineTo(16, 24);
+        sh.closePath();
+        g.setStroke(new BasicStroke(7.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(sh);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeKeyStrokesTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(5.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawRoundRect(36, 20, 24, 24, 5, 5);
+        g.drawRoundRect(10, 52, 24, 24, 5, 5);
+        g.drawRoundRect(36, 52, 24, 24, 5, 5);
+        g.drawRoundRect(62, 52, 24, 24, 5, 5);
+        g.fillRoundRect(42, 26, 12, 12, 3, 3);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeCoordsTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(6.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawLine(48, 52, 48, 16);
+        g.drawLine(48, 16, 39, 27);
+        g.drawLine(48, 16, 57, 27);
+        g.drawLine(48, 52, 20, 72);
+        g.drawLine(20, 72, 23, 59);
+        g.drawLine(20, 72, 33, 73);
+        g.drawLine(48, 52, 76, 72);
+        g.drawLine(76, 72, 73, 59);
+        g.drawLine(76, 72, 63, 73);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeDayCounterTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(6.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawLine(14, 64, 82, 64);
+        g.draw(new Arc2D.Double(28, 44, 40, 40, 0.0, 180.0, Arc2D.OPEN));
+        g.drawLine(48, 18, 48, 30);
+        g.drawLine(26, 28, 34, 36);
+        g.drawLine(70, 28, 62, 36);
+        g.drawLine(16, 46, 25, 48);
+        g.drawLine(80, 46, 71, 48);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeCrosshairTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(7.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(new Ellipse2D.Double(22, 22, 52, 52));
+        g.drawLine(48, 10, 48, 28);
+        g.drawLine(48, 68, 48, 86);
+        g.drawLine(10, 48, 28, 48);
+        g.drawLine(68, 48, 86, 48);
+        g.fill(new Ellipse2D.Double(44, 44, 8, 8));
         g.dispose();
         return uploadRgbaImage(img, true);
     }

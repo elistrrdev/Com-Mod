@@ -199,6 +199,15 @@ public final class ComHudEditorRenderer {
             ComRuntime.getModuleConfigs().cps.style.scale = sc;
         } else if ("toggle_sneak_sprint".equals(id)) {
             ComRuntime.getModuleConfigs().toggleSprintSneak.style.scale = sc;
+        } else if ("armor_status".equals(id)) {
+            ComRuntime.getModuleConfigs().armorStatus.scale = sc;
+        } else if ("key_strokes".equals(id)) {
+            ComRuntime.getModuleConfigs().keyStrokes.scale = sc;
+        } else if ("coordinates".equals(id)) {
+            ComRuntime.getModuleConfigs().coordinates.scale = sc;
+            ComRuntime.getModuleConfigs().coordinates.style.scale = sc;
+        } else if ("day_counter".equals(id)) {
+            ComRuntime.getModuleConfigs().dayCounter.style.scale = sc;
         }
     }
 
