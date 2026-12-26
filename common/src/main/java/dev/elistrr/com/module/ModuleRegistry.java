@@ -13,11 +13,11 @@ public final class ModuleRegistry {
         addImpl("cps", "CPS", "Displays your clicking speed on the HUD.", ModuleCategory.HUD);
         addImpl("toggle_sneak_sprint", "Toggle Sprint/Sneak", "Make the sprinting and sneaking keys toggleable instead of needing to be held down.", ModuleCategory.MECHANIC);
         addImpl("zoom", "Zoom", "Allows you to smoothly zoom in and out.", ModuleCategory.MECHANIC);
-        add("armor_status", "Armor Status", "Show equipped armor durability.", ModuleCategory.HUD);
-        add("key_strokes", "Key Strokes", "Show pressed movement and mouse keys.", ModuleCategory.HUD);
-        add("coordinates", "Coordinates", "Display current XYZ coordinates.", ModuleCategory.HUD);
-        add("day_counter", "Day Counter", "Show current world day.", ModuleCategory.HUD);
-        add("crosshair", "Crosshair", "Customize your crosshair.", ModuleCategory.MECHANIC);
+        addImpl("armor_status", "Armor Status", "Displays information about the armor you have equipped and the item you are holding on the HUD.", ModuleCategory.HUD);
+        addImpl("key_strokes", "Key Strokes", "Displays when your movement, mouse or space bar is pressed.", ModuleCategory.HUD);
+        addImpl("coordinates", "Coordinates", "Displays your coordinates on the HUD.", ModuleCategory.HUD);
+        addImpl("day_counter", "Day Counter", "View the number of Minecraft Days you have played in a world.", ModuleCategory.HUD);
+        addImpl("crosshair", "Crosshair", "Replace the default Minecraft crosshair with a customizable crosshair.", ModuleCategory.MECHANIC);
         add("potion_effects", "Potion Effects", "Show active status effects.", ModuleCategory.HUD);
         add("direction_hud", "Direction HUD", "Display facing direction compass.", ModuleCategory.HUD);
         add("hit_color", "Hit Color", "Customize entity damage flash color.", ModuleCategory.MECHANIC);

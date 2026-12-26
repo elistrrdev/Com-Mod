@@ -3,6 +3,7 @@ package dev.elistrr.com.v1_8_9.mixin;
 import dev.elistrr.com.ComDebug;
 import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.module.runtime.CpsTracker;
+import dev.elistrr.com.module.runtime.ModuleSnapshots;
 import dev.elistrr.com.module.runtime.ToggleSprintSneakController;
 import dev.elistrr.com.module.runtime.Visuals17State;
 import dev.elistrr.com.module.runtime.ZoomController;
@@ -38,7 +39,12 @@ public abstract class MinecraftMixin {
     private static Field fKeySprint;
     private static Field fKeySneak;
     private static Field fKeyForward;
+    private static Field fKeyLeft;
+    private static Field fKeyBack;
+    private static Field fKeyRight;
+    private static Field fKeyJump;
     private static Field fKeyAttack;
+    private static Field fKeyCode;
     private static Field fKeyPressed;
     private static Method mDisplayGui;
     private static Method mResize;
@@ -76,7 +82,13 @@ public abstract class MinecraftMixin {
         fKeySprint = gsClass.getField("ae");
         fKeySneak = gsClass.getField("ad");
         fKeyForward = gsClass.getField("Y");
+        fKeyLeft = gsClass.getField("Z");
+        fKeyBack = gsClass.getField("aa");
+        fKeyRight = gsClass.getField("ab");
+        fKeyJump = gsClass.getField("ac");
         fKeyAttack = gsClass.getField("ai");
+        fKeyCode = kbClass.getDeclaredField("g");
+        fKeyCode.setAccessible(true);
         fKeyPressed = kbClass.getDeclaredField("h");
         fKeyPressed.setAccessible(true);
         mDisplayGui = mcClass.getMethod("a", guiScreen);
@@ -222,6 +234,21 @@ public abstract class MinecraftMixin {
                 boolean fwdDown = isKeyBindDown(fKeyForward.get(gs));
                 ToggleSprintSneakController.updateKeys(inWorldNoGui, guiOpen, sprintDown, sneakDown, fwdDown);
 
+                ModuleSnapshots.keyW = fwdDown;
+                ModuleSnapshots.keyA = isKeyBindDown(fKeyLeft.get(gs));
+                ModuleSnapshots.keyS = isKeyBindDown(fKeyBack.get(gs));
+                ModuleSnapshots.keyD = isKeyBindDown(fKeyRight.get(gs));
+                ModuleSnapshots.keySpace = isKeyBindDown(fKeyJump.get(gs));
+                ModuleSnapshots.keyLmb = lmbDown;
+                ModuleSnapshots.keyRmb = rmbDown;
+                ModuleSnapshots.labelW = keyLabel(fKeyForward.get(gs), "W");
+                ModuleSnapshots.labelA = keyLabel(fKeyLeft.get(gs), "A");
+                ModuleSnapshots.labelS = keyLabel(fKeyBack.get(gs), "S");
+                ModuleSnapshots.labelD = keyLabel(fKeyRight.get(gs), "D");
+                ModuleSnapshots.updateMouseTracker(Mouse.getDX(), Mouse.getDY(), guiOpen);
+                ModuleSnapshots.updateKeyFades();
+                ModuleSnapshots.checkCopyCoordsKey(inWorldNoGui);
+
                 if (inWorldNoGui && Visuals17State.alwaysSwing()) {
                     Object player = fPlayer.get(this);
                     if (player != null && isKeyBindDown(fKeyAttack.get(gs)) && Boolean.TRUE.equals(mIsUsingItem.invoke(player))) {
@@ -252,6 +279,17 @@ public abstract class MinecraftMixin {
             return false;
         }
         return fKeyPressed.getBoolean(kb);
+    }
+
+    private static String keyLabel(Object kb, String fallback) {
+        if (kb == null) return fallback;
+        try {
+            int code = fKeyCode.getInt(kb);
+            String n = Keyboard.getKeyName(code);
+            return (n == null || n.isEmpty()) ? fallback : n;
+        } catch (Throwable ignored) {
+            return fallback;
+        }
     }
 
     @Inject(method = "q()V", at = @At("HEAD"), cancellable = true, remap = false)

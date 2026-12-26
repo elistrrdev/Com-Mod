@@ -7,6 +7,7 @@ import dev.elistrr.com.config.ModuleConfigs;
 import dev.elistrr.com.hud.HudElement;
 import dev.elistrr.com.module.ModuleMeta;
 import dev.elistrr.com.module.ModuleRegistry;
+import dev.elistrr.com.module.runtime.CrosshairRenderer;
 import dev.elistrr.com.module.runtime.HudRenderer;
 import org.lwjgl.input.Keyboard;
 
@@ -22,6 +23,11 @@ public final class ComModuleSettingsRenderer {
         COLOR,
         KEYBIND,
         TEXT_INPUT,
+        SELECTOR,
+        CROSSHAIR_PREVIEW,
+        CROSSHAIR_TABS,
+        CROSSHAIR_PRESETS,
+        CROSSHAIR_GRID,
         NOTE
     }
 
@@ -120,7 +126,12 @@ public final class ComModuleSettingsRenderer {
             || "fps".equals(id)
             || "cps".equals(id)
             || "toggle_sneak_sprint".equals(id)
-            || "zoom".equals(id);
+            || "zoom".equals(id)
+            || "armor_status".equals(id)
+            || "key_strokes".equals(id)
+            || "coordinates".equals(id)
+            || "day_counter".equals(id)
+            || "crosshair".equals(id);
     }
 
     public static void handleWheel(int wheel) {
@@ -154,7 +165,8 @@ public final class ComModuleSettingsRenderer {
         ComGL.drawResetIcon(resetBtnX + 7.0f, py + 8.0f, 3.8f, hoverResetMod ? 0xFFFFFFFF : 0xFFB8C0CE);
 
         float hudBtnX = resetBtnX;
-        boolean hasHud = "fps".equals(moduleId) || "cps".equals(moduleId) || "toggle_sneak_sprint".equals(moduleId);
+        boolean hasHud = "fps".equals(moduleId) || "cps".equals(moduleId) || "toggle_sneak_sprint".equals(moduleId)
+            || "armor_status".equals(moduleId) || "key_strokes".equals(moduleId) || "coordinates".equals(moduleId) || "day_counter".equals(moduleId);
         if (hasHud) {
             hudBtnX = resetBtnX - 16.0f;
             boolean hoverMove = hit(mx, my, hudBtnX, py + 1.0f, 14.0f, 14.0f);
@@ -224,7 +236,27 @@ public final class ComModuleSettingsRenderer {
         }
     }
 
-    public static boolean mouseClicked(String moduleId, float px, float py, float pw, float ph, int mx, int my) {
+    public static boolean mouseClicked(String moduleId, float px, float py, float pw, float ph, int mx, int my, int button) {
+        if (button == 1) {
+            float listY = py + 31.0f;
+            float listH = Math.max(20.0f, ph - 31.0f);
+            if (!hit(mx, my, px, listY, pw, listH)) return false;
+            float innerW = pw - 6.0f;
+            List<Row> rows = buildFilteredRows(moduleId);
+            float curY = listY - scrollY;
+            for (int i = 0; i < rows.size(); i++) {
+                Row row = rows.get(i);
+                float rh = rowHeight(row.type);
+                if (my >= curY && my <= curY + rh && row.type == RowType.CROSSHAIR_GRID) {
+                    if (clickCrosshairGrid(row, px, curY, innerW, mx, my, true)) {
+                        ComRuntime.getProfiles().saveDefaultStore();
+                        return true;
+                    }
+                }
+                curY += rh + ROW_GAP;
+            }
+            return false;
+        }
         if (hit(mx, my, px, py, 16.0f, 16.0f)) {
             commitPendingEdits();
             resetFocus();
@@ -243,7 +275,8 @@ public final class ComModuleSettingsRenderer {
         }
 
         float hudBtnX = resetBtnX;
-        boolean hasHud = "fps".equals(moduleId) || "cps".equals(moduleId) || "toggle_sneak_sprint".equals(moduleId);
+        boolean hasHud = "fps".equals(moduleId) || "cps".equals(moduleId) || "toggle_sneak_sprint".equals(moduleId)
+            || "armor_status".equals(moduleId) || "key_strokes".equals(moduleId) || "coordinates".equals(moduleId) || "day_counter".equals(moduleId);
         if (hasHud) {
             hudBtnX = resetBtnX - 16.0f;
             if (hit(mx, my, hudBtnX, py + 1.0f, 14.0f, 14.0f)) {
@@ -643,6 +676,67 @@ public final class ComModuleSettingsRenderer {
             return;
         }
 
+        if (row.type == RowType.SELECTOR) {
+            boolean modified = row.defaultStr != null && !row.defaultStr.equalsIgnoreCase(row.strGet.get());
+            float rightReserve = modified ? 14.0f : 0.0f;
+            float selW = 104.0f;
+            float selX = x + w - selW - rightReserve;
+            ComFont.medium().drawString(row.label, x + 1.0f, y + 3.2f, 6.8f, 0xFFE3E8F0);
+            boolean hoverL = inClip && hit(mx, my, selX, y + 1.5f, 14.0f, 12.0f);
+            boolean hoverR = inClip && hit(mx, my, selX + selW - 14.0f, y + 1.5f, 14.0f, 12.0f);
+            ComGL.drawChevron(selX + 6.0f, y + 7.5f, 2.5f, false, hoverL ? 0xFFFFFFFF : ComConstants.COLOR_ACCENT_LIGHT);
+            ComGL.drawChevron(selX + selW - 6.0f, y + 7.5f, 2.5f, true, hoverR ? 0xFFFFFFFF : ComConstants.COLOR_ACCENT_LIGHT);
+            ComFont.medium().drawCenteredString(truncateByPx(row.strGet.get(), selW - 24.0f, 6.4f), selX + selW * 0.5f, y + 3.7f, 6.4f, 0xFFFFFFFF);
+            if (modified) {
+                float rx = x + w - 6.0f;
+                float ry = y + h * 0.5f;
+                boolean hoverReset = inClip && hit(mx, my, rx - 5.5f, ry - 5.5f, 11.0f, 11.0f);
+                ComGL.drawResetIcon(rx, ry, 3.4f, hoverReset ? 0xFFFFFFFF : 0xFFB0B8C5);
+            }
+            return;
+        }
+
+        if (row.type == RowType.CROSSHAIR_PREVIEW) {
+            drawCrosshairPreview(row.crossStyle, x, y, w, h, mx, my, inClip);
+            return;
+        }
+
+        if (row.type == RowType.CROSSHAIR_TABS) {
+            String[] tabs = {"SIMPLE", "PRESETS", "CUSTOM"};
+            float gap = 4.0f;
+            float tw = (w - gap * 2.0f) / 3.0f;
+            for (int i = 0; i < 3; i++) {
+                float tx = x + i * (tw + gap);
+                boolean active = row.crossStyle.tab == i;
+                boolean hov = inClip && hit(mx, my, tx, y + 1.0f, tw, h - 2.0f);
+                ComGL.drawRoundedRect(tx, y + 1.0f, tw, h - 2.0f, 2.5f, active ? 0xFF474E5A : (hov ? 0xCC353B45 : 0x8020242B));
+                ComGL.drawRoundedOutline(tx, y + 1.0f, tw, h - 2.0f, 2.5f, 0.7f, active ? 0xAAFFFFFF : 0x26FFFFFF);
+                ComFont.semibold().drawCenteredString(tabs[i], tx + tw * 0.5f, y + 4.0f, 6.2f, active ? 0xFFFFFFFF : 0xFFB8C0CE);
+            }
+            return;
+        }
+
+        if (row.type == RowType.CROSSHAIR_PRESETS) {
+            int count = CrosshairRenderer.getPresetCount();
+            float gap = 3.0f;
+            float tileS = Math.min(20.0f, (w - gap * (count - 1)) / count);
+            float startX = x + (w - (count * tileS + (count - 1) * gap)) * 0.5f;
+            for (int i = 0; i < count; i++) {
+                float tx = startX + i * (tileS + gap);
+                boolean active = row.crossStyle.presetIndex == i;
+                boolean hov = inClip && hit(mx, my, tx, y + 1.0f, tileS, tileS);
+                ComGL.drawRoundedRect(tx, y + 1.0f, tileS, tileS, 2.0f, active ? 0xCC3A475E : (hov ? 0xAA2F343D : 0x801C2026));
+                ComGL.drawRoundedOutline(tx, y + 1.0f, tileS, tileS, 2.0f, 0.7f, active ? ComConstants.COLOR_ACCENT : 0x2AFFFFFF);
+                CrosshairRenderer.renderPreset(i, tx + tileS * 0.5f, y + 1.0f + tileS * 0.5f, 1.0f, 0xFFFFFFFF, false, 0.0f, 0);
+            }
+            return;
+        }
+
+        if (row.type == RowType.CROSSHAIR_GRID) {
+            drawCrosshairGrid(row.crossStyle, x, y, w, h, mx, my, inClip);
+            return;
+        }
+
         if (row.type == RowType.TEXT_INPUT) {
             float boxW = 92.0f;
             float boxX = x + w - boxW;
@@ -787,6 +881,72 @@ public final class ComModuleSettingsRenderer {
             }
             return false;
         }
+        if (row.type == RowType.SELECTOR) {
+            boolean modified = row.defaultStr != null && !row.defaultStr.equalsIgnoreCase(row.strGet.get());
+            if (modified) {
+                float rx = x + w - 6.0f;
+                float ry = y + h * 0.5f;
+                if (hit(mx, my, rx - 5.5f, ry - 5.5f, 11.0f, 11.0f)) {
+                    row.strSet.set(row.defaultStr);
+                    ComDebug.log("module " + moduleId + " option '" + row.label + "' reset -> " + row.defaultStr);
+                    return true;
+                }
+            }
+            float rightReserve = modified ? 14.0f : 0.0f;
+            float selW = 104.0f;
+            float selX = x + w - selW - rightReserve;
+            if (hit(mx, my, selX, y, selW * 0.5f, h)) {
+                cycleSelector(row.options, row.strGet, row.strSet, -1, moduleId, row.label);
+                return true;
+            }
+            if (hit(mx, my, selX + selW * 0.5f, y, selW * 0.5f, h)) {
+                cycleSelector(row.options, row.strGet, row.strSet, 1, moduleId, row.label);
+                return true;
+            }
+            return false;
+        }
+        if (row.type == RowType.CROSSHAIR_PREVIEW) {
+            float mainW = w * 0.72f;
+            float thumbX = x + mainW + 3.0f;
+            float thumbW = w - mainW - 3.0f;
+            float thumbH = (h - 3.0f) / 4.0f;
+            for (int i = 0; i < 4; i++) {
+                if (hit(mx, my, thumbX, y + 1.5f + i * thumbH, thumbW, thumbH)) {
+                    row.crossStyle.previewScene = i;
+                    return true;
+                }
+            }
+            return false;
+        }
+        if (row.type == RowType.CROSSHAIR_TABS) {
+            float gap = 4.0f;
+            float tw = (w - gap * 2.0f) / 3.0f;
+            for (int i = 0; i < 3; i++) {
+                if (hit(mx, my, x + i * (tw + gap), y, tw, h)) {
+                    row.crossStyle.tab = i;
+                    ComDebug.log("crosshair tab -> " + i);
+                    return true;
+                }
+            }
+            return false;
+        }
+        if (row.type == RowType.CROSSHAIR_PRESETS) {
+            int count = CrosshairRenderer.getPresetCount();
+            float gap = 3.0f;
+            float tileS = Math.min(20.0f, (w - gap * (count - 1)) / count);
+            float startX = x + (w - (count * tileS + (count - 1) * gap)) * 0.5f;
+            for (int i = 0; i < count; i++) {
+                if (hit(mx, my, startX + i * (tileS + gap), y + 1.0f, tileS, tileS)) {
+                    row.crossStyle.presetIndex = i;
+                    ComDebug.log("crosshair preset -> " + i);
+                    return true;
+                }
+            }
+            return false;
+        }
+        if (row.type == RowType.CROSSHAIR_GRID) {
+            return clickCrosshairGrid(row, x, y, w, mx, my, false);
+        }
         if (row.type == RowType.TEXT_INPUT) {
             float boxW = 92.0f;
             float boxX = x + w - boxW;
@@ -868,6 +1028,20 @@ public final class ComModuleSettingsRenderer {
             syncScaleToHud("toggle_sneak_sprint", mc.toggleSprintSneak.style.scale);
         } else if ("zoom".equals(moduleId)) {
             mc.zoom = new ModuleConfigs.ZoomConfig();
+        } else if ("armor_status".equals(moduleId)) {
+            mc.armorStatus = new ModuleConfigs.ArmorStatusConfig();
+            syncScaleToHud("armor_status", mc.armorStatus.scale);
+        } else if ("key_strokes".equals(moduleId)) {
+            mc.keyStrokes = new ModuleConfigs.KeyStrokesConfig();
+            syncScaleToHud("key_strokes", mc.keyStrokes.scale);
+        } else if ("coordinates".equals(moduleId)) {
+            mc.coordinates = new ModuleConfigs.CoordinatesConfig();
+            syncScaleToHud("coordinates", mc.coordinates.scale);
+        } else if ("day_counter".equals(moduleId)) {
+            mc.dayCounter = new ModuleConfigs.DayCounterConfig();
+            syncScaleToHud("day_counter", mc.dayCounter.style.scale);
+        } else if ("crosshair".equals(moduleId)) {
+            mc.crosshair = new ModuleConfigs.CrosshairConfig();
         }
     }
 
@@ -920,6 +1094,16 @@ public final class ComModuleSettingsRenderer {
             buildToggleSprintSneakRows(r, mc.toggleSprintSneak);
         } else if ("zoom".equals(moduleId)) {
             buildZoomRows(r, mc.zoom);
+        } else if ("armor_status".equals(moduleId)) {
+            buildArmorStatusRows(r, mc.armorStatus);
+        } else if ("key_strokes".equals(moduleId)) {
+            buildKeyStrokesRows(r, mc.keyStrokes);
+        } else if ("coordinates".equals(moduleId)) {
+            buildCoordinatesRows(r, mc.coordinates);
+        } else if ("day_counter".equals(moduleId)) {
+            buildDayCounterRows(r, mc.dayCounter);
+        } else if ("crosshair".equals(moduleId)) {
+            buildCrosshairRows(r, mc.crosshair);
         }
         return r;
     }
@@ -1274,13 +1458,403 @@ public final class ComModuleSettingsRenderer {
     }
 
     private static float rowHeight(RowType t) {
-        if (t == RowType.SECTION) {
-            return ROW_SECTION_H;
-        }
-        if (t == RowType.NOTE) {
-            return ROW_NOTE_H;
-        }
+        if (t == RowType.SECTION) return ROW_SECTION_H;
+        if (t == RowType.NOTE) return ROW_NOTE_H;
+        if (t == RowType.CROSSHAIR_PREVIEW) return 56.0f;
+        if (t == RowType.CROSSHAIR_PRESETS) return 23.0f;
+        if (t == RowType.CROSSHAIR_GRID) return 96.0f;
         return ROW_ITEM_H;
+    }
+
+    private static void cycleSelector(String[] options, StrGet get, StrSet set, int delta, String moduleId, String label) {
+        String cur = get.get();
+        int idx = 0;
+        for (int i = 0; i < options.length; i++) {
+            if (options[i].equalsIgnoreCase(cur)) {
+                idx = i;
+                break;
+            }
+        }
+        String next = options[(idx + delta + options.length) % options.length];
+        set.set(next);
+        ComDebug.log("module " + moduleId + " option '" + label + "' -> " + next);
+    }
+
+    private static void drawCrosshairPreview(ModuleConfigs.CrosshairStyle st, float x, float y, float w, float h, int mx, int my, boolean inClip) {
+        int[] sceneColors = {0xFF5D7A42, 0xFF3A2B20, 0xFF472022, 0xFFD9D6A5};
+        float mainW = w * 0.72f;
+        ComGL.drawRoundedRect(x, y + 1.5f, mainW, h - 3.0f, 2.5f, sceneColors[Math.max(0, Math.min(3, st.previewScene))]);
+        ComGL.drawRoundedOutline(x, y + 1.5f, mainW, h - 3.0f, 2.5f, 0.7f, 0x40FFFFFF);
+        CrosshairRenderer.renderStyle(st, x + mainW * 0.5f, y + h * 0.5f, 1.35f, false);
+
+        float thumbX = x + mainW + 3.0f;
+        float thumbW = w - mainW - 3.0f;
+        float thumbH = (h - 3.0f) / 4.0f;
+        for (int i = 0; i < 4; i++) {
+            float ty = y + 1.5f + i * thumbH;
+            ComGL.drawRect(thumbX, ty, thumbW, thumbH - 1.0f, sceneColors[i]);
+            if (st.previewScene == i) {
+                ComGL.drawRoundedOutline(thumbX, ty, thumbW, thumbH - 1.0f, 0.0f, 1.1f, 0xFFF5C542);
+            }
+        }
+    }
+
+    private static void drawCrosshairGrid(ModuleConfigs.CrosshairStyle st, float x, float y, float w, float h, int mx, int my, boolean inClip) {
+        float gridS = 84.0f;
+        float gx = x + w - gridS - 4.0f;
+        float gy = y + (h - gridS) * 0.5f;
+        float cell = gridS / 15.0f;
+
+        ComFont.bold().drawString("CUSTOM EDITOR", x + 2.0f, y + 6.0f, 6.2f, 0xFFD0D6E0);
+        ComFont.regular().drawString("LMB: Draw pixel", x + 2.0f, y + 18.0f, 5.9f, 0xFF9EA6B5);
+        ComFont.regular().drawString("RMB: Erase pixel", x + 2.0f, y + 28.0f, 5.9f, 0xFF9EA6B5);
+
+        float btnX = x + 2.0f;
+        float btnY = y + 44.0f;
+        float btnW = 54.0f;
+        float btnH = 13.0f;
+        boolean hovClr = inClip && hit(mx, my, btnX, btnY, btnW, btnH);
+        ComGL.drawRoundedRect(btnX, btnY, btnW, btnH, 2.5f, hovClr ? 0xCC4A5260 : 0x902C313A);
+        ComGL.drawRoundedOutline(btnX, btnY, btnW, btnH, 2.5f, 0.7f, 0x36FFFFFF);
+        ComFont.semibold().drawCenteredString("CLEAR", btnX + btnW * 0.5f, btnY + 3.2f, 6.0f, 0xFFFFFFFF);
+
+        float rstY = btnY + 17.0f;
+        boolean hovRst = inClip && hit(mx, my, btnX, rstY, btnW, btnH);
+        ComGL.drawRoundedRect(btnX, rstY, btnW, btnH, 2.5f, hovRst ? 0xCC4A5260 : 0x902C313A);
+        ComGL.drawRoundedOutline(btnX, rstY, btnW, btnH, 2.5f, 0.7f, 0x36FFFFFF);
+        ComFont.semibold().drawCenteredString("DEFAULT +", btnX + btnW * 0.5f, rstY + 3.2f, 6.0f, 0xFFFFFFFF);
+
+        ComGL.drawRect(gx, gy, gridS, gridS, 0xFF1A1E24);
+        String g = st.customGrid;
+        int col = HudRenderer.parseArgb(st.color, 0xFFFFFFFF);
+        for (int r = 0; r < 15; r++) {
+            for (int c = 0; c < 15; c++) {
+                float cx = gx + c * cell;
+                float cy = gy + r * cell;
+                if (g.charAt(r * 15 + c) == '1') {
+                    ComGL.drawRect(cx + 0.35f, cy + 0.35f, cell - 0.7f, cell - 0.7f, col);
+                } else {
+                    ComGL.drawRect(cx + 0.35f, cy + 0.35f, cell - 0.7f, cell - 0.7f, (r == 7 || c == 7) ? 0x354B5566 : 0x202D3440);
+                }
+            }
+        }
+        ComGL.drawRoundedOutline(gx, gy, gridS, gridS, 0.0f, 0.7f, 0x44FFFFFF);
+    }
+
+    private static boolean clickCrosshairGrid(Row row, float x, float y, float w, int mx, int my, boolean erase) {
+        ModuleConfigs.CrosshairStyle st = row.crossStyle;
+        if (!erase) {
+            float btnX = x + 2.0f;
+            float btnY = y + 44.0f;
+            if (hit(mx, my, btnX, btnY, 54.0f, 13.0f)) {
+                char[] empty = new char[225];
+                for (int i = 0; i < 225; i++) empty[i] = '0';
+                st.customGrid = new String(empty);
+                ComDebug.log("crosshair custom grid cleared");
+                return true;
+            }
+            if (hit(mx, my, btnX, btnY + 17.0f, 54.0f, 13.0f)) {
+                st.customGrid = ModuleConfigs.CrosshairStyle.defaultCrossGrid();
+                ComDebug.log("crosshair custom grid reset to default +");
+                return true;
+            }
+        }
+        float gridS = 84.0f;
+        float gx = x + w - gridS - 4.0f;
+        float gy = y + (96.0f - gridS) * 0.5f;
+        if (!hit(mx, my, gx, gy, gridS, gridS)) return false;
+        int col = Math.max(0, Math.min(14, (int) (((mx - gx) / gridS) * 15.0f)));
+        int rw = Math.max(0, Math.min(14, (int) (((my - gy) / gridS) * 15.0f)));
+        char[] arr = st.customGrid.toCharArray();
+        arr[rw * 15 + col] = erase ? '0' : '1';
+        st.customGrid = new String(arr);
+        return true;
+    }
+
+    private static void buildArmorStatusRows(List<Row> r, final ModuleConfigs.ArmorStatusConfig c) {
+        r.add(Row.section("GENERAL", 0));
+        r.add(Row.togglePairExp(
+            "Protection", false, new BoolGet() { public boolean get() { return c.protection; } }, new BoolSet() { public void set(boolean v) { c.protection = v; } },
+            true, new BoolGet() { public boolean get() { return c.protectionExpanded; } }, new BoolSet() { public void set(boolean v) { c.protectionExpanded = v; } },
+            "Armor Bars", false, new BoolGet() { public boolean get() { return c.armorBars; } }, new BoolSet() { public void set(boolean v) { c.armorBars = v; } },
+            true, new BoolGet() { public boolean get() { return c.armorBarsExpanded; } }, new BoolSet() { public void set(boolean v) { c.armorBarsExpanded = v; } },
+            0
+        ));
+        if (c.protectionExpanded) {
+            r.add(Row.floatSlider("as_pScale", "Scale", 0.5f, 3.0f, 1.0f, new FloatGet() { public float get() { return c.protectionScale; } }, new FloatSet() { public void set(float v) { c.protectionScale = v; } }, 1));
+            r.add(Row.toggleSingle("Only Show In Inventory", false, new BoolGet() { public boolean get() { return c.onlyShowInInventory; } }, new BoolSet() { public void set(boolean v) { c.onlyShowInInventory = v; } }, 1));
+            r.add(Row.togglePair("Text Shadow", false, new BoolGet() { public boolean get() { return c.protectionShadow; } }, new BoolSet() { public void set(boolean v) { c.protectionShadow = v; } },
+                "Show Background", false, new BoolGet() { public boolean get() { return c.protectionBg; } }, new BoolSet() { public void set(boolean v) { c.protectionBg = v; } }, 1));
+            r.add(Row.color("as_pCol", "Text Color", "#ffffffff", new StrGet() { public String get() { return c.protectionTextColor; } }, new StrSet() { public void set(String v) { c.protectionTextColor = v; } }, 1));
+        }
+        if (c.armorBarsExpanded) {
+            r.add(Row.togglePair("Smart Armor Colors", false, new BoolGet() { public boolean get() { return c.smartArmorColors; } }, new BoolSet() { public void set(boolean v) { c.smartArmorColors = v; } },
+                "Show Glint", false, new BoolGet() { public boolean get() { return c.showGlint; } }, new BoolSet() { public void set(boolean v) { c.showGlint = v; } }, 1));
+            r.add(Row.toggleSingle("Low Durability Indicator", false, new BoolGet() { public boolean get() { return c.lowDurabilityIndicator; } }, new BoolSet() { public void set(boolean v) { c.lowDurabilityIndicator = v; } }, 1));
+        }
+        r.add(Row.section("HUD OPTIONS", 0));
+        r.add(Row.togglePair("Show Held Item", false, new BoolGet() { public boolean get() { return c.showHeldItem; } }, new BoolSet() { public void set(boolean v) { c.showHeldItem = v; } },
+            "Show Helmet", false, new BoolGet() { public boolean get() { return c.showHelmet; } }, new BoolSet() { public void set(boolean v) { c.showHelmet = v; } }, 0));
+        r.add(Row.togglePair("Show Chestplate", false, new BoolGet() { public boolean get() { return c.showChestplate; } }, new BoolSet() { public void set(boolean v) { c.showChestplate = v; } },
+            "Show Leggings", false, new BoolGet() { public boolean get() { return c.showLeggings; } }, new BoolSet() { public void set(boolean v) { c.showLeggings = v; } }, 0));
+        r.add(Row.toggleSingle("Show Boots", false, new BoolGet() { public boolean get() { return c.showBoots; } }, new BoolSet() { public void set(boolean v) { c.showBoots = v; } }, 0));
+        r.add(Row.toggleSingle("Move Armor Pieces Individually", false, new BoolGet() { public boolean get() { return c.movePiecesIndividually; } }, new BoolSet() { public void set(boolean v) { c.movePiecesIndividually = v; } }, 0));
+        r.add(Row.toggleSingle("Vanilla Mode", false, new BoolGet() { public boolean get() { return c.vanillaMode; } }, new BoolSet() { public void set(boolean v) { c.vanillaMode = v; } }, 0));
+        r.add(Row.selector("as_listMode", "List Mode", new String[]{"Vertical", "Horizontal"}, "Vertical",
+            new StrGet() { public String get() { return c.listMode; } }, new StrSet() { public void set(String v) { c.listMode = v; } }, 0));
+        r.add(Row.togglePair("Item Name", false, new BoolGet() { public boolean get() { return c.itemName; } }, new BoolSet() { public void set(boolean v) { c.itemName = v; } },
+            "Item Count", false, new BoolGet() { public boolean get() { return c.itemCount; } }, new BoolSet() { public void set(boolean v) { c.itemCount = v; } }, 0));
+        r.add(Row.togglePair("Show While Typing", false, new BoolGet() { public boolean get() { return c.showWhileTyping; } }, new BoolSet() { public void set(boolean v) { c.showWhileTyping = v; } },
+            "Text Shadow", false, new BoolGet() { public boolean get() { return c.textShadow; } }, new BoolSet() { public void set(boolean v) { c.textShadow = v; } }, 0));
+        r.add(Row.toggleSingleExp("Show Background", false, new BoolGet() { public boolean get() { return c.style.showBackground; } }, new BoolSet() { public void set(boolean v) { c.style.showBackground = v; } },
+            false, new BoolGet() { public boolean get() { return c.style.bgExpanded; } }, new BoolSet() { public void set(boolean v) { c.style.bgExpanded = v; } }, 0));
+        if (c.style.bgExpanded) appendBackgroundRows(r, "as", c.style, 1);
+        r.add(Row.floatSlider("as_scale", "Scale", 0.5f, 3.0f, 1.0f,
+            new FloatGet() { public float get() { return c.scale; } }, new FloatSet() { public void set(float v) { c.scale = v; syncScaleToHud("armor_status", v); } }, 0));
+
+        r.add(Row.section("DAMAGE OPTIONS", 0));
+        r.add(Row.selector("as_dmgType", "Damage Display Type", new String[]{"Value", "Percent", "None"}, "Value",
+            new StrGet() { public String get() { return c.damageDisplayType; } }, new StrSet() { public void set(String v) { c.damageDisplayType = v; } }, 0));
+        r.add(Row.selector("as_dmgPos", "Damage Position", new String[]{"Auto", "Top", "Bottom", "Right", "Left"}, "Auto",
+            new StrGet() { public String get() { return c.damagePosition; } }, new StrSet() { public void set(String v) { c.damagePosition = v; } }, 0));
+        r.add(Row.togglePair("Show Durability Bar", false, new BoolGet() { public boolean get() { return c.showDurabilityBar; } }, new BoolSet() { public void set(boolean v) { c.showDurabilityBar = v; } },
+            "Show Item Damage", false, new BoolGet() { public boolean get() { return c.showItemDamage; } }, new BoolSet() { public void set(boolean v) { c.showItemDamage = v; } }, 0));
+        r.add(Row.togglePair("Show Armor Damage", false, new BoolGet() { public boolean get() { return c.showArmorDamage; } }, new BoolSet() { public void set(boolean v) { c.showArmorDamage = v; } },
+            "Show Max Damage", false, new BoolGet() { public boolean get() { return c.showMaxDamage; } }, new BoolSet() { public void set(boolean v) { c.showMaxDamage = v; } }, 0));
+        r.add(Row.toggleSingle("Hide Unbreakable Damage", false, new BoolGet() { public boolean get() { return c.hideUnbreakableDamage; } }, new BoolSet() { public void set(boolean v) { c.hideUnbreakableDamage = v; } }, 0));
+        r.add(Row.selector("as_alertSound", "Break Alert Sound", new String[]{"None", "random.anvil_break", "random.break", "note.pling", "mob.blaze.hit", "random.orb", "random.pop", "ambient.weather.thunder"}, "None",
+            new StrGet() { public String get() { return c.breakAlertSound; } }, new StrSet() { public void set(String v) { c.breakAlertSound = v; } }, 0));
+        r.add(Row.intSlider("as_alertVol", "Volume", 0, 100, 80,
+            new IntGet() { public int get() { return c.breakAlertVolume; } }, new IntSet() { public void set(int v) { c.breakAlertVolume = v; } }, 0));
+        r.add(Row.toggleSingleExp("Break Alert Subtitle", false, new BoolGet() { public boolean get() { return c.breakAlertSubtitle; } }, new BoolSet() { public void set(boolean v) { c.breakAlertSubtitle = v; } },
+            false, new BoolGet() { public boolean get() { return c.breakAlertSubtitleExpanded; } }, new BoolSet() { public void set(boolean v) { c.breakAlertSubtitleExpanded = v; } }, 0));
+        if (c.breakAlertSubtitleExpanded) {
+            r.add(Row.textInput("as_alertTxt", "Break Alert Text", "Armor Low!", new StrGet() { public String get() { return c.breakAlertText; } }, new StrSet() { public void set(String v) { c.breakAlertText = v; } }, 1));
+            r.add(Row.floatSlider("as_alertDur", "Break Alert Duration", 0.5f, 5.0f, 2.0f, new FloatGet() { public float get() { return c.breakAlertDuration; } }, new FloatSet() { public void set(float v) { c.breakAlertDuration = v; } }, 1));
+            r.add(Row.floatSlider("as_alertScale", "Break Alert Scale", 0.5f, 3.0f, 1.0f, new FloatGet() { public float get() { return c.breakAlertScale; } }, new FloatSet() { public void set(float v) { c.breakAlertScale = v; } }, 1));
+            r.add(Row.color("as_alertCol", "Break Alert Color", "#ffffff55", new StrGet() { public String get() { return c.breakAlertColor; } }, new StrSet() { public void set(String v) { c.breakAlertColor = v; } }, 1));
+        }
+        r.add(Row.section("COLOR", 0));
+        r.add(Row.color("as_cDef", "Default Damage Value", "#ffffffff", new StrGet() { public String get() { return c.defaultDamageColor; } }, new StrSet() { public void set(String v) { c.defaultDamageColor = v; } }, 0));
+        r.add(Row.color("as_cHi", "High Damage Value", "#ff55ff55", new StrGet() { public String get() { return c.highDamageColor; } }, new StrSet() { public void set(String v) { c.highDamageColor = v; } }, 0));
+        r.add(Row.color("as_cMed", "Medium Damage Value", "#ffffff55", new StrGet() { public String get() { return c.mediumDamageColor; } }, new StrSet() { public void set(String v) { c.mediumDamageColor = v; } }, 0));
+        r.add(Row.color("as_cMedL", "Medium Low Damage Value", "#ffffaa00", new StrGet() { public String get() { return c.mediumLowDamageColor; } }, new StrSet() { public void set(String v) { c.mediumLowDamageColor = v; } }, 0));
+        r.add(Row.color("as_cLo", "Low Damage Value", "#ffff5555", new StrGet() { public String get() { return c.lowDamageColor; } }, new StrSet() { public void set(String v) { c.lowDamageColor = v; } }, 0));
+        r.add(Row.color("as_cLowest", "Lowest Damage Value", "#ffaa0000", new StrGet() { public String get() { return c.lowestDamageColor; } }, new StrSet() { public void set(String v) { c.lowestDamageColor = v; } }, 0));
+        r.add(Row.toggleSingle("Static Damage Colors", false, new BoolGet() { public boolean get() { return c.staticDamageColors; } }, new BoolSet() { public void set(boolean v) { c.staticDamageColors = v; } }, 0));
+    }
+
+    private static void buildKeyStrokesRows(List<Row> r, final ModuleConfigs.KeyStrokesConfig c) {
+        r.add(Row.section("GENERAL", 0));
+        r.add(Row.selector("ks_mode", "Mode", new String[]{"Grouped", "Individual"}, "Grouped",
+            new StrGet() { public String get() { return c.mode; } }, new StrSet() { public void set(String v) { c.mode = v; } }, 0));
+        r.add(Row.floatSlider("ks_scale", "Scale", 0.5f, 3.0f, 1.0f,
+            new FloatGet() { public float get() { return c.scale; } }, new FloatSet() { public void set(float v) { c.scale = v; syncScaleToHud("key_strokes", v); } }, 0));
+        r.add(Row.togglePairExp(
+            "Show Clicks", false, new BoolGet() { public boolean get() { return c.showClicks; } }, new BoolSet() { public void set(boolean v) { c.showClicks = v; } },
+            false, new BoolGet() { public boolean get() { return c.showClicksExpanded; } }, new BoolSet() { public void set(boolean v) { c.showClicksExpanded = v; } },
+            "Replace Names With Arrows", false, new BoolGet() { public boolean get() { return c.replaceNamesWithArrows; } }, new BoolSet() { public void set(boolean v) { c.replaceNamesWithArrows = v; } },
+            false, null, null, 0
+        ));
+        if (c.showClicksExpanded) {
+            r.add(Row.togglePair("Show LMB CPS", false, new BoolGet() { public boolean get() { return c.showLmbCps; } }, new BoolSet() { public void set(boolean v) { c.showLmbCps = v; } },
+                "Show RMB CPS", false, new BoolGet() { public boolean get() { return c.showRmbCps; } }, new BoolSet() { public void set(boolean v) { c.showRmbCps = v; } }, 1));
+            r.add(Row.toggleSingle("Show Click Counts Only", false, new BoolGet() { public boolean get() { return c.showClickCountsOnly; } }, new BoolSet() { public void set(boolean v) { c.showClickCountsOnly = v; } }, 1));
+        }
+        r.add(Row.togglePair("Show Movement Keys", false, new BoolGet() { public boolean get() { return c.showMovementKeys; } }, new BoolSet() { public void set(boolean v) { c.showMovementKeys = v; } },
+            "Show Space Bar", false, new BoolGet() { public boolean get() { return c.showSpaceBar; } }, new BoolSet() { public void set(boolean v) { c.showSpaceBar = v; } }, 0));
+        r.add(Row.togglePairExp(
+            "Show Mouse Tracker", false, new BoolGet() { public boolean get() { return c.showMouseTracker; } }, new BoolSet() { public void set(boolean v) { c.showMouseTracker = v; } },
+            false, new BoolGet() { public boolean get() { return c.mouseTrackerExpanded; } }, new BoolSet() { public void set(boolean v) { c.mouseTrackerExpanded = v; } },
+            "Text Shadow", false, new BoolGet() { public boolean get() { return c.textShadow; } }, new BoolSet() { public void set(boolean v) { c.textShadow = v; } },
+            false, null, null, 0
+        ));
+        if (c.mouseTrackerExpanded) {
+            r.add(Row.selector("ks_mtStyle", "Mouse Tracker Style", new String[]{"Compact", "Half", "Full"}, "Compact",
+                new StrGet() { public String get() { return c.mouseTrackerStyle; } }, new StrSet() { public void set(String v) { c.mouseTrackerStyle = v; } }, 1));
+            r.add(Row.color("ks_mtCol", "Mouse Tracker Color", "#ffffffff", new StrGet() { public String get() { return c.mouseTrackerColor; } }, new StrSet() { public void set(String v) { c.mouseTrackerColor = v; } }, 1));
+            r.add(Row.floatSlider("ks_mtDot", "Mouse Tracker Dot Size", 0.5f, 3.0f, 1.0f, new FloatGet() { public float get() { return c.mouseTrackerDotSize; } }, new FloatSet() { public void set(float v) { c.mouseTrackerDotSize = v; } }, 1));
+            r.add(Row.floatSlider("ks_mtSens", "Mouse Tracker Sensitivity", 0.25f, 3.0f, 1.0f, new FloatGet() { public float get() { return c.mouseTrackerSensitivity; } }, new FloatSet() { public void set(float v) { c.mouseTrackerSensitivity = v; } }, 1));
+            r.add(Row.toggleSingle("Track in Menus", false, new BoolGet() { public boolean get() { return c.trackInMenus; } }, new BoolSet() { public void set(boolean v) { c.trackInMenus = v; } }, 1));
+        }
+        r.add(Row.togglePair("Border", false, new BoolGet() { public boolean get() { return c.border; } }, new BoolSet() { public void set(boolean v) { c.border = v; } },
+            "Rounded Corners", false, new BoolGet() { public boolean get() { return c.roundedCorners; } }, new BoolSet() { public void set(boolean v) { c.roundedCorners = v; } }, 0));
+        r.add(Row.toggleSingleExp("Animate", false, new BoolGet() { public boolean get() { return c.animate; } }, new BoolSet() { public void set(boolean v) { c.animate = v; } },
+            false, new BoolGet() { public boolean get() { return c.animateExpanded; } }, new BoolSet() { public void set(boolean v) { c.animateExpanded = v; } }, 0));
+        if (c.animateExpanded) {
+            r.add(Row.selector("ks_animType", "Animation Type", new String[]{"Stacked", "Replace"}, "Stacked", new StrGet() { public String get() { return c.animationType; } }, new StrSet() { public void set(String v) { c.animationType = v; } }, 1));
+            r.add(Row.floatSlider("ks_animDur", "Animation Duration", 0.1f, 2.0f, 0.5f, new FloatGet() { public float get() { return c.animationDuration; } }, new FloatSet() { public void set(float v) { c.animationDuration = v; } }, 1));
+        }
+        r.add(Row.floatSlider("ks_bThick", "Border Thickness", 0.0f, 3.0f, 1.0f, new FloatGet() { public float get() { return c.borderThickness; } }, new FloatSet() { public void set(float v) { c.borderThickness = v; } }, 0));
+        r.add(Row.floatSlider("ks_boxSz", "Box Size", 12.0f, 30.0f, 18.0f, new FloatGet() { public float get() { return c.boxSize; } }, new FloatSet() { public void set(float v) { c.boxSize = v; } }, 0));
+        r.add(Row.color("ks_bCol", "Border Color", "#ffffffff", new StrGet() { public String get() { return c.borderColor; } }, new StrSet() { public void set(String v) { c.borderColor = v; } }, 0));
+        r.add(Row.color("ks_tCol", "Text Color", "#ffffffff", new StrGet() { public String get() { return c.textColor; } }, new StrSet() { public void set(String v) { c.textColor = v; } }, 0));
+        r.add(Row.color("ks_tpCol", "Text Color (Pressed)", "#ff000000", new StrGet() { public String get() { return c.textColorPressed; } }, new StrSet() { public void set(String v) { c.textColorPressed = v; } }, 0));
+        r.add(Row.color("ks_bgCol", "Background Color", "#6f000000", new StrGet() { public String get() { return c.bgColor; } }, new StrSet() { public void set(String v) { c.bgColor = v; } }, 0));
+        r.add(Row.color("ks_bgpCol", "Background Color (Pressed)", "#6fffffff", new StrGet() { public String get() { return c.bgColorPressed; } }, new StrSet() { public void set(String v) { c.bgColorPressed = v; } }, 0));
+        r.add(Row.intSlider("ks_fade", "Key Fade Delay", 0, 300, 75, new IntGet() { public int get() { return c.keyFadeDelay; } }, new IntSet() { public void set(int v) { c.keyFadeDelay = v; } }, 0));
+        r.add(Row.floatSlider("ks_sbThick", "Spacebar Thickness", 0.5f, 2.5f, 1.0f, new FloatGet() { public float get() { return c.spacebarThickness; } }, new FloatSet() { public void set(float v) { c.spacebarThickness = v; } }, 0));
+    }
+
+    private static void buildCoordinatesRows(List<Row> r, final ModuleConfigs.CoordinatesConfig c) {
+        r.add(Row.floatSlider("co_scale", "Scale", 0.5f, 3.0f, 1.0f,
+            new FloatGet() { public float get() { return c.scale; } }, new FloatSet() { public void set(float v) { c.scale = v; c.style.scale = v; syncScaleToHud("coordinates", v); } }, 0));
+        r.add(Row.section("GENERAL", 0));
+        r.add(Row.togglePairExp(
+            "X Coordinate", false, new BoolGet() { public boolean get() { return c.showX; } }, new BoolSet() { public void set(boolean v) { c.showX = v; } },
+            true, new BoolGet() { public boolean get() { return c.xExpanded; } }, new BoolSet() { public void set(boolean v) { c.xExpanded = v; } },
+            "Y Coordinate", false, new BoolGet() { public boolean get() { return c.showY; } }, new BoolSet() { public void set(boolean v) { c.showY = v; } },
+            true, new BoolGet() { public boolean get() { return c.yExpanded; } }, new BoolSet() { public void set(boolean v) { c.yExpanded = v; } }, 0
+        ));
+        if (c.xExpanded) {
+            r.add(Row.toggleSingle("Show Label", false, new BoolGet() { public boolean get() { return c.xShowLabel; } }, new BoolSet() { public void set(boolean v) { c.xShowLabel = v; } }, 1));
+            r.add(Row.color("co_xl", "Label Color", "#ffffffff", new StrGet() { public String get() { return c.xLabelColor; } }, new StrSet() { public void set(String v) { c.xLabelColor = v; } }, 1));
+            r.add(Row.color("co_xt", "Text Color", "#ffffffff", new StrGet() { public String get() { return c.xTextColor; } }, new StrSet() { public void set(String v) { c.xTextColor = v; } }, 1));
+        }
+        if (c.yExpanded) {
+            r.add(Row.toggleSingle("Show Label", false, new BoolGet() { public boolean get() { return c.yShowLabel; } }, new BoolSet() { public void set(boolean v) { c.yShowLabel = v; } }, 1));
+            r.add(Row.color("co_yl", "Label Color", "#ffffffff", new StrGet() { public String get() { return c.yLabelColor; } }, new StrSet() { public void set(String v) { c.yLabelColor = v; } }, 1));
+            r.add(Row.color("co_yt", "Text Color", "#ffffffff", new StrGet() { public String get() { return c.yTextColor; } }, new StrSet() { public void set(String v) { c.yTextColor = v; } }, 1));
+        }
+        r.add(Row.togglePairExp(
+            "Z Coordinate", false, new BoolGet() { public boolean get() { return c.showZ; } }, new BoolSet() { public void set(boolean v) { c.showZ = v; } },
+            true, new BoolGet() { public boolean get() { return c.zExpanded; } }, new BoolSet() { public void set(boolean v) { c.zExpanded = v; } },
+            "C (Active Renderers)", false, new BoolGet() { public boolean get() { return c.showC; } }, new BoolSet() { public void set(boolean v) { c.showC = v; } },
+            true, new BoolGet() { public boolean get() { return c.cExpanded; } }, new BoolSet() { public void set(boolean v) { c.cExpanded = v; } }, 0
+        ));
+        if (c.zExpanded) {
+            r.add(Row.toggleSingle("Show Label", false, new BoolGet() { public boolean get() { return c.zShowLabel; } }, new BoolSet() { public void set(boolean v) { c.zShowLabel = v; } }, 1));
+            r.add(Row.color("co_zl", "Label Color", "#ffffffff", new StrGet() { public String get() { return c.zLabelColor; } }, new StrSet() { public void set(String v) { c.zLabelColor = v; } }, 1));
+            r.add(Row.color("co_zt", "Text Color", "#ffffffff", new StrGet() { public String get() { return c.zTextColor; } }, new StrSet() { public void set(String v) { c.zTextColor = v; } }, 1));
+        }
+        if (c.cExpanded) {
+            r.add(Row.toggleSingle("Show Label", false, new BoolGet() { public boolean get() { return c.cShowLabel; } }, new BoolSet() { public void set(boolean v) { c.cShowLabel = v; } }, 1));
+            r.add(Row.color("co_cl", "Label Color", "#ffffffff", new StrGet() { public String get() { return c.cLabelColor; } }, new StrSet() { public void set(String v) { c.cLabelColor = v; } }, 1));
+            r.add(Row.color("co_ct", "Text Color", "#ffffffff", new StrGet() { public String get() { return c.cTextColor; } }, new StrSet() { public void set(String v) { c.cTextColor = v; } }, 1));
+        }
+        r.add(Row.togglePairExp(
+            "Direction", false, new BoolGet() { public boolean get() { return c.showDirection; } }, new BoolSet() { public void set(boolean v) { c.showDirection = v; } },
+            true, new BoolGet() { public boolean get() { return c.dirExpanded; } }, new BoolSet() { public void set(boolean v) { c.dirExpanded = v; } },
+            "Biome", false, new BoolGet() { public boolean get() { return c.showBiome; } }, new BoolSet() { public void set(boolean v) { c.showBiome = v; } },
+            true, new BoolGet() { public boolean get() { return c.biomeExpanded; } }, new BoolSet() { public void set(boolean v) { c.biomeExpanded = v; } }, 0
+        ));
+        if (c.dirExpanded) {
+            r.add(Row.togglePair("Show Label", false, new BoolGet() { public boolean get() { return c.dirShowLabel; } }, new BoolSet() { public void set(boolean v) { c.dirShowLabel = v; } },
+                "Show Cardinal Direction", false, new BoolGet() { public boolean get() { return c.dirShowCardinal; } }, new BoolSet() { public void set(boolean v) { c.dirShowCardinal = v; } }, 1));
+            r.add(Row.toggleSingle("Show Direction Modification", false, new BoolGet() { public boolean get() { return c.dirShowMod; } }, new BoolSet() { public void set(boolean v) { c.dirShowMod = v; } }, 1));
+            r.add(Row.color("co_dl", "Label Color", "#ffffffff", new StrGet() { public String get() { return c.dirLabelColor; } }, new StrSet() { public void set(String v) { c.dirLabelColor = v; } }, 1));
+            r.add(Row.color("co_dt", "Text Color", "#ffffffff", new StrGet() { public String get() { return c.dirTextColor; } }, new StrSet() { public void set(String v) { c.dirTextColor = v; } }, 1));
+        }
+        if (c.biomeExpanded) {
+            r.add(Row.togglePair("Show Label", false, new BoolGet() { public boolean get() { return c.biomeShowLabel; } }, new BoolSet() { public void set(boolean v) { c.biomeShowLabel = v; } },
+                "Use Preset Biome Colors", false, new BoolGet() { public boolean get() { return c.biomeUsePresetColors; } }, new BoolSet() { public void set(boolean v) { c.biomeUsePresetColors = v; } }, 1));
+            r.add(Row.color("co_bl", "Label Color", "#ffffffff", new StrGet() { public String get() { return c.biomeLabelColor; } }, new StrSet() { public void set(String v) { c.biomeLabelColor = v; } }, 1));
+            r.add(Row.color("co_bt", "Text Color", "#ffffffff", new StrGet() { public String get() { return c.biomeTextColor; } }, new StrSet() { public void set(String v) { c.biomeTextColor = v; } }, 1));
+        }
+        r.add(Row.selector("co_listMode", "List Mode", new String[]{"Horizontal", "Vertical"}, "Horizontal",
+            new StrGet() { public String get() { return c.listMode; } }, new StrSet() { public void set(String v) { c.listMode = v; } }, 0));
+        r.add(Row.togglePair("Text Shadow", false, new BoolGet() { public boolean get() { return c.textShadow; } }, new BoolSet() { public void set(boolean v) { c.textShadow = v; } },
+            "Show While Typing", false, new BoolGet() { public boolean get() { return c.showWhileTyping; } }, new BoolSet() { public void set(boolean v) { c.showWhileTyping = v; } }, 0));
+        r.add(Row.toggleSingleExp("Show Background", false, new BoolGet() { public boolean get() { return c.style.showBackground; } }, new BoolSet() { public void set(boolean v) { c.style.showBackground = v; } },
+            false, new BoolGet() { public boolean get() { return c.style.bgExpanded; } }, new BoolSet() { public void set(boolean v) { c.style.bgExpanded = v; } }, 0));
+        if (c.style.bgExpanded) appendBackgroundRows(r, "co", c.style, 1);
+        r.add(Row.keybind("co_copyKey", "Copy Coords To Clipboard", new StrGet() { public String get() { return c.copyKey; } }, new StrSet() { public void set(String v) { c.copyKey = v; } }, 0));
+        r.add(Row.togglePairExp(
+            "Decimal Coordinates", false, new BoolGet() { public boolean get() { return c.decimalCoords; } }, new BoolSet() { public void set(boolean v) { c.decimalCoords = v; } },
+            false, new BoolGet() { public boolean get() { return c.decimalExpanded; } }, new BoolSet() { public void set(boolean v) { c.decimalExpanded = v; } },
+            "Move each coordinate individually", false, new BoolGet() { public boolean get() { return c.moveIndividually; } }, new BoolSet() { public void set(boolean v) { c.moveIndividually = v; } },
+            false, null, null, 0
+        ));
+        if (c.decimalExpanded) {
+            r.add(Row.intSlider("co_decPl", "Decimal Places", 1, 4, 2, new IntGet() { public int get() { return c.decimalPlaces; } }, new IntSet() { public void set(int v) { c.decimalPlaces = v; } }, 1));
+        }
+        r.add(Row.section("COLOR", 0));
+        r.add(Row.color("co_bgCol", "Background Color", "#6f000000", new StrGet() { public String get() { return c.style.bgColor; } }, new StrSet() { public void set(String v) { c.style.bgColor = v; } }, 0));
+        r.add(Row.color("co_bdCol", "Border Color", "#9f000000", new StrGet() { public String get() { return c.style.borderColor; } }, new StrSet() { public void set(String v) { c.style.borderColor = v; } }, 0));
+    }
+
+    private static void buildDayCounterRows(List<Row> r, final ModuleConfigs.DayCounterConfig c) {
+        final ModuleConfigs.HudStyleConfig st = c.style;
+        r.add(Row.floatSlider("dc_scale", "Scale", 0.5f, 3.0f, 1.0f,
+            new FloatGet() { public float get() { return st.scale; } }, new FloatSet() { public void set(float v) { st.scale = v; syncScaleToHud("day_counter", v); } }, 0));
+        r.add(Row.section("SETTINGS", 0));
+        r.add(Row.toggleSingle("Use Day Cycle Time", false, new BoolGet() { public boolean get() { return c.useDayCycleTime; } }, new BoolSet() { public void set(boolean v) { c.useDayCycleTime = v; } }, 0));
+        r.add(Row.section("GENERAL", 0));
+        r.add(Row.togglePairExp(
+            "Text Shadow", false, new BoolGet() { public boolean get() { return st.textShadow; } }, new BoolSet() { public void set(boolean v) { st.textShadow = v; } },
+            false, null, null,
+            "Show Background", false, new BoolGet() { public boolean get() { return st.showBackground; } }, new BoolSet() { public void set(boolean v) { st.showBackground = v; } },
+            false, new BoolGet() { public boolean get() { return st.bgExpanded; } }, new BoolSet() { public void set(boolean v) { st.bgExpanded = v; } }, 0
+        ));
+        if (st.bgExpanded) appendBackgroundRows(r, "dc", st, 1);
+        r.add(Row.section("COLOR", 0));
+        r.add(Row.color("dc_textCol", "Text Color", "#ffffffff", new StrGet() { public String get() { return st.textColor; } }, new StrSet() { public void set(String v) { st.textColor = v; } }, 0));
+    }
+
+    private static void buildCrosshairRows(List<Row> r, final ModuleConfigs.CrosshairConfig c) {
+        r.add(Row.togglePairExp(
+            "Normal Crosshair", false, new BoolGet() { public boolean get() { return c.normalEnabled; } }, new BoolSet() { public void set(boolean v) { c.normalEnabled = v; } },
+            true, new BoolGet() { public boolean get() { return c.normalExpanded; } }, new BoolSet() { public void set(boolean v) { c.normalExpanded = v; } },
+            "Custom Friendly Crosshair", false, new BoolGet() { public boolean get() { return c.friendlyEnabled; } }, new BoolSet() { public void set(boolean v) { c.friendlyEnabled = v; } },
+            true, new BoolGet() { public boolean get() { return c.friendlyExpanded; } }, new BoolSet() { public void set(boolean v) { c.friendlyExpanded = v; } }, 0
+        ));
+        if (c.normalExpanded) {
+            appendCrosshairStyleRows(r, "ch_n", c.normal, 1);
+        }
+        if (c.friendlyExpanded) {
+            appendCrosshairStyleRows(r, "ch_f", c.friendly, 1);
+        }
+        r.add(Row.togglePairExp(
+            "Custom Enemy Crosshair", false, new BoolGet() { public boolean get() { return c.enemyEnabled; } }, new BoolSet() { public void set(boolean v) { c.enemyEnabled = v; } },
+            true, new BoolGet() { public boolean get() { return c.enemyExpanded; } }, new BoolSet() { public void set(boolean v) { c.enemyExpanded = v; } },
+            "Show Crosshair In Third Person", false, new BoolGet() { public boolean get() { return c.showInThirdPerson; } }, new BoolSet() { public void set(boolean v) { c.showInThirdPerson = v; } },
+            false, null, null, 0
+        ));
+        if (c.enemyExpanded) {
+            appendCrosshairStyleRows(r, "ch_e", c.enemy, 1);
+        }
+    }
+
+    private static void appendCrosshairStyleRows(List<Row> r, String p, final ModuleConfigs.CrosshairStyle s, int indent) {
+        r.add(Row.section("PREVIEW", indent));
+        r.add(Row.crosshair(RowType.CROSSHAIR_PREVIEW, s, indent));
+        r.add(Row.section("GENERAL", indent));
+        r.add(Row.crosshair(RowType.CROSSHAIR_TABS, s, indent));
+        if (s.tab == 1) {
+            r.add(Row.crosshair(RowType.CROSSHAIR_PRESETS, s, indent));
+        } else if (s.tab == 2) {
+            r.add(Row.crosshair(RowType.CROSSHAIR_GRID, s, indent));
+        } else {
+            r.add(Row.selector(p + "_shape", "Shape", CrosshairRenderer.SHAPES, "Cross",
+                new StrGet() { public String get() { return s.shape; } }, new StrSet() { public void set(String v) { s.shape = v; } }, indent));
+            r.add(Row.intSlider(p + "_gap", "Gap", 0, 10, 0, new IntGet() { public int get() { return s.gap; } }, new IntSet() { public void set(int v) { s.gap = v; } }, indent));
+            r.add(Row.intSlider(p + "_th", "Thickness", 1, 5, 1, new IntGet() { public int get() { return s.thickness; } }, new IntSet() { public void set(int v) { s.thickness = v; } }, indent));
+            r.add(Row.intSlider(p + "_w", "Width", 1, 16, 4, new IntGet() { public int get() { return s.width; } }, new IntSet() { public void set(int v) { s.width = v; } }, indent));
+            r.add(Row.intSlider(p + "_h", "Height", 1, 16, 4, new IntGet() { public int get() { return s.height; } }, new IntSet() { public void set(int v) { s.height = v; } }, indent));
+            r.add(Row.toggleSingleExp("Crosshair Dot", false, new BoolGet() { public boolean get() { return s.crosshairDot; } }, new BoolSet() { public void set(boolean v) { s.crosshairDot = v; } },
+                false, new BoolGet() { public boolean get() { return s.dotExpanded; } }, new BoolSet() { public void set(boolean v) { s.dotExpanded = v; } }, indent));
+            if (s.dotExpanded) {
+                r.add(Row.intSlider(p + "_dotSz", "Dot Size", 1, 4, 1, new IntGet() { public int get() { return s.dotSize; } }, new IntSet() { public void set(int v) { s.dotSize = v; } }, indent + 1));
+                r.add(Row.color(p + "_dotCol", "Dot Color", "#ffffffff", new StrGet() { public String get() { return s.dotColor; } }, new StrSet() { public void set(String v) { s.dotColor = v; } }, indent + 1));
+            }
+        }
+        r.add(Row.color(p + "_col", "Crosshair Color", "#ffffffff", new StrGet() { public String get() { return s.color; } }, new StrSet() { public void set(String v) { s.color = v; } }, indent));
+        r.add(Row.toggleSingleExp("Outline", false, new BoolGet() { public boolean get() { return s.outline; } }, new BoolSet() { public void set(boolean v) { s.outline = v; } },
+            false, new BoolGet() { public boolean get() { return s.outlineExpanded; } }, new BoolSet() { public void set(boolean v) { s.outlineExpanded = v; } }, indent));
+        if (s.outlineExpanded) {
+            r.add(Row.intSlider(p + "_oTh", "Outline Thickness", 1, 3, 1, new IntGet() { public int get() { return s.outlineThickness; } }, new IntSet() { public void set(int v) { s.outlineThickness = v; } }, indent + 1));
+            r.add(Row.color(p + "_oCol", "Outline Color", "#ff000000", new StrGet() { public String get() { return s.outlineColor; } }, new StrSet() { public void set(String v) { s.outlineColor = v; } }, indent + 1));
+        }
+        r.add(Row.section("EXTRA RENDER OPTIONS", indent));
+        r.add(Row.togglePair("Vanilla Blending", false, new BoolGet() { public boolean get() { return s.vanillaBlending; } }, new BoolSet() { public void set(boolean v) { s.vanillaBlending = v; } },
+            "Health Color Shift", false, new BoolGet() { public boolean get() { return s.healthColorShift; } }, new BoolSet() { public void set(boolean v) { s.healthColorShift = v; } }, indent));
+        r.add(Row.togglePair("Dynamic Bow", false, new BoolGet() { public boolean get() { return s.dynamicBow; } }, new BoolSet() { public void set(boolean v) { s.dynamicBow = v; } },
+            "Dynamic Attack", false, new BoolGet() { public boolean get() { return s.dynamicAttack; } }, new BoolSet() { public void set(boolean v) { s.dynamicAttack = v; } }, indent));
+        r.add(Row.togglePair("Visible in Spectator", false, new BoolGet() { public boolean get() { return s.visibleInSpectator; } }, new BoolSet() { public void set(boolean v) { s.visibleInSpectator = v; } },
+            "Use Custom Scale", false, new BoolGet() { public boolean get() { return s.useCustomScale; } }, new BoolSet() { public void set(boolean v) { s.useCustomScale = v; } }, indent));
+        if (s.useCustomScale) {
+            r.add(Row.floatSlider(p + "_cSc", "Custom Scale", 0.5f, 3.0f, 1.0f, new FloatGet() { public float get() { return s.customScale; } }, new FloatSet() { public void set(float v) { s.customScale = v; } }, indent + 1));
+        }
     }
 
     private static float computeTotalHeight(List<Row> rows) {
@@ -1346,6 +1920,8 @@ public final class ComModuleSettingsRenderer {
         FloatSet floatSet;
         StrGet strGet;
         StrSet strSet;
+        String[] options;
+        ModuleConfigs.CrosshairStyle crossStyle;
         float min;
         float max;
         boolean isFloat;
@@ -1478,6 +2054,27 @@ public final class ComModuleSettingsRenderer {
             r.placeholder = placeholder;
             r.strGet = get;
             r.strSet = set;
+            r.indent = indent;
+            return r;
+        }
+
+        static Row selector(String id, String label, String[] options, String def, StrGet get, StrSet set, int indent) {
+            Row r = new Row();
+            r.type = RowType.SELECTOR;
+            r.id = id;
+            r.label = label;
+            r.options = options;
+            r.defaultStr = def;
+            r.strGet = get;
+            r.strSet = set;
+            r.indent = indent;
+            return r;
+        }
+
+        static Row crosshair(RowType type, ModuleConfigs.CrosshairStyle style, int indent) {
+            Row r = new Row();
+            r.type = type;
+            r.crossStyle = style;
             r.indent = indent;
             return r;
         }

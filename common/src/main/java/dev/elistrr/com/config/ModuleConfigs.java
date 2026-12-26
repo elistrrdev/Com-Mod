@@ -6,6 +6,11 @@ public class ModuleConfigs {
     public CpsConfig cps = new CpsConfig();
     public ToggleSprintSneakConfig toggleSprintSneak = new ToggleSprintSneakConfig();
     public ZoomConfig zoom = new ZoomConfig();
+    public ArmorStatusConfig armorStatus = new ArmorStatusConfig();
+    public KeyStrokesConfig keyStrokes = new KeyStrokesConfig();
+    public CoordinatesConfig coordinates = new CoordinatesConfig();
+    public DayCounterConfig dayCounter = new DayCounterConfig();
+    public CrosshairConfig crosshair = new CrosshairConfig();
 
     public void normalize() {
         if (visuals17 == null) {
@@ -27,6 +32,26 @@ public class ModuleConfigs {
             zoom = new ZoomConfig();
         }
         zoom.normalize();
+        if (armorStatus == null) {
+            armorStatus = new ArmorStatusConfig();
+        }
+        armorStatus.normalize();
+        if (keyStrokes == null) {
+            keyStrokes = new KeyStrokesConfig();
+        }
+        keyStrokes.normalize();
+        if (coordinates == null) {
+            coordinates = new CoordinatesConfig();
+        }
+        coordinates.normalize();
+        if (dayCounter == null) {
+            dayCounter = new DayCounterConfig();
+        }
+        dayCounter.normalize();
+        if (crosshair == null) {
+            crosshair = new CrosshairConfig();
+        }
+        crosshair.normalize();
     }
 
     public static class Visuals17Config {
@@ -215,6 +240,342 @@ public class ModuleConfigs {
             scrollZoomSpeed = Math.max(0.25f, Math.min(3.0f, scrollZoomSpeed));
             zoomLevel = Math.max(2, Math.min(10, zoomLevel));
             zoomedSensitivity = Math.max(0.1f, Math.min(2.0f, zoomedSensitivity));
+        }
+    }
+
+    public static class ArmorStatusConfig {
+        public boolean protection = false;
+        public boolean protectionExpanded = false;
+        public float protectionScale = 1.0f;
+        public boolean onlyShowInInventory = false;
+        public boolean protectionShadow = true;
+        public boolean protectionBg = true;
+        public String protectionTextColor = "#ffffffff";
+
+        public boolean armorBars = false;
+        public boolean armorBarsExpanded = false;
+        public boolean smartArmorColors = true;
+        public boolean showGlint = true;
+        public boolean lowDurabilityIndicator = true;
+
+        public boolean showHeldItem = true;
+        public boolean showHelmet = true;
+        public boolean showChestplate = true;
+        public boolean showLeggings = true;
+        public boolean showBoots = true;
+        public boolean movePiecesIndividually = false;
+        public boolean vanillaMode = false;
+
+        public String listMode = "Vertical";
+        public boolean itemName = false;
+        public boolean itemCount = true;
+        public boolean showWhileTyping = false;
+        public boolean textShadow = true;
+        public float scale = 1.0f;
+        public HudStyleConfig style = new HudStyleConfig(false, false);
+
+        public String damageDisplayType = "Value";
+        public String damagePosition = "Auto";
+        public boolean showDurabilityBar = true;
+        public boolean showItemDamage = true;
+        public boolean showArmorDamage = true;
+        public boolean showMaxDamage = false;
+        public boolean hideUnbreakableDamage = true;
+
+        public String breakAlertSound = "None";
+        public boolean breakAlertSoundExpanded = false;
+        public int breakAlertVolume = 80;
+        public boolean breakAlertSubtitle = false;
+        public boolean breakAlertSubtitleExpanded = false;
+        public String breakAlertText = "Armor Low!";
+        public float breakAlertDuration = 2.0f;
+        public float breakAlertScale = 1.0f;
+        public String breakAlertColor = "#ffffff55";
+
+        public String defaultDamageColor = "#ffffffff";
+        public String highDamageColor = "#ff55ff55";
+        public String mediumDamageColor = "#ffffff55";
+        public String mediumLowDamageColor = "#ffffaa00";
+        public String lowDamageColor = "#ffff5555";
+        public String lowestDamageColor = "#ffaa0000";
+        public boolean staticDamageColors = false;
+
+        public void normalize() {
+            if (style == null) {
+                style = new HudStyleConfig(false, false);
+            }
+            style.normalize();
+            scale = Math.max(0.5f, Math.min(3.0f, scale));
+            style.scale = scale;
+            protectionScale = Math.max(0.5f, Math.min(3.0f, protectionScale));
+            breakAlertVolume = Math.max(0, Math.min(100, breakAlertVolume));
+            breakAlertDuration = Math.max(0.5f, Math.min(5.0f, breakAlertDuration));
+            breakAlertScale = Math.max(0.5f, Math.min(3.0f, breakAlertScale));
+            if (listMode == null || listMode.isEmpty()) {
+                listMode = "Vertical";
+            }
+            if (damageDisplayType == null || damageDisplayType.isEmpty()) {
+                damageDisplayType = "Value";
+            }
+            if (damagePosition == null || damagePosition.isEmpty()) {
+                damagePosition = "Auto";
+            }
+            if (breakAlertSound == null || breakAlertSound.isEmpty()) {
+                breakAlertSound = "None";
+            }
+            if (breakAlertText == null) {
+                breakAlertText = "Armor Low!";
+            }
+            if (defaultDamageColor == null) defaultDamageColor = "#ffffffff";
+            if (highDamageColor == null) highDamageColor = "#ff55ff55";
+            if (mediumDamageColor == null) mediumDamageColor = "#ffffff55";
+            if (mediumLowDamageColor == null) mediumLowDamageColor = "#ffffaa00";
+            if (lowDamageColor == null) lowDamageColor = "#ffff5555";
+            if (lowestDamageColor == null) lowestDamageColor = "#ffaa0000";
+        }
+    }
+
+    public static class KeyStrokesConfig {
+        public String mode = "Grouped";
+        public float scale = 1.0f;
+        public boolean showClicks = true;
+        public boolean showClicksExpanded = false;
+        public boolean showLmbCps = false;
+        public boolean showRmbCps = false;
+        public boolean showClickCountsOnly = false;
+
+        public boolean replaceNamesWithArrows = false;
+        public boolean showMovementKeys = true;
+        public boolean showSpaceBar = true;
+
+        public boolean showMouseTracker = false;
+        public boolean mouseTrackerExpanded = false;
+        public String mouseTrackerStyle = "Compact";
+        public String mouseTrackerColor = "#ffffffff";
+        public float mouseTrackerDotSize = 1.0f;
+        public float mouseTrackerSensitivity = 1.0f;
+        public boolean trackInMenus = false;
+
+        public boolean textShadow = false;
+        public boolean border = false;
+        public boolean borderExpanded = false;
+        public boolean roundedCorners = false;
+        public boolean animate = false;
+        public boolean animateExpanded = false;
+        public String animationType = "Stacked";
+        public String timerType = "Half";
+        public String animationStyle = "Ripple";
+        public float animationDuration = 0.5f;
+        public String timingFunction = "Linear";
+        public boolean animateColor = false;
+
+        public float borderThickness = 1.0f;
+        public float boxSize = 18.0f;
+        public String borderColor = "#ffffffff";
+        public String textColor = "#ffffffff";
+        public String textColorPressed = "#ff000000";
+        public String bgColor = "#6f000000";
+        public String bgColorPressed = "#6fffffff";
+        public int keyFadeDelay = 75;
+        public float spacebarThickness = 1.0f;
+
+        public boolean indMouseTracker = false;
+        public boolean indAttack = true;
+        public boolean indUse = true;
+        public boolean indForward = true;
+        public boolean indBack = true;
+        public boolean indLeft = true;
+        public boolean indRight = true;
+        public boolean indJump = true;
+
+        public void normalize() {
+            scale = Math.max(0.5f, Math.min(3.0f, scale));
+            mouseTrackerDotSize = Math.max(0.5f, Math.min(3.0f, mouseTrackerDotSize));
+            mouseTrackerSensitivity = Math.max(0.25f, Math.min(3.0f, mouseTrackerSensitivity));
+            borderThickness = Math.max(0.0f, Math.min(3.0f, borderThickness));
+            boxSize = Math.max(12.0f, Math.min(30.0f, boxSize));
+            keyFadeDelay = Math.max(0, Math.min(300, keyFadeDelay));
+            spacebarThickness = Math.max(0.5f, Math.min(2.5f, spacebarThickness));
+            animationDuration = Math.max(0.1f, Math.min(2.0f, animationDuration));
+            if (mode == null || mode.isEmpty()) mode = "Grouped";
+            if (mouseTrackerStyle == null || mouseTrackerStyle.isEmpty()) mouseTrackerStyle = "Compact";
+            if (mouseTrackerColor == null) mouseTrackerColor = "#ffffffff";
+            if (borderColor == null) borderColor = "#ffffffff";
+            if (textColor == null) textColor = "#ffffffff";
+            if (textColorPressed == null) textColorPressed = "#ff000000";
+            if (bgColor == null) bgColor = "#6f000000";
+            if (bgColorPressed == null) bgColorPressed = "#6fffffff";
+        }
+    }
+
+    public static class CoordinatesConfig {
+        public float scale = 1.0f;
+        public boolean showX = true;
+        public boolean xExpanded = false;
+        public boolean xShowLabel = true;
+        public String xLabelColor = "#ffffffff";
+        public String xTextColor = "#ffffffff";
+
+        public boolean showY = true;
+        public boolean yExpanded = false;
+        public boolean yShowLabel = true;
+        public String yLabelColor = "#ffffffff";
+        public String yTextColor = "#ffffffff";
+
+        public boolean showZ = true;
+        public boolean zExpanded = false;
+        public boolean zShowLabel = true;
+        public String zLabelColor = "#ffffffff";
+        public String zTextColor = "#ffffffff";
+
+        public boolean showC = false;
+        public boolean cExpanded = false;
+        public boolean cShowLabel = true;
+        public String cLabelColor = "#ffffffff";
+        public String cTextColor = "#ffffffff";
+
+        public boolean showDirection = true;
+        public boolean dirExpanded = false;
+        public boolean dirShowLabel = true;
+        public boolean dirShowCardinal = true;
+        public boolean dirShowMod = true;
+        public String dirLabelColor = "#ffffffff";
+        public String dirTextColor = "#ffffffff";
+        public String dirModColorX = "#ffffffff";
+        public String dirModColorZ = "#ffffffff";
+
+        public boolean showBiome = false;
+        public boolean biomeExpanded = false;
+        public boolean biomeShowLabel = true;
+        public String biomeLabelColor = "#ffffffff";
+        public boolean biomeUsePresetColors = true;
+        public String biomeTextColor = "#ffffffff";
+
+        public String listMode = "Horizontal";
+        public boolean textShadow = true;
+        public boolean showWhileTyping = true;
+        public HudStyleConfig style = new HudStyleConfig(false, false);
+
+        public String copyKey = "NONE";
+        public boolean decimalCoords = false;
+        public boolean decimalExpanded = false;
+        public int decimalPlaces = 2;
+        public boolean moveIndividually = false;
+
+        public void normalize() {
+            if (style == null) {
+                style = new HudStyleConfig(false, false);
+            }
+            style.normalize();
+            scale = Math.max(0.5f, Math.min(3.0f, scale));
+            style.scale = scale;
+            decimalPlaces = Math.max(1, Math.min(4, decimalPlaces));
+            if (listMode == null || listMode.isEmpty()) listMode = "Horizontal";
+            if (copyKey == null || copyKey.isEmpty()) copyKey = "NONE";
+        }
+    }
+
+    public static class DayCounterConfig {
+        public boolean useDayCycleTime = false;
+        public HudStyleConfig style = new HudStyleConfig(true, false);
+
+        public void normalize() {
+            if (style == null) {
+                style = new HudStyleConfig(true, false);
+            }
+            style.normalize();
+        }
+    }
+
+    public static class CrosshairStyle {
+        public int tab = 0;
+        public String shape = "Cross";
+        public int gap = 0;
+        public int thickness = 1;
+        public int width = 4;
+        public int height = 4;
+        public boolean crosshairDot = true;
+        public boolean dotExpanded = false;
+        public int dotSize = 1;
+        public String dotColor = "#ffffffff";
+        public boolean outline = false;
+        public boolean outlineExpanded = false;
+        public int outlineThickness = 1;
+        public String outlineColor = "#ff000000";
+        public String color = "#ffffffff";
+
+        public boolean vanillaBlending = true;
+        public boolean healthColorShift = false;
+        public boolean dynamicBow = false;
+        public boolean dynamicAttack = false;
+        public boolean visibleInSpectator = true;
+        public boolean useCustomScale = false;
+        public float customScale = 1.0f;
+
+        public int presetIndex = 0;
+        public int previewScene = 0;
+        public String customGrid = defaultCrossGrid();
+
+        public CrosshairStyle() {
+        }
+
+        public CrosshairStyle(String defaultColor, boolean vanillaBlend) {
+            this.color = defaultColor;
+            this.dotColor = defaultColor;
+            this.vanillaBlending = vanillaBlend;
+        }
+
+        public void normalize() {
+            gap = Math.max(0, Math.min(10, gap));
+            thickness = Math.max(1, Math.min(5, thickness));
+            width = Math.max(1, Math.min(16, width));
+            height = Math.max(1, Math.min(16, height));
+            dotSize = Math.max(1, Math.min(4, dotSize));
+            outlineThickness = Math.max(1, Math.min(3, outlineThickness));
+            customScale = Math.max(0.5f, Math.min(3.0f, customScale));
+            presetIndex = Math.max(0, Math.min(11, presetIndex));
+            previewScene = Math.max(0, Math.min(3, previewScene));
+            if (shape == null || shape.isEmpty()) shape = "Cross";
+            if (color == null || color.isEmpty()) color = "#ffffffff";
+            if (dotColor == null || dotColor.isEmpty()) dotColor = color;
+            if (outlineColor == null || outlineColor.isEmpty()) outlineColor = "#ff000000";
+            if (customGrid == null || customGrid.length() != 225) {
+                customGrid = defaultCrossGrid();
+            }
+        }
+
+        public static String defaultCrossGrid() {
+            char[] c = new char[225];
+            for (int i = 0; i < 225; i++) {
+                c[i] = '0';
+            }
+            for (int i = 3; i <= 11; i++) {
+                c[7 * 15 + i] = '1';
+                c[i * 15 + 7] = '1';
+            }
+            return new String(c);
+        }
+    }
+
+    public static class CrosshairConfig {
+        public boolean normalEnabled = true;
+        public boolean normalExpanded = false;
+        public boolean friendlyEnabled = false;
+        public boolean friendlyExpanded = false;
+        public boolean enemyEnabled = false;
+        public boolean enemyExpanded = false;
+        public boolean showInThirdPerson = true;
+        public CrosshairStyle normal = new CrosshairStyle("#ffffffff", true);
+        public CrosshairStyle friendly = new CrosshairStyle("#ff55ff55", false);
+        public CrosshairStyle enemy = new CrosshairStyle("#ffff5555", false);
+
+        public void normalize() {
+            if (normal == null) normal = new CrosshairStyle("#ffffffff", true);
+            if (friendly == null) friendly = new CrosshairStyle("#ff55ff55", false);
+            if (enemy == null) enemy = new CrosshairStyle("#ffff5555", false);
+            normal.normalize();
+            friendly.normalize();
+            enemy.normalize();
         }
     }
 }

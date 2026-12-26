@@ -1,5 +1,6 @@
 package dev.elistrr.com.v1_8_9.mixin;
 
+import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.module.runtime.Visuals17State;
 import dev.elistrr.com.module.runtime.ZoomController;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,16 +17,26 @@ import java.lang.reflect.Method;
 @Mixin(targets = "bfk", remap = false)
 public abstract class EntityRendererMixin {
     private static boolean comErInit = false;
+    private static Field fMc;
+    private static Field fGameSettings;
     private static Field fSens;
     private static Field fSmoothCam;
     private static Method mGetEyeHeight;
+    private static boolean comZoomStateActive = false;
+    private static boolean comSavedSmoothCam = false;
+    private static float comSavedSens = 0.5f;
 
     private static void ensureReflect() throws Exception {
         if (comErInit) {
             return;
         }
+        Class<?> erClass = Class.forName("bfk");
+        Class<?> mcClass = Class.forName("ave");
         Class<?> gsClass = Class.forName("avh");
         Class<?> entClass = Class.forName("pk");
+        fMc = erClass.getDeclaredField("h");
+        fMc.setAccessible(true);
+        fGameSettings = mcClass.getField("t");
         fSens = gsClass.getField("a");
         fSmoothCam = gsClass.getField("aG");
         mGetEyeHeight = entClass.getMethod("aS");
@@ -43,35 +54,46 @@ public abstract class EntityRendererMixin {
         }
     }
 
-    @Redirect(
-        method = "a(FJ)V",
-        at = @At(value = "FIELD", target = "Lavh;aG:Z"),
-        remap = false
-    )
-    private boolean comRedirectSmoothCamera(@Coerce Object gs) {
+    @Inject(method = "a(FJ)V", at = @At("HEAD"), remap = false)
+    private void comBeforeUpdateCamera(float partialTicks, long finishTimeNano, CallbackInfo ci) {
+        if (!ZoomController.isZooming()) {
+            return;
+        }
         try {
             ensureReflect();
-            boolean orig = fSmoothCam.getBoolean(gs);
-            if (ZoomController.isZooming()) {
-                return orig || dev.elistrr.com.ComRuntime.getModuleConfigs().zoom.smoothCameraMovement;
+            Object mc = fMc.get(this);
+            Object gs = mc == null ? null : fGameSettings.get(mc);
+            if (gs == null) {
+                return;
             }
-            return orig;
+            comSavedSmoothCam = fSmoothCam.getBoolean(gs);
+            comSavedSens = fSens.getFloat(gs);
+            comZoomStateActive = true;
+            if (ComRuntime.getModuleConfigs().zoom.smoothCameraMovement) {
+                fSmoothCam.setBoolean(gs, true);
+            }
+            fSens.setFloat(gs, comSavedSens * ZoomController.getSensitivityScale());
         } catch (Throwable ignored) {
-            return false;
+            comZoomStateActive = false;
         }
     }
 
-    @Redirect(
-        method = "a(FJ)V",
-        at = @At(value = "FIELD", target = "Lavh;a:F"),
-        remap = false
-    )
-    private float comRedirectZoomSensitivity(@Coerce Object gs) {
+    @Inject(method = "a(FJ)V", at = @At("RETURN"), remap = false)
+    private void comAfterUpdateCamera(float partialTicks, long finishTimeNano, CallbackInfo ci) {
+        if (!comZoomStateActive) {
+            return;
+        }
+        comZoomStateActive = false;
         try {
             ensureReflect();
-            return fSens.getFloat(gs) * ZoomController.getSensitivityScale();
+            Object mc = fMc.get(this);
+            Object gs = mc == null ? null : fGameSettings.get(mc);
+            if (gs == null) {
+                return;
+            }
+            fSmoothCam.setBoolean(gs, comSavedSmoothCam);
+            fSens.setFloat(gs, comSavedSens);
         } catch (Throwable ignored) {
-            return 0.5f;
         }
     }
 

@@ -1,8 +1,11 @@
 package dev.elistrr.com.v1_7_10.mixin;
 
 import dev.elistrr.com.ComDebug;
+import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.module.runtime.HudRenderer;
+import dev.elistrr.com.module.runtime.ModuleSnapshots;
 import dev.elistrr.com.render.ComGuiState;
+import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Coerce;
@@ -24,9 +27,57 @@ public abstract class GuiIngameMixin {
     private static Field fGameSettings;
     private static Field fHideGui;
     private static Field fShowDebug;
+    private static Field fThirdPerson;
+    private static Field fPlayer;
+    private static Field fWorld;
+    private static Field fRenderGlobal;
+    private static Field fCurrentScreen;
+    private static Field fObjectMouseOver;
+    private static Field fEntityHit;
+    private static Field fInventory;
+    private static Field fArmorArr;
+    private static Field fStackSize;
+    private static Field fPosX;
+    private static Field fPosY;
+    private static Field fPosZ;
+    private static Field fYaw;
+    private static Field fPitch;
+    private static Field fBiomeName;
+    private static Field fFontRenderer;
     private static Constructor<?> cScaledRes;
     private static Method mGetScaledW;
     private static Method mGetScaledH;
+    private static Method mGetCurrentItem;
+    private static Method mIsDamageable;
+    private static Method mGetDamage;
+    private static Method mGetMaxDamage;
+    private static Method mGetDisplayName;
+    private static Method mHasTag;
+    private static Method mGetTag;
+    private static Method mTagHasKey;
+    private static Method mTagGetByte;
+    private static Method mGetTotalArmor;
+    private static Method mGetEnchLevel;
+    private static Method mGetHealth;
+    private static Method mGetMaxHealth;
+    private static Method mGetTotalTime;
+    private static Method mGetDayTime;
+    private static Method mGetBiome;
+    private static Method mGetDebugRenders;
+    private static Method mGetTextureManager;
+    private static Method mRenderItemGui;
+    private static Method mEnableGuiLight;
+    private static Method mDisableGuiLight;
+    private static Method mPlaySound;
+    private static Method mGetSwing;
+    private static Class<?> cGuiChat;
+    private static Class<?> cGuiInventory;
+    private static Class<?> cIMob;
+    private static Class<?> cAnimal;
+    private static Class<?> cVillager;
+    private static Class<?> cPlayer;
+    private static Object cachedMc = null;
+    private static Object cachedRenderItem = null;
 
     private static void ensureReflect() throws Exception {
         if (comIngameInit) {
@@ -36,6 +87,28 @@ public abstract class GuiIngameMixin {
         Class<?> mcClass = Class.forName("bao");
         Class<?> gsClass = Class.forName("bbj");
         Class<?> srClass = Class.forName("bca");
+        Class<?> playerClass = Class.forName("yz");
+        Class<?> livingClass = Class.forName("sv");
+        Class<?> entityClass = Class.forName("sa");
+        Class<?> invClass = Class.forName("yx");
+        Class<?> stackClass = Class.forName("add");
+        Class<?> nbtClass = Class.forName("dh");
+        Class<?> worldClass = Class.forName("ahb");
+        Class<?> biomeClass = Class.forName("ahu");
+        Class<?> rgClass = Class.forName("bma");
+        Class<?> mopClass = Class.forName("azu");
+        Class<?> riClass = Class.forName("bny");
+        Class<?> frClass = Class.forName("bbu");
+        Class<?> tmClass = Class.forName("bqf");
+        Class<?> rhClass = Class.forName("bam");
+        Class<?> enchClass = Class.forName("afv");
+        cGuiChat = Class.forName("bct");
+        cGuiInventory = Class.forName("bfu");
+        cIMob = Class.forName("yb");
+        cAnimal = Class.forName("wf");
+        cVillager = Class.forName("yv");
+        cPlayer = playerClass;
+
         fMc = ingame.getDeclaredField("k");
         fMc.setAccessible(true);
         fDisplayW = mcClass.getField("d");
@@ -43,10 +116,188 @@ public abstract class GuiIngameMixin {
         fGameSettings = mcClass.getField("u");
         fHideGui = gsClass.getField("av");
         fShowDebug = gsClass.getField("ax");
+        fThirdPerson = gsClass.getField("aw");
+        fPlayer = mcClass.getField("h");
+        fWorld = mcClass.getField("f");
+        fRenderGlobal = mcClass.getField("g");
+        fCurrentScreen = mcClass.getField("n");
+        fObjectMouseOver = mcClass.getField("t");
+        fEntityHit = mopClass.getField("g");
+        fFontRenderer = mcClass.getField("l");
+        fInventory = playerClass.getField("bm");
+        fArmorArr = invClass.getField("b");
+        fStackSize = stackClass.getField("b");
+        fPosX = entityClass.getField("s");
+        fPosY = entityClass.getField("t");
+        fPosZ = entityClass.getField("u");
+        fYaw = entityClass.getField("y");
+        fPitch = entityClass.getField("z");
+        fBiomeName = biomeClass.getField("af");
+
         cScaledRes = srClass.getConstructor(mcClass, int.class, int.class);
         mGetScaledW = srClass.getMethod("a");
         mGetScaledH = srClass.getMethod("b");
+        mGetCurrentItem = invClass.getMethod("h");
+        mIsDamageable = stackClass.getMethod("g");
+        mGetDamage = stackClass.getMethod("j");
+        mGetMaxDamage = stackClass.getMethod("l");
+        mGetDisplayName = stackClass.getMethod("s");
+        mHasTag = stackClass.getMethod("p");
+        mGetTag = stackClass.getMethod("q");
+        mTagHasKey = nbtClass.getMethod("n", String.class);
+        mTagGetByte = nbtClass.getMethod("d", String.class);
+        mGetTotalArmor = playerClass.getMethod("aV");
+        mGetEnchLevel = enchClass.getMethod("a", int.class, stackClass);
+        mGetHealth = livingClass.getMethod("aS");
+        mGetMaxHealth = livingClass.getMethod("aY");
+        mGetSwing = livingClass.getMethod("e", float.class);
+        mGetTotalTime = worldClass.getMethod("I");
+        mGetDayTime = worldClass.getMethod("J");
+        mGetBiome = worldClass.getMethod("a", int.class, int.class);
+        mGetDebugRenders = rgClass.getMethod("d");
+        mGetTextureManager = mcClass.getMethod("P");
+        mRenderItemGui = riClass.getMethod("b", frClass, tmClass, stackClass, int.class, int.class);
+        mEnableGuiLight = rhClass.getMethod("c");
+        mDisableGuiLight = rhClass.getMethod("a");
+        mPlaySound = entityClass.getMethod("a", String.class, float.class, float.class);
+        cachedRenderItem = riClass.getConstructor().newInstance();
+
+        ModuleSnapshots.itemIconDrawer = new ModuleSnapshots.ItemIconDrawer() {
+            @Override
+            public void draw(Object nativeStack, float x, float y, float scale, boolean showGlint) {
+                if (cachedMc == null || cachedRenderItem == null || nativeStack == null) return;
+                try {
+                    Object fr = fFontRenderer.get(cachedMc);
+                    Object tm = mGetTextureManager.invoke(cachedMc);
+                    GL11.glPushMatrix();
+                    GL11.glTranslatef(x, y, 0.0f);
+                    GL11.glScalef(scale, scale, 1.0f);
+                    mEnableGuiLight.invoke(null);
+                    mRenderItemGui.invoke(cachedRenderItem, fr, tm, nativeStack, Integer.valueOf(0), Integer.valueOf(0));
+                    mDisableGuiLight.invoke(null);
+                    GL11.glPopMatrix();
+                    GL11.glDisable(GL11.GL_LIGHTING);
+                    GL11.glEnable(GL11.GL_BLEND);
+                    GL11.glDisable(GL11.GL_DEPTH_TEST);
+                } catch (Throwable ignored) {
+                }
+            }
+        };
+        ModuleSnapshots.soundPlayer = new ModuleSnapshots.SoundPlayer() {
+            @Override
+            public void play(String soundName, float volume) {
+                if (cachedMc == null) return;
+                try {
+                    Object player = fPlayer.get(cachedMc);
+                    if (player != null) {
+                        mPlaySound.invoke(player, soundName, Float.valueOf(volume), Float.valueOf(1.0f));
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        };
         comIngameInit = true;
+    }
+
+    private static void populateSnapshots(Object mc, float partialTicks) throws Exception {
+        cachedMc = mc;
+        Object gs = fGameSettings.get(mc);
+        ModuleSnapshots.thirdPersonView = gs == null ? 0 : fThirdPerson.getInt(gs);
+        Object screen = fCurrentScreen.get(mc);
+        ModuleSnapshots.chatOpen = screen != null && cGuiChat.isInstance(screen);
+        ModuleSnapshots.inventoryOpen = screen != null && cGuiInventory.isInstance(screen);
+
+        Object player = fPlayer.get(mc);
+        Object world = fWorld.get(mc);
+        if (player == null || world == null) {
+            return;
+        }
+        ModuleSnapshots.posX = fPosX.getDouble(player);
+        ModuleSnapshots.posY = fPosY.getDouble(player);
+        ModuleSnapshots.posZ = fPosZ.getDouble(player);
+        ModuleSnapshots.yaw = fYaw.getFloat(player);
+        ModuleSnapshots.pitch = fPitch.getFloat(player);
+        ModuleSnapshots.playerHealth = ((Float) mGetHealth.invoke(player)).floatValue();
+        ModuleSnapshots.playerMaxHealth = ((Float) mGetMaxHealth.invoke(player)).floatValue();
+        ModuleSnapshots.swingProgress = ((Float) mGetSwing.invoke(player, Float.valueOf(partialTicks))).floatValue();
+        ModuleSnapshots.isSpectator = false;
+        ModuleSnapshots.totalArmor = ((Integer) mGetTotalArmor.invoke(player)).intValue();
+
+        long totalT = ((Long) mGetTotalTime.invoke(world)).longValue();
+        long dayT = ((Long) mGetDayTime.invoke(world)).longValue();
+        ModuleSnapshots.updateDayRollover(totalT, dayT);
+
+        Object biome = mGetBiome.invoke(world, Integer.valueOf((int) Math.floor(ModuleSnapshots.posX)), Integer.valueOf((int) Math.floor(ModuleSnapshots.posZ)));
+        if (biome != null) {
+            Object bn = fBiomeName.get(biome);
+            ModuleSnapshots.biomeName = bn == null ? "Plains" : bn.toString();
+        }
+        Object rg = fRenderGlobal.get(mc);
+        if (rg != null) {
+            String raw = String.valueOf(mGetDebugRenders.invoke(rg));
+            int sp = raw.indexOf(' ');
+            int sl = raw.indexOf('/');
+            if (sl > 0) {
+                int start = raw.startsWith("C: ") ? 3 : 0;
+                int end = sp > start && sp > sl ? sp : raw.length();
+                if (end > start) {
+                    ModuleSnapshots.cRenderers = raw.substring(start, Math.min(end, raw.length()));
+                }
+            }
+        }
+
+        Object mop = fObjectMouseOver.get(mc);
+        Object hitEnt = mop == null ? null : fEntityHit.get(mop);
+        if (hitEnt == null) {
+            ModuleSnapshots.targetKind = 0;
+        } else if (cIMob.isInstance(hitEnt)) {
+            ModuleSnapshots.targetKind = 2;
+        } else if (cAnimal.isInstance(hitEnt) || cVillager.isInstance(hitEnt) || cPlayer.isInstance(hitEnt)) {
+            ModuleSnapshots.targetKind = 1;
+        } else {
+            ModuleSnapshots.targetKind = 0;
+        }
+
+        Object inv = fInventory.get(player);
+        int protSum = 0;
+        if (inv != null) {
+            fillSlot(ModuleSnapshots.ARMOR_SLOTS[0], mGetCurrentItem.invoke(inv));
+            Object[] armor = (Object[]) fArmorArr.get(inv);
+            for (int i = 0; i < 4; i++) {
+                Object st = (armor != null && i < armor.length) ? armor[i] : null;
+                fillSlot(ModuleSnapshots.ARMOR_SLOTS[i + 1], st);
+                if (st != null) {
+                    protSum += ((Integer) mGetEnchLevel.invoke(null, Integer.valueOf(0), st)).intValue();
+                }
+            }
+        }
+        ModuleSnapshots.protectionLevel = protSum;
+        ModuleSnapshots.bowPull = 0.0f;
+        ModuleSnapshots.checkBreakAlerts();
+    }
+
+    private static void fillSlot(ModuleSnapshots.ItemSlot out, Object stack) throws Exception {
+        if (stack == null) {
+            out.present = false;
+            out.nativeStack = null;
+            return;
+        }
+        out.present = true;
+        out.nativeStack = stack;
+        out.count = fStackSize.getInt(stack);
+        out.name = String.valueOf(mGetDisplayName.invoke(stack));
+        out.damageable = Boolean.TRUE.equals(mIsDamageable.invoke(stack));
+        out.damage = ((Integer) mGetDamage.invoke(stack)).intValue();
+        out.maxDamage = ((Integer) mGetMaxDamage.invoke(stack)).intValue();
+        out.hasGlint = false;
+        boolean unb = false;
+        if (Boolean.TRUE.equals(mHasTag.invoke(stack))) {
+            Object tag = mGetTag.invoke(stack);
+            if (tag != null && Boolean.TRUE.equals(mTagHasKey.invoke(tag, "Unbreakable"))) {
+                unb = ((Byte) mTagGetByte.invoke(tag, "Unbreakable")).byteValue() != 0;
+            }
+        }
+        out.unbreakable = unb;
     }
 
     @Redirect(
@@ -55,7 +306,7 @@ public abstract class GuiIngameMixin {
         remap = false
     )
     private void comRedirectCrosshair(@Coerce Object self, int x, int y, int u, int v, int w, int h) {
-        if ((ComGuiState.isAnyOpen() || ComGuiState.isSuppressCrosshair()) && u == 0 && v == 0 && w == 16 && h == 16) {
+        if ((ComGuiState.isAnyOpen() || ComGuiState.isSuppressCrosshair() || ComRuntime.isModuleEnabled("crosshair")) && u == 0 && v == 0 && w == 16 && h == 16) {
             return;
         }
         try {
@@ -78,6 +329,7 @@ public abstract class GuiIngameMixin {
             if (mc == null) {
                 return;
             }
+            populateSnapshots(mc, partialTicks);
             Object gs = fGameSettings.get(mc);
             boolean hideGui = gs != null && fHideGui.getBoolean(gs);
             boolean debugOpen = gs != null && fShowDebug.getBoolean(gs);
