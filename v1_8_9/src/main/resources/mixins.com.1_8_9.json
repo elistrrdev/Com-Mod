@@ -30,7 +30,8 @@
     "AbstractClientPlayerMixin",
     "EffectRendererMixin",
     "RenderMixin",
-    "EntityPlayerMixin"
+    "EntityPlayerMixin",
+    "InventoryPlayerMixin"
   ],
   "server": []
 }

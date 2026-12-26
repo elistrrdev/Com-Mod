@@ -3,6 +3,7 @@ package dev.elistrr.com.v1_8_9.mixin;
 import dev.elistrr.com.ComDebug;
 import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.config.ModuleConfigs;
+import dev.elistrr.com.module.runtime.ChatExtras;
 import dev.elistrr.com.module.runtime.ChatState;
 import dev.elistrr.com.module.runtime.HudRenderer;
 import dev.elistrr.com.render.ComGL;
@@ -105,7 +106,30 @@ public abstract class GuiNewChatMixin {
                 return;
             }
             Object mc = fMc.get(this);
-            Object player = mc == null ? null : fPlayer.get(mc);
+            final Object player = mc == null ? null : fPlayer.get(mc);
+            if (player != null) {
+                ChatExtras.activeSender = new ChatExtras.CommandSender() {
+                    @Override
+                    public void send(String cmd) {
+                        try {
+                            player.getClass().getMethod("e", String.class).invoke(player, cmd);
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                };
+            }
+            ChatExtras.recordTimestamp(plain);
+            ChatExtras.detectWaypointCoords(plain);
+            if (ChatExtras.parsePopupAndMaybeHide(plain)) {
+                if (player != null && !"None".equalsIgnoreCase(c.popupSound)) {
+                    try {
+                        mPlaySound.invoke(player, c.popupSound, Float.valueOf(0.5f), Float.valueOf(1.0f));
+                    } catch (Throwable ignored) {
+                    }
+                }
+                ci.cancel();
+                return;
+            }
             String myName = player == null ? "" : String.valueOf(mGetName.invoke(player));
             if (player != null && ChatState.checkMention(plain, myName) && !"None".equalsIgnoreCase(c.mentionSound) && c.mentionVolume > 0) {
                 try {
@@ -208,6 +232,12 @@ public abstract class GuiNewChatMixin {
         ModuleConfigs.ChatConfig c = ChatState.cfg();
         try {
             ensureReflect();
+            if (c.scrollWhilePeeking && ChatState.peekHeld) {
+                int w = org.lwjgl.input.Mouse.getDWheel();
+                if (w != 0) {
+                    Class.forName("avt").getMethod("b", int.class).invoke(this, Integer.valueOf(w > 0 ? 1 : -1));
+                }
+            }
             boolean chatOpen = false;
             Object mc = fMc.get(this);
             if (mc != null) {
@@ -273,8 +303,31 @@ public abstract class GuiNewChatMixin {
                 return ((Integer) mFrDraw.invoke(fr, text, Float.valueOf(x), Float.valueOf(y), Integer.valueOf(color), Boolean.TRUE)).intValue();
             }
             ModuleConfigs.ChatConfig c = ChatState.cfg();
+            String plainAll = ChatState.stripColors(text);
+            if (c.chatTabs && !ChatExtras.matchesActiveTab(plainAll)) {
+                return 0;
+            }
+            float drawX = x;
+            if (c.showChatHeads) {
+                String senderName = ChatExtras.extractSender(plainAll);
+                if (!senderName.isEmpty()) {
+                    int headTex = HudRenderer.getDefaultHeadTex((senderName.hashCode() & 1) != 0);
+                    if (headTex > 0) {
+                        org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL11.GL_TEXTURE_2D);
+                        org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, headTex);
+                        org.lwjgl.opengl.GL11.glColor4f(1.0f, 1.0f, 1.0f, ((color >>> 24) & 0xFF) / 255.0f);
+                        org.lwjgl.opengl.GL11.glBegin(org.lwjgl.opengl.GL11.GL_QUADS);
+                        org.lwjgl.opengl.GL11.glTexCoord2f(0.0f, 0.0f); org.lwjgl.opengl.GL11.glVertex2f(x, y);
+                        org.lwjgl.opengl.GL11.glTexCoord2f(0.0f, 1.0f); org.lwjgl.opengl.GL11.glVertex2f(x, y + 8.0f);
+                        org.lwjgl.opengl.GL11.glTexCoord2f(1.0f, 1.0f); org.lwjgl.opengl.GL11.glVertex2f(x + 8.0f, y + 8.0f);
+                        org.lwjgl.opengl.GL11.glTexCoord2f(1.0f, 0.0f); org.lwjgl.opengl.GL11.glVertex2f(x + 8.0f, y);
+                        org.lwjgl.opengl.GL11.glEnd();
+                        drawX += 10.0f;
+                    }
+                }
+            }
             if (c.chatSearch && ChatState.searchOpen && !ChatState.searchQuery.isEmpty()) {
-                String plain = ChatState.stripColors(text);
+                String plain = plainAll;
                 boolean match = ChatState.matchesSearch(plain);
                 if (!match) {
                     if (c.onlyShowMatches) {
@@ -302,7 +355,7 @@ public abstract class GuiNewChatMixin {
                     }
                 }
             }
-            return ((Integer) mFrDraw.invoke(fr, text, Float.valueOf(x), Float.valueOf(y), Integer.valueOf(color), Boolean.valueOf(c.textShadow))).intValue();
+            return ((Integer) mFrDraw.invoke(fr, text, Float.valueOf(drawX), Float.valueOf(y), Integer.valueOf(color), Boolean.valueOf(c.textShadow))).intValue();
         } catch (Throwable ignored) {
             return 0;
         }

@@ -2,6 +2,7 @@ package dev.elistrr.com.v1_8_9.mixin;
 
 import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.config.ModuleConfigs;
+import dev.elistrr.com.module.runtime.ChatExtras;
 import dev.elistrr.com.module.runtime.ChatState;
 import org.lwjgl.input.Keyboard;
 import org.spongepowered.asm.mixin.Mixin;
@@ -68,6 +69,7 @@ public abstract class GuiChatMixin {
         }
         try {
             ensureReflect();
+            ChatExtras.restoreLastTabIfNeeded();
             ModuleConfigs.ChatConfig c = ChatState.cfg();
             Object mc = fMc.get(this);
             Object input = fInput.get(this);
@@ -102,13 +104,35 @@ public abstract class GuiChatMixin {
     private void comDrawChatSearchOverlay(int mouseX, int mouseY, float partialTicks, CallbackInfo ci) {
         if (!ChatState.isEnabled()) return;
         ModuleConfigs.ChatConfig c = ChatState.cfg();
-        if (!c.chatSearch || !ChatState.searchOpen) return;
         try {
             ensureReflect();
             Object mc = fMc.get(this);
             Object fr = mc == null ? null : fFont.get(mc);
             if (fr == null) return;
+            int sw = fWidth.getInt(this);
             int sh = fHeight.getInt(this);
+            if (c.hoverImagePreview || c.timestampsOnHover) {
+                Object ig = fIngame.get(mc);
+                Object chat = ig == null ? null : mGetChatGui.invoke(ig);
+                Object comp = chat == null ? null : mGetChatComp.invoke(chat, Integer.valueOf(mouseX), Integer.valueOf(mouseY));
+                if (comp != null) {
+                    String plain = String.valueOf(mGetUnformatted.invoke(comp));
+                    if (c.hoverImagePreview) {
+                        String url = ChatExtras.findImageUrl(plain);
+                        if (url != null) {
+                            ChatExtras.drawHoverImagePreview(url, mouseX, mouseY, sw, sh);
+                        }
+                    }
+                    if (c.timestampsOnHover) {
+                        String ts = ChatExtras.getHoverTimestamp(plain);
+                        if (!ts.isEmpty()) {
+                            mDrawRect.invoke(null, Integer.valueOf(mouseX + 6), Integer.valueOf(mouseY - 12), Integer.valueOf(mouseX + 46), Integer.valueOf(mouseY - 1), Integer.valueOf(0xCC0E1014));
+                            mFrDraw.invoke(fr, ts, Float.valueOf(mouseX + 9.0f), Float.valueOf(mouseY - 10.0f), Integer.valueOf(0xFFCCCCCC), Boolean.TRUE);
+                        }
+                    }
+                }
+            }
+            if (!c.chatSearch || !ChatState.searchOpen) return;
             int bx = 2;
             int by = sh - 28;
             int bw = 180;
@@ -158,6 +182,24 @@ public abstract class GuiChatMixin {
         ModuleConfigs.ChatConfig c = ChatState.cfg();
         try {
             ensureReflect();
+            if (c.chatTabs) {
+                int sh = fHeight.getInt(this);
+                int ty = sh - 28;
+                if (mouseY >= ty && mouseY <= ty + 10) {
+                    float tx = 4.0f;
+                    java.util.List<String> tabs = ChatExtras.getTabs();
+                    for (int i = 0; i < tabs.size(); i++) {
+                        String t = tabs.get(i);
+                        float tw = dev.elistrr.com.render.VanillaFont.getWidth(t, 0.72f) + 8.0f;
+                        if (mouseX >= tx && mouseX <= tx + tw) {
+                            ChatExtras.setActiveTab(t);
+                            ci.cancel();
+                            return;
+                        }
+                        tx += tw + 2.0f;
+                    }
+                }
+            }
             if (c.chatSearch && ChatState.searchOpen) {
                 int sh = fHeight.getInt(this);
                 if (mouseX >= 2 && mouseX <= 182 && mouseY >= sh - 28 && mouseY <= sh - 16) {

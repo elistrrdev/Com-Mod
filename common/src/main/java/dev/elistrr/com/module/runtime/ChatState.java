@@ -295,6 +295,7 @@ public final class ChatState {
         } else {
             peekHeld = false;
         }
+        ChatExtras.updateKeysAndPopups(inWorldNoGui, chatOpen, null);
 
         if (c.chatSearch && c.chatSearchKey != null && !"NONE".equalsIgnoreCase(c.chatSearchKey)) {
             boolean ctrl = Keyboard.isKeyDown(Keyboard.KEY_LCONTROL) || Keyboard.isKeyDown(Keyboard.KEY_RCONTROL);
@@ -336,9 +337,7 @@ public final class ChatState {
         if (!isEnabled() || !cfg().chatSearch || !searchOpen || searchQuery == null || searchQuery.isEmpty()) {
             return true;
         }
-        String q = cfg().caseSensitiveSearch ? searchQuery : searchQuery.toLowerCase();
-        String p = cfg().caseSensitiveSearch ? plain : plain.toLowerCase();
-        return p.contains(q);
+        return ChatExtras.matchesSearchWithOperators(plain, searchQuery, cfg().caseSensitiveSearch, cfg().searchOperators);
     }
 
     public static int getAlphaScaledColor(int argb, float opacityScale) {

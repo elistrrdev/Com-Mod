@@ -64,6 +64,7 @@ public final class ComRuntime {
         PROFILES.getActiveProfile().moduleEnabled.put(id, Boolean.valueOf(enabled));
         if (changed) {
             ComDebug.log("module " + id + " -> " + (enabled ? "ENABLED" : "DISABLED"));
+            dev.elistrr.com.module.runtime.ComNotifications.notifyModuleToggle(id, enabled);
             PROFILES.saveDefaultStore();
         }
     }

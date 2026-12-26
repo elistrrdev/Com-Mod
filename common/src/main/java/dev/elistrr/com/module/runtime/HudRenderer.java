@@ -51,9 +51,11 @@ public final class HudRenderer {
         boolean drawSbNotice = ModuleSnapshots.scoreboardNoticeUntilMs > System.currentTimeMillis() && !ModuleSnapshots.scoreboardNoticeText.isEmpty();
         boolean drawWpErr = WaypointManager.lastErrorUntilMs > System.currentTimeMillis() && !WaypointManager.lastError.isEmpty();
 
+        boolean drawChatExtras = ChatState.isEnabled();
+        boolean drawNotifs = ComNotifications.hasActive();
         if (!drawFps && !drawCps && !drawTss && !drawArmor && !drawKeys && !drawCoords && !drawDay
             && !drawPotions && !drawDir && !drawScoreboard && !drawPing && !drawItemCounter && !drawPotionCounter
-            && !drawClock && !drawMemory && !drawTitles && !drawBreak && !drawSbNotice && !drawWpErr) {
+            && !drawClock && !drawMemory && !drawTitles && !drawBreak && !drawSbNotice && !drawWpErr && !drawChatExtras && !drawNotifs) {
             return;
         }
 
@@ -122,6 +124,12 @@ public final class HudRenderer {
             if (drawMemory) {
                 HudElement el = findElement("memory_usage");
                 if (el != null) renderMemoryUsage(el, scaledW, scaledH, false);
+            }
+            if (drawChatExtras) {
+                ChatExtras.renderOverlays(scaledW, scaledH, ModuleSnapshots.chatOpen);
+            }
+            if (drawNotifs) {
+                ComNotifications.render(scaledW, scaledH);
             }
             if (drawBreak) {
                 ModuleConfigs.ArmorStatusConfig ac = ComRuntime.getModuleConfigs().armorStatus;
@@ -363,6 +371,7 @@ public final class HudRenderer {
 
         float cx = bx + pad;
         float cy = by + pad * 0.7f;
+        float rowGapExtra = cfg.moveIndividually ? (3.0f * s) : 0.0f;
         for (int i = 0; i < parts.size(); i++) {
             String[] p = parts.get(i);
             int lCol = parseArgb(p[2], 0xFFFFFFFF);
@@ -371,11 +380,42 @@ public final class HudRenderer {
                 drawText(p[0], cx, cy, s, lCol, cfg.textShadow);
             }
             float lw = p[0].isEmpty() ? 0.0f : VanillaFont.getWidth(p[0], s);
-            drawText(p[1], cx + lw, cy, s, tCol, cfg.textShadow);
-            if (vertical) {
-                cy += rowStep;
+            if (cfg.dirShowMod && "Facing: ".equals(p[0]) || (cfg.showDirection && i == parts.size() - (cfg.showBiome ? 2 : 1) && cfg.dirShowMod)) {
+                String mxStr = ModuleSnapshots.getModX(yaw);
+                String mzStr = ModuleSnapshots.getModZ(yaw);
+                String baseDir = cfg.dirShowCardinal ? ModuleSnapshots.getCardinalDirection(yaw) : "";
+                float fx = cx + lw;
+                if (!baseDir.isEmpty()) {
+                    drawText(baseDir, fx, cy, s, tCol, cfg.textShadow);
+                    fx += VanillaFont.getWidth(baseDir, s);
+                }
+                if (!mxStr.isEmpty() || !mzStr.isEmpty()) {
+                    String open = (baseDir.isEmpty() ? "" : " ") + "(";
+                    drawText(open, fx, cy, s, tCol, cfg.textShadow);
+                    fx += VanillaFont.getWidth(open, s);
+                    if (!mxStr.isEmpty()) {
+                        String xSeg = mxStr + "X";
+                        drawText(xSeg, fx, cy, s, parseArgb(cfg.dirModColorX, tCol), cfg.textShadow);
+                        fx += VanillaFont.getWidth(xSeg, s);
+                    }
+                    if (!mxStr.isEmpty() && !mzStr.isEmpty()) {
+                        drawText(" ", fx, cy, s, tCol, cfg.textShadow);
+                        fx += VanillaFont.getWidth(" ", s);
+                    }
+                    if (!mzStr.isEmpty()) {
+                        String zSeg = mzStr + "Z";
+                        drawText(zSeg, fx, cy, s, parseArgb(cfg.dirModColorZ, tCol), cfg.textShadow);
+                        fx += VanillaFont.getWidth(zSeg, s);
+                    }
+                    drawText(")", fx, cy, s, tCol, cfg.textShadow);
+                }
             } else {
-                cx += lw + VanillaFont.getWidth(p[1] + "  ", s);
+                drawText(p[1], cx + lw, cy, s, tCol, cfg.textShadow);
+            }
+            if (vertical) {
+                cy += rowStep + rowGapExtra;
+            } else {
+                cx += lw + VanillaFont.getWidth(p[1] + (cfg.moveIndividually ? "    " : "  "), s);
             }
         }
     }
@@ -415,20 +455,32 @@ public final class HudRenderer {
         String ls = arrows ? "\u0001D" : ModuleSnapshots.labelS;
         String ld = arrows ? "\u0001R" : ModuleSnapshots.labelD;
 
-        if (cfg.showMovementKeys) {
-            float pW = preview ? 0.0f : (cfg.animate ? ModuleSnapshots.keyFade[0] : (ModuleSnapshots.keyW ? 1.0f : 0.0f));
-            float pA = preview ? 0.0f : (cfg.animate ? ModuleSnapshots.keyFade[1] : (ModuleSnapshots.keyA ? 1.0f : 0.0f));
-            float pS = preview ? 0.0f : (cfg.animate ? ModuleSnapshots.keyFade[2] : (ModuleSnapshots.keyS ? 1.0f : 0.0f));
-            float pD = preview ? 0.0f : (cfg.animate ? ModuleSnapshots.keyFade[3] : (ModuleSnapshots.keyD ? 1.0f : 0.0f));
-            drawKeyBox(cfg, x + box + gap, cy, box, box, lw, null, pW, s);
-            cy += box + gap;
-            drawKeyBox(cfg, x, cy, box, box, la, null, pA, s);
-            drawKeyBox(cfg, x + box + gap, cy, box, box, ls, null, pS, s);
-            drawKeyBox(cfg, x + (box + gap) * 2.0f, cy, box, box, ld, null, pD, s);
-            cy += box + gap;
+        boolean ind = "Individual".equalsIgnoreCase(cfg.mode);
+        boolean showW = !ind || cfg.indForward;
+        boolean showA = !ind || cfg.indLeft;
+        boolean showS = !ind || cfg.indBack;
+        boolean showD = !ind || cfg.indRight;
+        boolean showLmb = !ind || cfg.indAttack;
+        boolean showRmb = !ind || cfg.indUse;
+        boolean showSp = cfg.showSpaceBar && (!ind || cfg.indJump);
+        boolean showMt = cfg.showMouseTracker && (!ind || cfg.indMouseTracker);
+
+        if (cfg.showMovementKeys && (showW || showA || showS || showD)) {
+            float pW = easeKeyFade(cfg, preview ? 0.0f : (cfg.animate ? ModuleSnapshots.keyFade[0] : (ModuleSnapshots.keyW ? 1.0f : 0.0f)));
+            float pA = easeKeyFade(cfg, preview ? 0.0f : (cfg.animate ? ModuleSnapshots.keyFade[1] : (ModuleSnapshots.keyA ? 1.0f : 0.0f)));
+            float pS = easeKeyFade(cfg, preview ? 0.0f : (cfg.animate ? ModuleSnapshots.keyFade[2] : (ModuleSnapshots.keyS ? 1.0f : 0.0f)));
+            float pD = easeKeyFade(cfg, preview ? 0.0f : (cfg.animate ? ModuleSnapshots.keyFade[3] : (ModuleSnapshots.keyD ? 1.0f : 0.0f)));
+            if (showW) drawKeyBox(cfg, x + box + gap, cy, box, box, lw, null, pW, s);
+            if (showW) cy += box + gap;
+            if (showA || showS || showD) {
+                if (showA) drawKeyBox(cfg, x, cy, box, box, la, null, pA, s);
+                if (showS) drawKeyBox(cfg, x + box + gap, cy, box, box, ls, null, pS, s);
+                if (showD) drawKeyBox(cfg, x + (box + gap) * 2.0f, cy, box, box, ld, null, pD, s);
+                cy += box + gap;
+            }
         }
-        if (cfg.showClicks) {
-            float btnW = (totalW - gap) * 0.5f;
+        if (cfg.showClicks && (showLmb || showRmb)) {
+            float btnW = (showLmb && showRmb) ? ((totalW - gap) * 0.5f) : totalW;
             float btnH = box * 0.92f;
             int lCps = preview ? 8 : CpsTracker.getLeftCps();
             int rCps = preview ? 5 : CpsTracker.getRightCps();
@@ -440,23 +492,23 @@ public final class HudRenderer {
                 lSub = null;
                 rSub = null;
             }
-            float pL = preview ? 0.0f : (cfg.animate ? ModuleSnapshots.keyFade[5] : (ModuleSnapshots.keyLmb ? 1.0f : 0.0f));
-            float pR = preview ? 0.0f : (cfg.animate ? ModuleSnapshots.keyFade[6] : (ModuleSnapshots.keyRmb ? 1.0f : 0.0f));
-            drawKeyBox(cfg, x, cy, btnW, btnH, lLbl, lSub, pL, s);
-            drawKeyBox(cfg, x + btnW + gap, cy, btnW, btnH, rLbl, rSub, pR, s);
+            float pL = easeKeyFade(cfg, preview ? 0.0f : (cfg.animate ? ModuleSnapshots.keyFade[5] : (ModuleSnapshots.keyLmb ? 1.0f : 0.0f)));
+            float pR = easeKeyFade(cfg, preview ? 0.0f : (cfg.animate ? ModuleSnapshots.keyFade[6] : (ModuleSnapshots.keyRmb ? 1.0f : 0.0f)));
+            if (showLmb) drawKeyBox(cfg, x, cy, btnW, btnH, lLbl, lSub, pL, s);
+            if (showRmb) drawKeyBox(cfg, showLmb ? (x + btnW + gap) : x, cy, btnW, btnH, rLbl, rSub, pR, s);
             cy += btnH + gap;
         }
-        if (cfg.showSpaceBar) {
+        if (showSp) {
             float sbH = Math.max(8.0f * s, 10.0f * s * cfg.spacebarThickness);
-            float pSp = preview ? 0.0f : (cfg.animate ? ModuleSnapshots.keyFade[4] : (ModuleSnapshots.keySpace ? 1.0f : 0.0f));
+            float pSp = easeKeyFade(cfg, preview ? 0.0f : (cfg.animate ? ModuleSnapshots.keyFade[4] : (ModuleSnapshots.keySpace ? 1.0f : 0.0f)));
             drawKeyBox(cfg, x, cy, totalW, sbH, null, null, pSp, s);
-            int fg = lerpArgb(parseArgb(cfg.textColor, 0xFFFFFFFF), parseArgb(cfg.textColorPressed, 0xFF000000), pSp);
+            int fg = lerpArgb(parseArgb(cfg.textColor, 0xFFFFFFFF), parseArgb(cfg.textColorPressed, 0xFF000000), cfg.animateColor ? pSp : (pSp > 0.5f ? 1.0f : 0.0f));
             float barW = totalW * 0.56f;
             float barH = Math.max(1.2f, 1.4f * s);
             ComGL.drawRect(x + (totalW - barW) * 0.5f, cy + (sbH - barH) * 0.5f, barW, barH, fg);
             cy += sbH + gap;
         }
-        if (cfg.showMouseTracker) {
+        if (showMt) {
             float th;
             if ("Full".equalsIgnoreCase(cfg.mouseTrackerStyle)) {
                 th = totalW;
@@ -487,15 +539,34 @@ public final class HudRenderer {
         el.setRenderedBounds(x, y, totalW, totalH);
     }
 
+    private static float easeKeyFade(ModuleConfigs.KeyStrokesConfig cfg, float raw) {
+        if (!cfg.animate) return raw > 0.5f ? 1.0f : 0.0f;
+        float durScale = Math.max(0.2f, Math.min(2.0f, 0.5f / Math.max(0.1f, cfg.animationDuration)));
+        float t = Math.max(0.0f, Math.min(1.0f, raw * ("Full".equalsIgnoreCase(cfg.timerType) ? 1.0f : 1.0f) * Math.min(1.0f, durScale)));
+        String fn = cfg.timingFunction == null ? "Linear" : cfg.timingFunction;
+        if ("Ease In".equalsIgnoreCase(fn)) return t * t;
+        if ("Ease Out".equalsIgnoreCase(fn)) return 1.0f - (1.0f - t) * (1.0f - t);
+        if ("Ease In Out".equalsIgnoreCase(fn)) return t < 0.5f ? 2.0f * t * t : 1.0f - (float) Math.pow(-2.0f * t + 2.0f, 2.0) * 0.5f;
+        return t;
+    }
+
     private static void drawKeyBox(ModuleConfigs.KeyStrokesConfig cfg, float x, float y, float w, float h, String main, String sub, float pressFade, float s) {
         int bgOff = parseArgb(cfg.bgColor, 0x6F000000);
         int bgOn = parseArgb(cfg.bgColorPressed, 0x6FFFFFFF);
         int fgOff = parseArgb(cfg.textColor, 0xFFFFFFFF);
         int fgOn = parseArgb(cfg.textColorPressed, 0xFF000000);
-        int bg = lerpArgb(bgOff, bgOn, pressFade);
-        int fg = lerpArgb(fgOff, fgOn, pressFade);
+        float colT = cfg.animateColor ? pressFade : (pressFade > 0.5f ? 1.0f : 0.0f);
+        int bg = lerpArgb(bgOff, bgOn, colT);
+        int fg = lerpArgb(fgOff, fgOn, colT);
         float r = cfg.roundedCorners ? 2.5f * s : 0.0f;
-        if (cfg.animate && pressFade > 0.01f && "Stacked".equalsIgnoreCase(cfg.animationType)) {
+        if (cfg.animate && pressFade > 0.01f && "Ripple".equalsIgnoreCase(cfg.animationStyle)) {
+            ComGL.drawRoundedRect(x, y, w, h, r, bgOff);
+            float rad = Math.max(w, h) * 0.5f * pressFade;
+            ComGL.drawRoundedRect(x + w * 0.5f - rad, y + h * 0.5f - rad, rad * 2.0f, rad * 2.0f, rad, bgOn);
+        } else if (cfg.animate && pressFade > 0.01f && "Slide".equalsIgnoreCase(cfg.animationStyle)) {
+            ComGL.drawRoundedRect(x, y, w, h, r, bgOff);
+            ComGL.drawRoundedRect(x, y + h * (1.0f - pressFade), w, h * pressFade, r, bgOn);
+        } else if (cfg.animate && pressFade > 0.01f && "Stacked".equalsIgnoreCase(cfg.animationType)) {
             ComGL.drawRoundedRect(x, y, w, h, r, bgOff);
             float fillH = h * pressFade;
             ComGL.drawRoundedRect(x, y + (h - fillH), w, fillH, r, bgOn);
@@ -504,7 +575,7 @@ public final class HudRenderer {
         } else if (cfg.animate && pressFade > 0.01f && "Replace".equalsIgnoreCase(cfg.animationType)) {
             float inset = (1.0f - pressFade) * 1.6f * s;
             ComGL.drawRoundedRect(x, y, w, h, r, bgOff);
-            ComGL.drawRoundedRect(x + inset, y + inset, Math.max(1.0f, w - inset * 2.0f), Math.max(1.0f, h - inset * 2.0f), r, lerpArgb(bgOff, bgOn, pressFade));
+            ComGL.drawRoundedRect(x + inset, y + inset, Math.max(1.0f, w - inset * 2.0f), Math.max(1.0f, h - inset * 2.0f), r, lerpArgb(bgOff, bgOn, colT));
         } else {
             ComGL.drawRoundedRect(x, y, w, h, r, bg);
         }
@@ -587,9 +658,9 @@ public final class HudRenderer {
             return;
         }
 
-        boolean horiz = "Horizontal".equalsIgnoreCase(cfg.listMode);
+        boolean horiz = !cfg.vanillaMode && "Horizontal".equalsIgnoreCase(cfg.listMode);
         float iconS = 16.0f * s;
-        float step = 20.0f * s;
+        float step = (cfg.vanillaMode ? 17.0f : (cfg.movePiecesIndividually ? 23.0f : 20.0f)) * s;
         float x = el.getX(scaledW);
         float y = el.getY(scaledH);
         float ts = 0.88f * s;
@@ -597,15 +668,24 @@ public final class HudRenderer {
         float cx = x;
         float cy = y;
 
-        String pos = cfg.damagePosition == null ? "Auto" : cfg.damagePosition;
+        String pos = cfg.vanillaMode ? "Right" : (cfg.damagePosition == null ? "Auto" : cfg.damagePosition);
         if ("Auto".equalsIgnoreCase(pos)) {
             pos = x > scaledW * 0.5f ? "Left" : "Right";
         }
 
-        if (cfg.style.showBackground && !slots.isEmpty()) {
+        if (!cfg.vanillaMode && cfg.style.showBackground && !slots.isEmpty()) {
             float bgW = horiz ? slots.size() * 44.0f * s : 64.0f * s;
             float bgH = horiz ? 24.0f * s : slots.size() * step;
             drawBgAndBorder(x - 2.0f * s, y - 2.0f * s, bgW, bgH, cfg.style);
+        }
+        if (cfg.armorBars) {
+            int armorPts = preview ? 20 : Math.max(0, Math.min(20, ModuleSnapshots.totalArmor));
+            float barX = x;
+            float barY = y - 6.0f * s;
+            float barW = 48.0f * s;
+            ComGL.drawRect(barX, barY, barW, 3.5f * s, 0xAA000000);
+            int barCol = cfg.smartArmorColors ? (armorPts >= 16 ? 0xFF55E5FF : (armorPts >= 10 ? 0xFFDDDDDD : 0xFFFFAA00)) : 0xFFDDDDDD;
+            ComGL.drawRect(barX + 0.5f * s, barY + 0.5f * s, (barW - 1.0f * s) * (armorPts / 20.0f), 2.5f * s, barCol);
         }
 
         for (int i = 0; i < slots.size(); i++) {
@@ -659,7 +739,7 @@ public final class HudRenderer {
                     label = cfg.showMaxDamage ? (rem + "/" + slot.maxDamage) : String.valueOf(rem);
                 }
                 if (!cfg.staticDamageColors) {
-                    textCol = durabilityColor(cfg, pct);
+                    textCol = cfg.smartArmorColors ? armorMaterialColor(slot.name, pct, cfg) : durabilityColor(cfg, pct);
                 }
             }
             if (cfg.itemName && slot.name != null && !slot.name.isEmpty()) {
@@ -705,6 +785,19 @@ public final class HudRenderer {
         float arH = horiz ? (24.0f * s) : Math.max(step, cy - y);
         float arX = ("Left".equalsIgnoreCase(pos) && !horiz) ? x : x;
         el.setRenderedBounds(arX, y, arW, arH);
+    }
+
+    private static int armorMaterialColor(String name, float pct, ModuleConfigs.ArmorStatusConfig cfg) {
+        if (pct < 25.0f) return durabilityColor(cfg, pct);
+        if (name != null) {
+            String n = name.toLowerCase();
+            if (n.contains("diamond")) return 0xFF55FFFF;
+            if (n.contains("gold")) return 0xFFFFD84D;
+            if (n.contains("iron")) return 0xFFEEEEEE;
+            if (n.contains("chain")) return 0xFFBBBBBB;
+            if (n.contains("leather")) return 0xFFB87848;
+        }
+        return durabilityColor(cfg, pct);
     }
 
     private static int durabilityColor(ModuleConfigs.ArmorStatusConfig cfg, float pct) {
@@ -1092,6 +1185,36 @@ public final class HudRenderer {
                 String mv = String.valueOf(Math.round(normYaw));
                 float ms = 0.72f * s;
                 drawText(mv, centerX - VanillaFont.getWidth(mv, ms) * 0.5f, y + 1.0f * s, ms, mc, cfg.textShadow);
+            }
+        }
+        if (!"OFF".equalsIgnoreCase(cfg.waypointsMode)) {
+            boolean above = "ABOVE".equalsIgnoreCase(cfg.waypointsMode);
+            List<WaypointManager.Waypoint> wps = WaypointManager.getRenderable();
+            float my = above ? (y - 4.0f * s) : (y + barH + 1.0f * s);
+            for (int i = 0; i < wps.size(); i++) {
+                WaypointManager.Waypoint wp = wps.get(i);
+                double ddx = wp.x + 0.5 - ModuleSnapshots.posX;
+                double ddz = wp.z + 0.5 - ModuleSnapshots.posZ;
+                float bearing = (float) Math.toDegrees(Math.atan2(-ddx, ddz));
+                float delta = bearing - normYaw;
+                while (delta > 180.0f) delta -= 360.0f;
+                while (delta < -180.0f) delta += 360.0f;
+                if (Math.abs(delta) > 85.0f) continue;
+                float mx = centerX + delta * pxPerDeg;
+                ComGL.drawRoundedRect(mx - 2.0f * s, my, 4.0f * s, 4.0f * s, 1.0f * s, parseArgb(wp.color, 0xFF55AAFF) | 0xFF000000);
+            }
+        }
+        if (!"OFF".equalsIgnoreCase(cfg.externalMarkersMode)) {
+            boolean above = "ABOVE".equalsIgnoreCase(cfg.externalMarkersMode);
+            float my = above ? (y - 3.0f * s) : (y + barH + 1.0f * s);
+            float[] extDeg = {0.0f, 90.0f, 180.0f, 270.0f};
+            for (int i = 0; i < extDeg.length; i++) {
+                float delta = extDeg[i] - normYaw;
+                while (delta > 180.0f) delta -= 360.0f;
+                while (delta < -180.0f) delta += 360.0f;
+                if (Math.abs(delta) > 85.0f) continue;
+                float mx = centerX + delta * pxPerDeg;
+                ComGL.drawRect(mx - 0.5f, my, 1.0f, 2.5f * s, 0xAA759EE5);
             }
         }
     }
@@ -1548,7 +1671,7 @@ public final class HudRenderer {
     private static int alexHeadTexId = -1;
     private static boolean headsAttempted = false;
 
-    private static int getDefaultHeadTex(boolean alex) {
+    public static int getDefaultHeadTex(boolean alex) {
         if (!headsAttempted) {
             headsAttempted = true;
             steveHeadTexId = loadVanillaHead("assets/minecraft/textures/entity/steve.png");

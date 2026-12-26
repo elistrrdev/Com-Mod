@@ -4,6 +4,7 @@ import dev.elistrr.com.module.runtime.ToggleSprintSneakController;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.lang.reflect.Field;
@@ -65,6 +66,19 @@ public abstract class EntityPlayerSPMixin {
         mIsSprinting = entity.getMethod("aw");
         mIsSneaking = entity.getMethod("av");
         comSpInit = true;
+    }
+
+    @ModifyVariable(method = "e(Ljava/lang/String;)V", at = @At("HEAD"), argsOnly = true, remap = false)
+    private String comExpandOutgoingChat(String msg) {
+        String out = dev.elistrr.com.module.runtime.ChatExtras.expandOutgoingMessage(msg);
+        return out == null ? "" : out;
+    }
+
+    @Inject(method = "e(Ljava/lang/String;)V", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comCancelAliasCmd(String msg, CallbackInfo ci) {
+        if (msg != null && msg.isEmpty()) {
+            ci.cancel();
+        }
     }
 
     @Inject(method = "m()V", at = @At(value = "INVOKE", target = "Lbeu;a()V", shift = At.Shift.AFTER), remap = false)

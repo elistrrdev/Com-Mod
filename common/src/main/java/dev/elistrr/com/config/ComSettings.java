@@ -20,7 +20,6 @@ public class ComSettings {
     public String notificationsPosition = "Top Right";
 
     public boolean modToggleNotification = true;
-    public boolean streamerModeNotification = true;
     public boolean serverNotifications = true;
     public boolean highPollingRateWarning = true;
     public boolean reducedDebugInfoWarning = true;
@@ -37,7 +36,6 @@ public class ComSettings {
     public int scrollingSpeed = 100;
     public boolean momentumScrolling = false;
     public boolean showAccessibilityCursors = true;
-    public boolean streamerMode = false;
 
     public String globalTextColor = "#ffffff";
     public String globalBorderColor = "#ffffff";

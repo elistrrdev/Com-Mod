@@ -25,7 +25,8 @@
     "RenderGlobalParticleMixin",
     "EffectRendererMixin",
     "RenderMixin",
-    "EntityPlayerMixin"
+    "EntityPlayerMixin",
+    "InventoryPlayerMixin"
   ],
   "server": []
 }

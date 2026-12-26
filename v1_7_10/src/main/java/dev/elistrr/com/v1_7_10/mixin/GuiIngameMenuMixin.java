@@ -76,6 +76,10 @@ public abstract class GuiIngameMenuMixin {
         try {
             ensureReflect();
             int id = fBtnId.getInt(button);
+            if (id == 1 && !dev.elistrr.com.module.runtime.ComNotifications.checkSmartDisconnectConfirm()) {
+                ci.cancel();
+                return;
+            }
             if (id == ComPauseMenuRenderer.BTN_SERVER_LIST) {
                 Object mc = fMc.get(this);
                 mDisplayGui.invoke(mc, cMultiplayer.newInstance(this));

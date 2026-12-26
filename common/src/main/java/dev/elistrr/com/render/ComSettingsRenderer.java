@@ -704,7 +704,14 @@ public final class ComSettingsRenderer {
             mc.toggleSprintSneak.style,
             mc.armorStatus.style,
             mc.coordinates.style,
-            mc.dayCounter.style
+            mc.dayCounter.style,
+            mc.potionEffects.style,
+            mc.directionHud.style,
+            mc.ping.style,
+            mc.itemCounter.style,
+            mc.potionCounter.style,
+            mc.clock.style,
+            mc.memoryUsage.style
         };
         for (dev.elistrr.com.config.ModuleConfigs.HudStyleConfig st : styles) {
             if ("globalTextColor".equals(id)) {
@@ -732,6 +739,20 @@ public final class ComSettingsRenderer {
             } else if ("globalTextShadow".equals(id)) {
                 st.textShadow = s.globalTextShadow;
             }
+        }
+        if ("globalBackgroundColor".equals(id)) {
+            mc.scoreboard.backgroundColor = s.globalBackgroundColor;
+            mc.scoreboard.headerColor = s.globalBackgroundColor;
+        } else if ("globalBorderColor".equals(id)) {
+            mc.scoreboard.borderColor = s.globalBorderColor;
+        } else if ("globalBorderThickness".equals(id)) {
+            mc.scoreboard.borderThickness = s.globalBorderThickness;
+        } else if ("globalBorder".equals(id)) {
+            mc.scoreboard.border = s.globalBorder;
+        } else if ("globalRoundedCorners".equals(id)) {
+            mc.scoreboard.roundedCorners = s.globalRoundedCorners;
+        } else if ("globalTextShadow".equals(id)) {
+            mc.scoreboard.textShadow = s.globalTextShadow;
         }
         ComRuntime.getProfiles().saveDefaultStore();
         dev.elistrr.com.ComDebug.log("settings APPLY TO ALL -> " + id);
@@ -884,9 +905,8 @@ public final class ComSettingsRenderer {
             ));
 
             r.add(SettingRow.section("REMINDERS"));
-            r.add(SettingRow.togglePair(
-                "Mod Toggle Notification", new BoolGetter() { public boolean get() { return s.modToggleNotification; } }, new BoolSetter() { public void set(boolean v) { s.modToggleNotification = v; } },
-                "Streamer Mode Notification", new BoolGetter() { public boolean get() { return s.streamerModeNotification; } }, new BoolSetter() { public void set(boolean v) { s.streamerModeNotification = v; } }
+            r.add(SettingRow.toggleSingle(
+                "Mod Toggle Notification", new BoolGetter() { public boolean get() { return s.modToggleNotification; } }, new BoolSetter() { public void set(boolean v) { s.modToggleNotification = v; } }
             ));
             r.add(SettingRow.togglePair(
                 "Server Notifications", new BoolGetter() { public boolean get() { return s.serverNotifications; } }, new BoolSetter() { public void set(boolean v) { s.serverNotifications = v; } },
@@ -925,9 +945,6 @@ public final class ComSettingsRenderer {
             r.add(SettingRow.togglePair(
                 "Momentum scrolling", new BoolGetter() { public boolean get() { return s.momentumScrolling; } }, new BoolSetter() { public void set(boolean v) { s.momentumScrolling = v; } },
                 "Show Accessibility Cursors", new BoolGetter() { public boolean get() { return s.showAccessibilityCursors; } }, new BoolSetter() { public void set(boolean v) { s.showAccessibilityCursors = v; } }
-            ));
-            r.add(SettingRow.toggleSingle(
-                "Streamer Mode", new BoolGetter() { public boolean get() { return s.streamerMode; } }, new BoolSetter() { public void set(boolean v) { s.streamerMode = v; } }
             ));
 
             r.add(SettingRow.section("GLOBAL COLOR"));
