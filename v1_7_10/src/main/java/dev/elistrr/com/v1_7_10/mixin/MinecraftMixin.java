@@ -2,8 +2,12 @@ package dev.elistrr.com.v1_7_10.mixin;
 
 import dev.elistrr.com.ComDebug;
 import dev.elistrr.com.ComRuntime;
+import dev.elistrr.com.module.runtime.CpsTracker;
+import dev.elistrr.com.module.runtime.ToggleSprintSneakController;
+import dev.elistrr.com.module.runtime.ZoomController;
 import dev.elistrr.com.render.ComGuiState;
 import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.Display;
 import org.lwjgl.opengl.DisplayMode;
 import org.spongepowered.asm.mixin.Mixin;
@@ -25,9 +29,15 @@ public abstract class MinecraftMixin {
     private static boolean comLastActive = true;
     private static Field fWorld;
     private static Field fCurrentScreen;
+    private static Field fGameSettings;
     private static Field fFullscreen;
     private static Field fDisplayW;
     private static Field fDisplayH;
+    private static Field fDebugFps;
+    private static Field fKeySprint;
+    private static Field fKeySneak;
+    private static Field fKeyForward;
+    private static Field fKeyPressed;
     private static Method mDisplayGui;
     private static Method mResize;
     private static Method mUpdateFb;
@@ -38,6 +48,8 @@ public abstract class MinecraftMixin {
     private static int savedWinH = 720;
     private static int savedWinX = 100;
     private static int savedWinY = 100;
+    private static boolean comRawLmbWasDown = false;
+    private static boolean comRawRmbWasDown = false;
 
     private static void ensureReflect() throws Exception {
         if (comMcInit) {
@@ -45,12 +57,22 @@ public abstract class MinecraftMixin {
         }
         Class<?> mcClass = Class.forName("bao");
         Class<?> guiScreen = Class.forName("bdw");
+        Class<?> gsClass = Class.forName("bbj");
+        Class<?> kbClass = Class.forName("bal");
         fWorld = mcClass.getField("f");
         fCurrentScreen = mcClass.getField("n");
+        fGameSettings = mcClass.getField("u");
         fFullscreen = mcClass.getDeclaredField("N");
         fFullscreen.setAccessible(true);
+        fDebugFps = mcClass.getDeclaredField("ac");
+        fDebugFps.setAccessible(true);
         fDisplayW = mcClass.getField("d");
         fDisplayH = mcClass.getField("e");
+        fKeySprint = gsClass.getField("af");
+        fKeySneak = gsClass.getField("Z");
+        fKeyForward = gsClass.getField("U");
+        fKeyPressed = kbClass.getDeclaredField("h");
+        fKeyPressed.setAccessible(true);
         mDisplayGui = mcClass.getMethod("a", guiScreen);
         mResize = mcClass.getDeclaredMethod("a", int.class, int.class);
         mResize.setAccessible(true);
@@ -102,10 +124,34 @@ public abstract class MinecraftMixin {
         ComDebug.log("1.7.10 borderless complete " + fDisplayW.getInt(mc) + "x" + fDisplayH.getInt(mc));
     }
 
+    @Inject(method = "al()V", at = @At("HEAD"), remap = false)
+    private void comClickMouse(CallbackInfo ci) {
+        CpsTracker.recordValidLeft();
+    }
+
+    @Inject(method = "am()V", at = @At("HEAD"), remap = false)
+    private void comRightClickMouse(CallbackInfo ci) {
+        CpsTracker.recordValidRight();
+    }
+
+    @Redirect(
+        method = "p()V",
+        at = @At(value = "INVOKE", target = "Lorg/lwjgl/input/Mouse;getEventDWheel()I"),
+        remap = false
+    )
+    private int comRedirectWheel() {
+        int wheel = Mouse.getEventDWheel();
+        if (wheel != 0 && ZoomController.handleScrollWheel(wheel)) {
+            return 0;
+        }
+        return wheel;
+    }
+
     @Inject(method = "p()V", at = @At("RETURN"), remap = false)
     private void comRunTick(CallbackInfo ci) {
         try {
             ensureReflect();
+            ComRuntime.setCurrentFps(fDebugFps.getInt(null));
             if (!comInitialFsChecked) {
                 comInitialFsChecked = true;
                 boolean wantFs = ComRuntime.getProfiles().getActiveProfile().settings.borderlessFullscreen
@@ -129,11 +175,37 @@ public abstract class MinecraftMixin {
                 comLastActive = active;
                 ComDebug.log("1.7.10 focus active=" + active + " fsField=" + fFullscreen.getBoolean(this) + " dispFs=" + Display.isFullscreen() + " size=" + Display.getWidth() + "x" + Display.getHeight() + " pos=" + Display.getX() + "," + Display.getY());
             }
+
+            boolean inWorld = fWorld.get(this) != null;
+            boolean guiOpen = fCurrentScreen.get(this) != null;
+            boolean inWorldNoGui = inWorld && !guiOpen;
+
+            boolean lmbDown = Mouse.isButtonDown(0);
+            boolean rmbDown = Mouse.isButtonDown(1);
+            if (lmbDown && !comRawLmbWasDown) {
+                CpsTracker.recordRawLeft();
+            }
+            if (rmbDown && !comRawRmbWasDown) {
+                CpsTracker.recordRawRight();
+            }
+            comRawLmbWasDown = lmbDown;
+            comRawRmbWasDown = rmbDown;
+
+            ZoomController.updateInput(inWorldNoGui);
+
+            Object gs = fGameSettings.get(this);
+            if (gs != null) {
+                boolean sprintDown = isKeyBindDown(fKeySprint.get(gs));
+                boolean sneakDown = isKeyBindDown(fKeySneak.get(gs));
+                boolean fwdDown = isKeyBindDown(fKeyForward.get(gs));
+                ToggleSprintSneakController.updateKeys(inWorldNoGui, guiOpen, sprintDown, sneakDown, fwdDown);
+            }
+
             String keyName = ComRuntime.getProfiles().getActiveProfile().settings.keyModMenu;
             int keyCode = Keyboard.getKeyIndex(keyName);
             boolean down = keyCode > 0 && Keyboard.isKeyDown(keyCode);
             if (down && !comModKeyWasDown) {
-                if (fWorld.get(this) != null && fCurrentScreen.get(this) == null) {
+                if (inWorldNoGui) {
                     ComDebug.log("1.7.10 opening HUD editor via " + keyName);
                     Object screen = cGuiScreen.newInstance();
                     ComGuiState.open(screen, ComGuiState.View.HUD_EDITOR);
@@ -144,6 +216,13 @@ public abstract class MinecraftMixin {
         } catch (Throwable ex) {
             ComDebug.log("1.7.10 runTick error: " + ex);
         }
+    }
+
+    private static boolean isKeyBindDown(Object kb) throws Exception {
+        if (kb == null) {
+            return false;
+        }
+        return fKeyPressed.getBoolean(kb);
     }
 
     @Redirect(

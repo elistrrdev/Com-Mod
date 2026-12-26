@@ -696,6 +696,42 @@ public final class ComSettingsRenderer {
     }
 
     private static void flashApplied(String id) {
+        ComSettings s = ComRuntime.getProfiles().getActiveProfile().settings;
+        dev.elistrr.com.config.ModuleConfigs mc = ComRuntime.getModuleConfigs();
+        dev.elistrr.com.config.ModuleConfigs.HudStyleConfig[] styles = {
+            mc.fps.style,
+            mc.cps.style,
+            mc.toggleSprintSneak.style
+        };
+        for (dev.elistrr.com.config.ModuleConfigs.HudStyleConfig st : styles) {
+            if ("globalTextColor".equals(id)) {
+                st.textColor = s.globalTextColor;
+            } else if ("globalBorderColor".equals(id)) {
+                st.borderColor = s.globalBorderColor;
+            } else if ("globalBracketColor".equals(id)) {
+                st.bracketColor = s.globalBracketColor;
+            } else if ("globalBackgroundColor".equals(id)) {
+                st.bgColor = s.globalBackgroundColor;
+            } else if ("globalBackgroundHeight".equals(id)) {
+                st.bgHeight = s.globalBackgroundHeight;
+            } else if ("globalBackgroundWidth".equals(id)) {
+                st.bgWidth = s.globalBackgroundWidth;
+            } else if ("globalBorderThickness".equals(id)) {
+                st.borderThickness = s.globalBorderThickness;
+            } else if ("globalShowBackground".equals(id)) {
+                st.showBackground = s.globalShowBackground;
+            } else if ("globalShowBrackets".equals(id)) {
+                st.showBrackets = s.globalShowBrackets;
+            } else if ("globalBorder".equals(id)) {
+                st.border = s.globalBorder;
+            } else if ("globalRoundedCorners".equals(id)) {
+                st.roundedCorners = s.globalRoundedCorners;
+            } else if ("globalTextShadow".equals(id)) {
+                st.textShadow = s.globalTextShadow;
+            }
+        }
+        ComRuntime.getProfiles().saveDefaultStore();
+        dev.elistrr.com.ComDebug.log("settings APPLY TO ALL -> " + id);
         appliedFlashId = id;
         appliedFlashUntil = System.currentTimeMillis() + 1200L;
     }

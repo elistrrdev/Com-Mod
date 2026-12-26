@@ -8,11 +8,11 @@ public final class ModuleRegistry {
     private static final List<ModuleMeta> MODULES = new ArrayList<ModuleMeta>();
 
     static {
-        add("1_7_visuals", "1.7 Visuals", "Restore classic 1.7 animations.", ModuleCategory.MECHANIC);
-        add("fps", "FPS", "Display your FPS on the HUD.", ModuleCategory.HUD);
-        add("cps", "CPS", "Display clicks per second.", ModuleCategory.HUD);
-        add("toggle_sneak_sprint", "Toggle Sneak/Sprint", "Toggle sprint and sneak states.", ModuleCategory.MECHANIC);
-        add("zoom", "Zoom", "Smooth camera zoom keybind.", ModuleCategory.MECHANIC);
+        addImpl("1_7_visuals", "1.7 Visuals", "Revert certain visuals and animations to how they behaved on 1.7.", ModuleCategory.MECHANIC);
+        addImpl("fps", "FPS", "Display your FPS on the HUD.", ModuleCategory.HUD);
+        addImpl("cps", "CPS", "Displays your clicking speed on the HUD.", ModuleCategory.HUD);
+        addImpl("toggle_sneak_sprint", "Toggle Sprint/Sneak", "Make the sprinting and sneaking keys toggleable instead of needing to be held down.", ModuleCategory.MECHANIC);
+        addImpl("zoom", "Zoom", "Allows you to smoothly zoom in and out.", ModuleCategory.MECHANIC);
         add("armor_status", "Armor Status", "Show equipped armor durability.", ModuleCategory.HUD);
         add("key_strokes", "Key Strokes", "Show pressed movement and mouse keys.", ModuleCategory.HUD);
         add("coordinates", "Coordinates", "Display current XYZ coordinates.", ModuleCategory.HUD);
@@ -26,7 +26,6 @@ public final class ModuleRegistry {
         add("item_counter", "Item Counter", "Count selected items in inventory.", ModuleCategory.HUD);
         add("potion_counter", "Potion Counter", "Count healing potions in inventory.", ModuleCategory.HUD);
         add("ping", "Ping", "Display server connection latency.", ModuleCategory.HUD);
-        add("motion_blur", "Motion Blur", "Apply subtle camera motion blur.", ModuleCategory.MECHANIC);
         add("pack_organizer", "Pack Organizer", "Organize resource packs into folders.", ModuleCategory.SERVER);
         add("chat", "Chat", "Customize chat layout and behavior.", ModuleCategory.SERVER);
         add("tab_editor", "Tab Editor", "Customize player list overlay.", ModuleCategory.SERVER);
@@ -54,7 +53,6 @@ public final class ModuleRegistry {
         add("overlay", "Overlay", "Customize screen overlays.", ModuleCategory.SERVER);
         add("action_bar", "Action Bar", "Move and scale the action bar.", ModuleCategory.HUD);
         add("f3_display", "F3 Display", "Customize debug overlay.", ModuleCategory.HUD);
-        add("auto_text_hotkey", "Auto Text Hot Key", "Send saved messages by hotkey.", ModuleCategory.MECHANIC);
     }
 
     private ModuleRegistry() {
@@ -62,6 +60,10 @@ public final class ModuleRegistry {
 
     private static void add(String id, String name, String description, ModuleCategory category) {
         MODULES.add(new ModuleMeta(id, name, description, category, false));
+    }
+
+    private static void addImpl(String id, String name, String description, ModuleCategory category) {
+        MODULES.add(new ModuleMeta(id, name, description, category, true));
     }
 
     public static List<ModuleMeta> getAll() {

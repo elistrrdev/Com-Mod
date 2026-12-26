@@ -95,6 +95,11 @@ public class ProfileManager {
         if (p.settings == null) {
             p.settings = new ComSettings();
         }
+        if (p.moduleConfigs == null) {
+            p.moduleConfigs = new ModuleConfigs();
+        } else {
+            p.moduleConfigs.normalize();
+        }
     }
 
     public synchronized List<ProfileData> getProfiles() {
@@ -172,6 +177,11 @@ public class ProfileManager {
             }
             if (loaded.settings == null) {
                 loaded.settings = new ComSettings();
+            }
+            if (loaded.moduleConfigs == null) {
+                loaded.moduleConfigs = new ModuleConfigs();
+            } else {
+                loaded.moduleConfigs.normalize();
             }
             synchronized (this) {
                 profiles.add(loaded);

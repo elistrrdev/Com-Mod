@@ -35,6 +35,11 @@ public final class ComGL {
     private static int pencilIconTex = -1;
     private static int gridIconTex = -1;
     private static int compactIconTex = -1;
+    private static int icon17VisualsTex = -1;
+    private static int iconFpsTex = -1;
+    private static int iconCpsTex = -1;
+    private static int iconSprintTex = -1;
+    private static int iconZoomTex = -1;
 
     private ComGL() {
     }
@@ -672,6 +677,197 @@ public final class ComGL {
     public static void drawModuleBadgeIcon(float cx, float cy, float radius, int argb) {
         drawArc(cx, cy, radius * 0.78f, 1.4f, -150.0f, 300.0f, argb);
         drawRect(cx - 1.2f, cy - 1.2f, 2.4f, 2.4f, argb);
+    }
+
+    public static void drawModuleIcon(String moduleId, float cx, float cy, float size, int argb) {
+        if ("1_7_visuals".equals(moduleId)) {
+            if (icon17VisualsTex <= 0) {
+                icon17VisualsTex = bake17VisualsTexture();
+            }
+            drawIconTex(icon17VisualsTex, cx, cy, size, argb);
+            return;
+        }
+        if ("fps".equals(moduleId)) {
+            if (iconFpsTex <= 0) {
+                iconFpsTex = bakeFpsTexture();
+            }
+            drawIconTex(iconFpsTex, cx, cy, size, argb);
+            return;
+        }
+        if ("cps".equals(moduleId)) {
+            if (iconCpsTex <= 0) {
+                iconCpsTex = bakeCpsTexture();
+            }
+            drawIconTex(iconCpsTex, cx, cy, size, argb);
+            return;
+        }
+        if ("toggle_sneak_sprint".equals(moduleId)) {
+            if (iconSprintTex <= 0) {
+                iconSprintTex = bakeSprintTexture();
+            }
+            drawIconTex(iconSprintTex, cx, cy, size, argb);
+            return;
+        }
+        if ("zoom".equals(moduleId)) {
+            if (iconZoomTex <= 0) {
+                iconZoomTex = bakeZoomTexture();
+            }
+            drawIconTex(iconZoomTex, cx, cy, size, argb);
+            return;
+        }
+        drawModuleBadgeIcon(cx, cy, size * 0.42f, argb);
+    }
+
+    private static int bake17VisualsTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        double cx = s * 0.5;
+        double cy = s * 0.5;
+        double r = 34.0;
+        g.setStroke(new BasicStroke(6.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(new Arc2D.Double(cx - r, cy - r, r * 2.0, r * 2.0, 18.0, 144.0, Arc2D.OPEN));
+        g.draw(new Arc2D.Double(cx - r, cy - r, r * 2.0, r * 2.0, 198.0, 144.0, Arc2D.OPEN));
+        drawArrowHead(g, cx, cy, r, Math.toRadians(18.0), -1.0);
+        drawArrowHead(g, cx, cy, r, Math.toRadians(198.0), -1.0);
+        Path2D.Double eye = new Path2D.Double();
+        eye.moveTo(cx - 21.0, cy);
+        eye.quadTo(cx, cy - 17.5, cx + 21.0, cy);
+        eye.quadTo(cx, cy + 17.5, cx - 21.0, cy);
+        eye.closePath();
+        g.fill(eye);
+        g.setComposite(java.awt.AlphaComposite.Clear);
+        g.fill(new Ellipse2D.Double(cx - 8.5, cy - 8.5, 17.0, 17.0));
+        g.setComposite(java.awt.AlphaComposite.SrcOver);
+        g.setColor(Color.WHITE);
+        g.fill(new Ellipse2D.Double(cx - 4.0, cy - 4.0, 8.0, 8.0));
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static void drawArrowHead(Graphics2D g, double cx, double cy, double r, double angRad, double dirSign) {
+        double nx = Math.cos(angRad);
+        double ny = -Math.sin(angRad);
+        double tx = Math.sin(angRad) * dirSign;
+        double ty = Math.cos(angRad) * dirSign;
+        double px = cx + nx * r;
+        double py = cy + ny * r;
+        Path2D.Double tri = new Path2D.Double();
+        tri.moveTo(px + tx * 11.0, py + ty * 11.0);
+        tri.lineTo(px - tx * 5.0 + nx * 9.5, py - ty * 5.0 + ny * 9.5);
+        tri.lineTo(px - tx * 5.0 - nx * 9.5, py - ty * 5.0 - ny * 9.5);
+        tri.closePath();
+        g.fill(tri);
+    }
+
+    private static int bakeFpsTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        double cx = s * 0.5;
+        double cy = s * 0.62;
+        double outerR = 39.0;
+        double innerR = 20.0;
+        Area arc = new Area(new Arc2D.Double(cx - outerR, cy - outerR, outerR * 2.0, outerR * 2.0, 0.0, 180.0, Arc2D.PIE));
+        arc.subtract(new Area(new Ellipse2D.Double(cx - innerR, cy - innerR, innerR * 2.0, innerR * 2.0)));
+        g.fill(arc);
+        g.setComposite(java.awt.AlphaComposite.Clear);
+        g.setStroke(new BasicStroke(4.2f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
+        double[] ticks = {35.0, 68.0, 102.0, 140.0};
+        for (double deg : ticks) {
+            double rad = Math.toRadians(deg);
+            double x1 = cx + Math.cos(rad) * (innerR - 2.0);
+            double y1 = cy - Math.sin(rad) * (innerR - 2.0);
+            double x2 = cx + Math.cos(rad) * (outerR + 2.0);
+            double y2 = cy - Math.sin(rad) * (outerR + 2.0);
+            g.drawLine((int) Math.round(x1), (int) Math.round(y1), (int) Math.round(x2), (int) Math.round(y2));
+        }
+        g.setComposite(java.awt.AlphaComposite.SrcOver);
+        g.setColor(Color.WHITE);
+        double nRad = Math.toRadians(52.0);
+        Path2D.Double needle = new Path2D.Double();
+        double nx = Math.cos(nRad);
+        double ny = -Math.sin(nRad);
+        double px = -ny;
+        double py = nx;
+        needle.moveTo(cx + nx * 31.0, cy + ny * 31.0);
+        needle.lineTo(cx + px * 5.8, cy + py * 5.8);
+        needle.lineTo(cx - nx * 4.0, cy - ny * 4.0);
+        needle.lineTo(cx - px * 5.8, cy - py * 5.8);
+        needle.closePath();
+        g.fill(needle);
+        g.fill(new Ellipse2D.Double(cx - 7.0, cy - 7.0, 14.0, 14.0));
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeCpsTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.translate(s * 0.48, s * 0.56);
+        g.rotate(Math.toRadians(28.0));
+        g.fillRoundRect(-21, -29, 42, 62, 40, 40);
+        g.setComposite(java.awt.AlphaComposite.Clear);
+        g.setStroke(new BasicStroke(3.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawLine(-21, -5, 21, -5);
+        g.drawLine(0, -29, 0, -5);
+        g.fillRoundRect(-3, -22, 6, 12, 4, 4);
+        g.setComposite(java.awt.AlphaComposite.SrcOver);
+        g.setColor(Color.WHITE);
+        g.setStroke(new BasicStroke(4.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        Path2D.Double cord = new Path2D.Double();
+        cord.moveTo(0, -29);
+        cord.curveTo(0, -40, 14, -38, 16, -48);
+        g.draw(cord);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeSprintTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(6.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawLine(10, 34, 28, 34);
+        g.drawLine(6, 49, 25, 49);
+        g.drawLine(12, 64, 28, 64);
+        g.fill(new Ellipse2D.Double(62, 14, 15, 15));
+        g.setStroke(new BasicStroke(8.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        Path2D.Double spine = new Path2D.Double();
+        spine.moveTo(58, 33);
+        spine.lineTo(48, 53);
+        g.draw(spine);
+        Path2D.Double arms = new Path2D.Double();
+        arms.moveTo(39, 44);
+        arms.lineTo(50, 32);
+        arms.lineTo(64, 38);
+        arms.lineTo(79, 34);
+        g.draw(arms);
+        Path2D.Double frontLeg = new Path2D.Double();
+        frontLeg.moveTo(49, 53);
+        frontLeg.lineTo(67, 62);
+        frontLeg.lineTo(64, 81);
+        g.draw(frontLeg);
+        Path2D.Double backLeg = new Path2D.Double();
+        backLeg.moveTo(48, 53);
+        backLeg.lineTo(39, 69);
+        backLeg.lineTo(27, 79);
+        g.draw(backLeg);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeZoomTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(9.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(new Ellipse2D.Double(18, 16, 44, 44));
+        g.setStroke(new BasicStroke(11.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawLine(58, 56, 78, 76);
+        g.dispose();
+        return uploadRgbaImage(img, true);
     }
 
     public static void enableScissor(float x, float y, float w, float h, int scaledW, int scaledH, int displayW, int displayH) {
