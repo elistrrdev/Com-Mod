@@ -54,6 +54,72 @@ public class ModuleConfigs {
         crosshair.normalize();
     }
 
+    public void collapseAllExpanded() {
+        if (visuals17 != null) {
+            visuals17.animExpanded = false;
+            visuals17.itemsExpanded = false;
+        }
+        if (fps != null && fps.style != null) {
+            fps.style.collapseExpanded();
+        }
+        if (cps != null) {
+            cps.rightClickExpanded = false;
+            if (cps.style != null) cps.style.collapseExpanded();
+        }
+        if (toggleSprintSneak != null) {
+            toggleSprintSneak.hudExpanded = false;
+            toggleSprintSneak.toggleSprintExpanded = false;
+            toggleSprintSneak.overrideSprintKeyExpanded = false;
+            toggleSprintSneak.toggleSneakExpanded = false;
+            toggleSprintSneak.overrideSneakKeyExpanded = false;
+            toggleSprintSneak.flyBoostKeyExpanded = false;
+            if (toggleSprintSneak.style != null) toggleSprintSneak.style.collapseExpanded();
+        }
+        if (armorStatus != null) {
+            armorStatus.protectionExpanded = false;
+            armorStatus.armorBarsExpanded = false;
+            armorStatus.breakAlertSoundExpanded = false;
+            armorStatus.breakAlertSubtitleExpanded = false;
+            if (armorStatus.style != null) armorStatus.style.collapseExpanded();
+        }
+        if (keyStrokes != null) {
+            keyStrokes.showClicksExpanded = false;
+            keyStrokes.mouseTrackerExpanded = false;
+            keyStrokes.borderExpanded = false;
+            keyStrokes.animateExpanded = false;
+        }
+        if (coordinates != null) {
+            coordinates.xExpanded = false;
+            coordinates.yExpanded = false;
+            coordinates.zExpanded = false;
+            coordinates.cExpanded = false;
+            coordinates.dirExpanded = false;
+            coordinates.biomeExpanded = false;
+            coordinates.decimalExpanded = false;
+            if (coordinates.style != null) coordinates.style.collapseExpanded();
+        }
+        if (dayCounter != null && dayCounter.style != null) {
+            dayCounter.style.collapseExpanded();
+        }
+        if (crosshair != null) {
+            crosshair.normalExpanded = false;
+            crosshair.friendlyExpanded = false;
+            crosshair.enemyExpanded = false;
+            if (crosshair.normal != null) {
+                crosshair.normal.dotExpanded = false;
+                crosshair.normal.outlineExpanded = false;
+            }
+            if (crosshair.friendly != null) {
+                crosshair.friendly.dotExpanded = false;
+                crosshair.friendly.outlineExpanded = false;
+            }
+            if (crosshair.enemy != null) {
+                crosshair.enemy.dotExpanded = false;
+                crosshair.enemy.outlineExpanded = false;
+            }
+        }
+    }
+
     public static class Visuals17Config {
         public boolean animations = true;
         public boolean glintRendering = true;
@@ -126,6 +192,12 @@ public class ModuleConfigs {
             if (textColor == null || textColor.trim().isEmpty()) {
                 textColor = "#ffffffff";
             }
+        }
+
+        public void collapseExpanded() {
+            bgExpanded = false;
+            borderExpanded = false;
+            bracketsExpanded = false;
         }
     }
 

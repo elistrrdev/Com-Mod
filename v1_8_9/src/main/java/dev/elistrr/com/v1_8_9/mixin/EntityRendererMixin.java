@@ -71,8 +71,11 @@ public abstract class EntityRendererMixin {
             comZoomStateActive = true;
             if (ComRuntime.getModuleConfigs().zoom.smoothCameraMovement) {
                 fSmoothCam.setBoolean(gs, true);
+                float smoothScale = Math.max(0.55f, Math.min(1.5f, ComRuntime.getModuleConfigs().zoom.zoomedSensitivity));
+                fSens.setFloat(gs, comSavedSens * smoothScale);
+            } else {
+                fSens.setFloat(gs, comSavedSens * ZoomController.getSensitivityScale());
             }
-            fSens.setFloat(gs, comSavedSens * ZoomController.getSensitivityScale());
         } catch (Throwable ignored) {
             comZoomStateActive = false;
         }

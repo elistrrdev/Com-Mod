@@ -39,6 +39,9 @@ public final class ComGuiState {
     }
 
     public static void setView(View nextView) {
+        if (view == View.MODULE_SETTINGS && nextView != View.MODULE_SETTINGS) {
+            dev.elistrr.com.ComRuntime.getModuleConfigs().collapseAllExpanded();
+        }
         view = nextView;
         if (nextView != View.MODULE_SETTINGS) {
             selectedModuleId = null;
@@ -51,6 +54,7 @@ public final class ComGuiState {
     }
 
     public static void openModuleSettings(String moduleId) {
+        dev.elistrr.com.ComRuntime.getModuleConfigs().collapseAllExpanded();
         selectedModuleId = moduleId;
         view = View.MODULE_SETTINGS;
         ComHudEditorRenderer.resetInteraction();
@@ -74,6 +78,7 @@ public final class ComGuiState {
     }
 
     public static void close() {
+        dev.elistrr.com.ComRuntime.getModuleConfigs().collapseAllExpanded();
         activeScreen = null;
         view = View.NONE;
         selectedModuleId = null;
