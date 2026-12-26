@@ -30,6 +30,7 @@ public abstract class MinecraftMixin {
     private static Method mResize;
     private static Method mUpdateFb;
     private static Method mUpdateDisplay;
+    private static Method mToggleFs;
     private static int savedWinW = 1280;
     private static int savedWinH = 720;
     private static int savedWinX = 100;
@@ -54,6 +55,7 @@ public abstract class MinecraftMixin {
         mUpdateFb = mcClass.getDeclaredMethod("ay");
         mUpdateFb.setAccessible(true);
         mUpdateDisplay = mcClass.getMethod("h");
+        mToggleFs = mcClass.getMethod("q");
         comMcInit = true;
         ComDebug.log("1.8.9 MinecraftMixin initialized guiScreenLoader=" + guiScreen.getClassLoader());
     }
@@ -105,6 +107,16 @@ public abstract class MinecraftMixin {
                 comInitialFsChecked = true;
                 if (ComRuntime.getProfiles().getActiveProfile().settings.borderlessFullscreen && (Display.isFullscreen() || fFullscreen.getBoolean(this))) {
                     applyBorderless(this, true);
+                }
+            }
+            if (ComRuntime.consumeFullscreenRefresh() && fFullscreen.getBoolean(this)) {
+                boolean wantBorderless = ComRuntime.getProfiles().getActiveProfile().settings.borderlessFullscreen;
+                ComDebug.log("1.8.9 instant fullscreen mode switch -> borderless=" + wantBorderless);
+                applyBorderless(this, false);
+                if (wantBorderless) {
+                    applyBorderless(this, true);
+                } else {
+                    mToggleFs.invoke(this);
                 }
             }
             String keyName = ComRuntime.getProfiles().getActiveProfile().settings.keyModMenu;
