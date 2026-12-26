@@ -17,6 +17,8 @@ import java.lang.reflect.Method;
 public abstract class RendererLivingEntityMixin {
     private static Method mMcGet;
     private static Field fMcPlayer;
+    private static Field fMcSettings;
+    private static Field fThirdPerson;
     private static Field fRiddenBy;
     private static Method mGuiEnabled;
 
@@ -30,6 +32,8 @@ public abstract class RendererLivingEntityMixin {
                 Class<?> bao = Class.forName("bao");
                 mMcGet = bao.getMethod("B");
                 fMcPlayer = bao.getField("h");
+                fMcSettings = bao.getField("u");
+                fThirdPerson = Class.forName("bbj").getField("aw");
                 mGuiEnabled = bao.getMethod("w");
                 fRiddenBy = Class.forName("sa").getField("l");
             }
@@ -38,11 +42,15 @@ public abstract class RendererLivingEntityMixin {
                 return;
             }
             Object mc = mMcGet.invoke(null);
-            if (mc != null && entity == fMcPlayer.get(mc) && !Boolean.TRUE.equals(cir.getReturnValue())) {
-                boolean hasPassenger = fRiddenBy.get(entity) != null;
-                if (NametagsState.shouldShowOwnNametag(hasPassenger)) {
-                    cir.setReturnValue(Boolean.TRUE);
+            if (mc != null && entity == fMcPlayer.get(mc)) {
+                Object gs = fMcSettings.get(mc);
+                int tp = gs != null ? fThirdPerson.getInt(gs) : 0;
+                if (tp == 0) {
+                    cir.setReturnValue(Boolean.FALSE);
+                    return;
                 }
+                boolean hasPassenger = fRiddenBy.get(entity) != null;
+                cir.setReturnValue(Boolean.valueOf(NametagsState.shouldShowOwnNametag(hasPassenger)));
             }
         } catch (Throwable ignored) {
         }

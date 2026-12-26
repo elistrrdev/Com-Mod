@@ -25,7 +25,7 @@ public abstract class RenderMixin {
         fMcInstance = ave.getDeclaredField("S");
         fMcInstance.setAccessible(true);
         fMcPlayer = ave.getField("h");
-        mGuiEnabled = ave.getMethod("w");
+        mGuiEnabled = ave.getMethod("v");
     }
 
     @Inject(method = "a(Lpk;Ljava/lang/String;DDDI)V", at = @At("HEAD"), cancellable = true, remap = false)

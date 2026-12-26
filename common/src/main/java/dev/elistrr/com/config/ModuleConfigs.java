@@ -1457,14 +1457,11 @@ public class ModuleConfigs {
     }
 
     public static class NickHiderConfig {
-        public boolean hideRealName = true;
-        public boolean hideName = false;
+        public boolean hideName = true;
         public String nickname = "You";
         public boolean hideOthersNames = false;
         public String customSuffix = "Player";
-        public boolean hideLobbyId = false;
         public boolean hideOwnSkin = false;
-        public boolean useRealSkin = false;
         public boolean hideOthersSkins = false;
 
         public void normalize() {

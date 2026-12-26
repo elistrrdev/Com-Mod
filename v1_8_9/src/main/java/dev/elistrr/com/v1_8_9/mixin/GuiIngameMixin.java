@@ -424,6 +424,20 @@ public abstract class GuiIngameMixin {
                         }
                     }
                 }
+                Object nh = Class.forName("ave").getMethod("u").invoke(mc);
+                if (nh != null) {
+                    java.util.Collection<?> infoMap = (java.util.Collection<?>) Class.forName("bcy").getMethod("d").invoke(nh);
+                    if (infoMap != null) {
+                        for (Object info : infoMap) {
+                            if (info == null) continue;
+                            Object gp = Class.forName("bdc").getMethod("a").invoke(info);
+                            if (gp != null) {
+                                Object gn = gp.getClass().getMethod("getName").invoke(gp);
+                                if (gn != null) dev.elistrr.com.module.runtime.NickHiderState.registerOtherPlayer(gn.toString());
+                            }
+                        }
+                    }
+                }
             }
         } catch (Throwable ignored) {
         }

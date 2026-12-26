@@ -17,6 +17,8 @@ import java.nio.FloatBuffer;
 public abstract class RendererLivingEntityMixin {
     private static Field fMcInst;
     private static Field fMcPlayer;
+    private static Field fMcSettings;
+    private static Field fThirdPerson;
     private static Field fRiddenBy;
     private static Method mGuiEnabled;
 
@@ -31,7 +33,9 @@ public abstract class RendererLivingEntityMixin {
                 fMcInst = ave.getDeclaredField("S");
                 fMcInst.setAccessible(true);
                 fMcPlayer = ave.getField("h");
-                mGuiEnabled = ave.getMethod("w");
+                fMcSettings = ave.getField("t");
+                fThirdPerson = Class.forName("avh").getField("aB");
+                mGuiEnabled = ave.getMethod("v");
                 fRiddenBy = Class.forName("pk").getField("l");
             }
             if (!Boolean.TRUE.equals(mGuiEnabled.invoke(null)) && NametagsState.shouldHideInF1()) {
@@ -39,11 +43,15 @@ public abstract class RendererLivingEntityMixin {
                 return;
             }
             Object mc = fMcInst.get(null);
-            if (mc != null && entity == fMcPlayer.get(mc) && !Boolean.TRUE.equals(cir.getReturnValue())) {
-                boolean hasPassenger = fRiddenBy.get(entity) != null;
-                if (NametagsState.shouldShowOwnNametag(hasPassenger)) {
-                    cir.setReturnValue(Boolean.TRUE);
+            if (mc != null && entity == fMcPlayer.get(mc)) {
+                Object gs = fMcSettings.get(mc);
+                int tp = gs != null ? fThirdPerson.getInt(gs) : 0;
+                if (tp == 0) {
+                    cir.setReturnValue(Boolean.FALSE);
+                    return;
                 }
+                boolean hasPassenger = fRiddenBy.get(entity) != null;
+                cir.setReturnValue(Boolean.valueOf(NametagsState.shouldShowOwnNametag(hasPassenger)));
             }
         } catch (Throwable ignored) {
         }

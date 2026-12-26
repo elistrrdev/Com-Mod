@@ -3,6 +3,7 @@ package dev.elistrr.com.v1_8_9.mixin;
 import dev.elistrr.com.module.runtime.ParticleChangerState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -83,7 +84,7 @@ public abstract class EffectRendererMixin {
     }
 
     @Inject(method = "a(Lcj;Lalz;)V", at = @At("HEAD"), cancellable = true, remap = false)
-    private void comHideBlockBreak1(Object pos, Object state, CallbackInfo ci) {
+    private void comHideBlockBreak1(@Coerce Object pos, @Coerce Object state, CallbackInfo ci) {
         if (ParticleChangerState.shouldCancel("block_break", true, false)) {
             ci.cancel();
         }

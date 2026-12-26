@@ -5,12 +5,11 @@ import dev.elistrr.com.config.ModuleConfigs;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.regex.Pattern;
 
 public final class NickHiderState {
-    private static final Pattern LOBBY_ID_PATTERN = Pattern.compile("\\b(?:[mMsSlL]\\d{1,3}[A-Za-z]{1,2}|mini\\d{1,4}[A-Za-z]?|mega\\d{1,3}[A-Za-z]?)\\b");
     private static volatile String localPlayerName = "";
     private static volatile boolean inComGui = false;
+    private static volatile String lastSuffix = "Player";
     private static final Map<String, String> OTHER_NAME_MAP = new LinkedHashMap<String, String>();
 
     private NickHiderState() {
@@ -25,7 +24,9 @@ public final class NickHiderState {
     }
 
     public static void setLocalPlayerName(String name) {
-        localPlayerName = name == null ? "" : name;
+        if (name != null && !name.isEmpty()) {
+            localPlayerName = name;
+        }
     }
 
     public static String getLocalPlayerName() {
@@ -40,12 +41,16 @@ public final class NickHiderState {
         if (name == null || name.isEmpty() || name.equalsIgnoreCase(localPlayerName)) {
             return;
         }
+        String suffix = cfg().customSuffix == null || cfg().customSuffix.trim().isEmpty() ? "Player" : cfg().customSuffix.trim();
         synchronized (OTHER_NAME_MAP) {
+            if (!suffix.equals(lastSuffix)) {
+                OTHER_NAME_MAP.clear();
+                lastSuffix = suffix;
+            }
             if (!OTHER_NAME_MAP.containsKey(name)) {
-                if (OTHER_NAME_MAP.size() > 160) {
+                if (OTHER_NAME_MAP.size() > 200) {
                     OTHER_NAME_MAP.clear();
                 }
-                String suffix = cfg().customSuffix == null || cfg().customSuffix.trim().isEmpty() ? "Player" : cfg().customSuffix.trim();
                 OTHER_NAME_MAP.put(name, suffix + (OTHER_NAME_MAP.size() + 1));
             }
         }
@@ -63,14 +68,22 @@ public final class NickHiderState {
         }
         ModuleConfigs.NickHiderConfig c = cfg();
         String out = text;
-        if ((c.hideRealName || c.hideName) && !localPlayerName.isEmpty()) {
+        if (c.hideName && !localPlayerName.isEmpty()) {
             String nick = (c.nickname == null || c.nickname.isEmpty()) ? "You" : c.nickname;
             if (containsIgnoreCase(out, localPlayerName)) {
                 out = replaceIgnoreCase(out, localPlayerName, nick);
             }
         }
         if (c.hideOthersNames && !OTHER_NAME_MAP.isEmpty()) {
+            String suffix = c.customSuffix == null || c.customSuffix.trim().isEmpty() ? "Player" : c.customSuffix.trim();
             synchronized (OTHER_NAME_MAP) {
+                if (!suffix.equals(lastSuffix)) {
+                    int idx = 1;
+                    for (Map.Entry<String, String> e : OTHER_NAME_MAP.entrySet()) {
+                        e.setValue(suffix + idx++);
+                    }
+                    lastSuffix = suffix;
+                }
                 for (Map.Entry<String, String> e : OTHER_NAME_MAP.entrySet()) {
                     String orig = e.getKey();
                     if (orig.length() >= 3 && containsIgnoreCase(out, orig)) {
@@ -78,9 +91,6 @@ public final class NickHiderState {
                     }
                 }
             }
-        }
-        if (c.hideLobbyId && out.length() >= 3) {
-            out = LOBBY_ID_PATTERN.matcher(out).replaceAll("????");
         }
         return out;
     }
@@ -90,10 +100,7 @@ public final class NickHiderState {
             return false;
         }
         ModuleConfigs.NickHiderConfig c = cfg();
-        if (isLocalPlayer) {
-            return c.hideOwnSkin && !c.useRealSkin;
-        }
-        return c.hideOthersSkins;
+        return isLocalPlayer ? c.hideOwnSkin : c.hideOthersSkins;
     }
 
     private static boolean containsIgnoreCase(String hay, String needle) {
@@ -114,7 +121,8 @@ public final class NickHiderState {
         int i = 0;
         while (i <= len - nl) {
             if (hay.regionMatches(true, i, needle, 0, nl)) {
-                boolean leftOk = i == 0 || !isIdentChar(hay.charAt(i - 1));
+                boolean leftIsMcFormat = i >= 2 && hay.charAt(i - 2) == '\u00a7';
+                boolean leftOk = i == 0 || leftIsMcFormat || !isIdentChar(hay.charAt(i - 1));
                 boolean rightOk = i + nl == len || !isIdentChar(hay.charAt(i + nl));
                 if (leftOk && rightOk) {
                     if (sb == null) {

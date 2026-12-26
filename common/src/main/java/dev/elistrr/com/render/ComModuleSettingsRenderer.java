@@ -2557,17 +2557,13 @@ public final class ComModuleSettingsRenderer {
     private static void buildNickHiderRows(List<Row> r, final ModuleConfigs.NickHiderConfig c) {
         r.add(Row.section("SELF", 0));
         r.add(Row.togglePair(
-            "Hide Real Name", true, new BoolGet() { public boolean get() { return c.hideRealName; } }, new BoolSet() { public void set(boolean v) { c.hideRealName = v; } },
-            "Hide Name", false, new BoolGet() { public boolean get() { return c.hideName; } }, new BoolSet() { public void set(boolean v) { c.hideName = v; } }, 0
+            "Hide Name", true, new BoolGet() { public boolean get() { return c.hideName; } }, new BoolSet() { public void set(boolean v) { c.hideName = v; } },
+            "Hide Own Skin", false, new BoolGet() { public boolean get() { return c.hideOwnSkin; } }, new BoolSet() { public void set(boolean v) { c.hideOwnSkin = v; } }, 0
         ));
         r.add(Row.textInput("nh_nick", "Nickname", "You",
             new StrGet() { public String get() { return c.nickname; } },
             new StrSet() { public void set(String v) { c.nickname = v; } }, 0));
-        r.add(Row.togglePair(
-            "Hide Own Skin", false, new BoolGet() { public boolean get() { return c.hideOwnSkin; } }, new BoolSet() { public void set(boolean v) { c.hideOwnSkin = v; } },
-            "Use Real Skin", false, new BoolGet() { public boolean get() { return c.useRealSkin; } }, new BoolSet() { public void set(boolean v) { c.useRealSkin = v; } }, 0
-        ));
-        r.add(Row.section("OTHERS & SERVER", 0));
+        r.add(Row.section("OTHERS", 0));
         r.add(Row.togglePair(
             "Hide Others Names", false, new BoolGet() { public boolean get() { return c.hideOthersNames; } }, new BoolSet() { public void set(boolean v) { c.hideOthersNames = v; } },
             "Hide Others Skins", false, new BoolGet() { public boolean get() { return c.hideOthersSkins; } }, new BoolSet() { public void set(boolean v) { c.hideOthersSkins = v; } }, 0
@@ -2575,9 +2571,6 @@ public final class ComModuleSettingsRenderer {
         r.add(Row.textInput("nh_suf", "Custom Suffix", "Player",
             new StrGet() { public String get() { return c.customSuffix; } },
             new StrSet() { public void set(String v) { c.customSuffix = v; } }, 0));
-        r.add(Row.toggleSingle("Hide Lobby ID", false,
-            new BoolGet() { public boolean get() { return c.hideLobbyId; } },
-            new BoolSet() { public void set(boolean v) { c.hideLobbyId = v; } }, 0));
     }
 
     private static void buildClockRows(List<Row> r, final ModuleConfigs.ClockConfig c) {

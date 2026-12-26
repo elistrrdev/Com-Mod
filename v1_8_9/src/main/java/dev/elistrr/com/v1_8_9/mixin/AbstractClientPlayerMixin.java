@@ -15,11 +15,7 @@ public abstract class AbstractClientPlayerMixin {
     private static Field fMcPlayer = null;
     private static Field fMcInstance = null;
 
-    @Inject(method = "i()Ljy;", at = @At("HEAD"), cancellable = true, remap = false)
-    private void comNickHiderSkin(CallbackInfoReturnable<Object> cir) {
-        if (!NickHiderState.isEnabled()) {
-            return;
-        }
+    private boolean comShouldHideThisSkin() {
         try {
             if (fMcInstance == null) {
                 Class<?> ave = Class.forName("ave");
@@ -29,8 +25,19 @@ public abstract class AbstractClientPlayerMixin {
             }
             Object mc = fMcInstance.get(null);
             Object selfPlayer = mc != null ? fMcPlayer.get(mc) : null;
-            boolean isLocal = (this == selfPlayer);
-            if (NickHiderState.shouldHideSkin(isLocal)) {
+            return NickHiderState.shouldHideSkin(this == selfPlayer);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    @Inject(method = "i()Ljy;", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comNickHiderSkin(CallbackInfoReturnable<Object> cir) {
+        if (!NickHiderState.isEnabled()) {
+            return;
+        }
+        try {
+            if (comShouldHideThisSkin()) {
                 if (steveSkinLoc == null) {
                     Constructor<?> c = Class.forName("jy").getConstructor(String.class);
                     steveSkinLoc = c.newInstance("textures/entity/steve.png");
@@ -38,6 +45,16 @@ public abstract class AbstractClientPlayerMixin {
                 cir.setReturnValue(steveSkinLoc);
             }
         } catch (Throwable ignored) {
+        }
+    }
+
+    @Inject(method = "l()Ljava/lang/String;", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comNickHiderSkinModel(CallbackInfoReturnable<String> cir) {
+        if (!NickHiderState.isEnabled()) {
+            return;
+        }
+        if (comShouldHideThisSkin()) {
+            cir.setReturnValue("default");
         }
     }
 }
