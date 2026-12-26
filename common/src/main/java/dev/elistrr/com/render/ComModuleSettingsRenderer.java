@@ -137,7 +137,9 @@ public final class ComModuleSettingsRenderer {
             || "direction_hud".equals(id)
             || "hit_color".equals(id)
             || "scoreboard".equals(id)
-            || "titles".equals(id);
+            || "titles".equals(id)
+            || "waypoints".equals(id)
+            || "ping".equals(id);
     }
 
     public static void handleWheel(int wheel) {
@@ -173,7 +175,8 @@ public final class ComModuleSettingsRenderer {
         float hudBtnX = resetBtnX;
         boolean hasHud = "fps".equals(moduleId) || "cps".equals(moduleId) || "toggle_sneak_sprint".equals(moduleId)
             || "armor_status".equals(moduleId) || "key_strokes".equals(moduleId) || "coordinates".equals(moduleId) || "day_counter".equals(moduleId)
-            || "potion_effects".equals(moduleId) || "direction_hud".equals(moduleId) || "scoreboard".equals(moduleId) || "titles".equals(moduleId);
+            || "potion_effects".equals(moduleId) || "direction_hud".equals(moduleId) || "scoreboard".equals(moduleId) || "titles".equals(moduleId)
+            || "ping".equals(moduleId);
         if (hasHud) {
             hudBtnX = resetBtnX - 16.0f;
             boolean hoverMove = hit(mx, my, hudBtnX, py + 1.0f, 14.0f, 14.0f);
@@ -284,7 +287,8 @@ public final class ComModuleSettingsRenderer {
         float hudBtnX = resetBtnX;
         boolean hasHud = "fps".equals(moduleId) || "cps".equals(moduleId) || "toggle_sneak_sprint".equals(moduleId)
             || "armor_status".equals(moduleId) || "key_strokes".equals(moduleId) || "coordinates".equals(moduleId) || "day_counter".equals(moduleId)
-            || "potion_effects".equals(moduleId) || "direction_hud".equals(moduleId) || "scoreboard".equals(moduleId) || "titles".equals(moduleId);
+            || "potion_effects".equals(moduleId) || "direction_hud".equals(moduleId) || "scoreboard".equals(moduleId) || "titles".equals(moduleId)
+            || "ping".equals(moduleId);
         if (hasHud) {
             hudBtnX = resetBtnX - 16.0f;
             if (hit(mx, my, hudBtnX, py + 1.0f, 14.0f, 14.0f)) {
@@ -352,8 +356,14 @@ public final class ComModuleSettingsRenderer {
         if (activeSliderId != null) {
             ComRuntime.getProfiles().saveDefaultStore();
         }
+        if (crosshairDragButton >= 0) {
+            ComRuntime.getProfiles().saveDefaultStore();
+        }
         activeSliderId = null;
         draggingScrollbar = false;
+        crosshairDragButton = -1;
+        lastGridCol = -1;
+        lastGridRow = -1;
     }
 
     public static boolean handleKeyTyped(char typedChar, int keyCode) {
@@ -1083,6 +1093,11 @@ public final class ComModuleSettingsRenderer {
         } else if ("titles".equals(moduleId)) {
             mc.titles = new ModuleConfigs.TitlesConfig();
             syncScaleToHud("titles", mc.titles.scale);
+        } else if ("waypoints".equals(moduleId)) {
+            mc.waypoints = new ModuleConfigs.WaypointsConfig();
+        } else if ("ping".equals(moduleId)) {
+            mc.ping = new ModuleConfigs.PingConfig();
+            syncScaleToHud("ping", mc.ping.scale);
         }
     }
 
@@ -1155,6 +1170,10 @@ public final class ComModuleSettingsRenderer {
             buildScoreboardRows(r, mc.scoreboard);
         } else if ("titles".equals(moduleId)) {
             buildTitlesRows(r, mc.titles);
+        } else if ("waypoints".equals(moduleId)) {
+            buildWaypointsRows(r, mc.waypoints);
+        } else if ("ping".equals(moduleId)) {
+            buildPingRows(r, mc.ping);
         }
         return r;
     }
@@ -1806,6 +1825,132 @@ public final class ComModuleSettingsRenderer {
         ));
     }
 
+    private static void buildWaypointsRows(List<Row> r, final ModuleConfigs.WaypointsConfig c) {
+        r.add(Row.section("GENERAL", 0));
+        r.add(Row.togglePair(
+            "Add from chat", false, new BoolGet() { public boolean get() { return c.addFromChat; } }, new BoolSet() { public void set(boolean v) { c.addFromChat = v; } },
+            "Confirm Waypoint Deletion", false, new BoolGet() { public boolean get() { return c.confirmDeletion; } }, new BoolSet() { public void set(boolean v) { c.confirmDeletion = v; } },
+            0
+        ));
+        r.add(Row.textInput("wp_fmt", "Quick Waypoints Name Format", "Waypoint ($X, $Y, $Z)", new StrGet() { public String get() { return c.quickNameFormat; } }, new StrSet() { public void set(String v) { c.quickNameFormat = v; } }, 0));
+        r.add(Row.toggleSingleExp(
+            "Death Waypoints", false, new BoolGet() { public boolean get() { return c.deathWaypoints; } }, new BoolSet() { public void set(boolean v) { c.deathWaypoints = v; } },
+            false, new BoolGet() { public boolean get() { return c.deathWaypointsExpanded; } }, new BoolSet() { public void set(boolean v) { c.deathWaypointsExpanded = v; } },
+            0
+        ));
+        if (c.deathWaypointsExpanded) {
+            r.add(Row.toggleSingle("Limit Death Waypoints", false, new BoolGet() { public boolean get() { return c.limitDeathWaypoints; } }, new BoolSet() { public void set(boolean v) { c.limitDeathWaypoints = v; } }, 1));
+            r.add(Row.intSlider("wp_maxDeath", "Maximum Death Waypoints", 1, 20, 3, new IntGet() { public int get() { return c.maxDeathWaypoints; } }, new IntSet() { public void set(int v) { c.maxDeathWaypoints = v; } }, 1));
+        }
+
+        r.add(Row.section("RENDER", 0));
+        r.add(Row.togglePair(
+            "Beams", false, new BoolGet() { public boolean get() { return c.beams; } }, new BoolSet() { public void set(boolean v) { c.beams = v; } },
+            "Box Borders", false, new BoolGet() { public boolean get() { return c.boxBorders; } }, new BoolSet() { public void set(boolean v) { c.boxBorders = v; } },
+            0
+        ));
+        r.add(Row.toggleSingle("Text Shadow", false, new BoolGet() { public boolean get() { return c.textShadow; } }, new BoolSet() { public void set(boolean v) { c.textShadow = v; } }, 0));
+        r.add(Row.floatSlider("wp_pad", "Box Padding", 0.0f, 10.0f, 4.0f, new FloatGet() { public float get() { return c.boxPadding; } }, new FloatSet() { public void set(float v) { c.boxPadding = v; } }, 0));
+        r.add(Row.toggleSingle("Show Icons", false, new BoolGet() { public boolean get() { return c.showIcons; } }, new BoolSet() { public void set(boolean v) { c.showIcons = v; } }, 0));
+        r.add(Row.floatSlider("wp_lScale", "Label Scale", 0.5f, 3.0f, 1.0f, new FloatGet() { public float get() { return c.labelScale; } }, new FloatSet() { public void set(float v) { c.labelScale = v; } }, 0));
+        r.add(Row.floatSlider("wp_iScale", "Text Icon Scale", 0.5f, 3.0f, 1.5f, new FloatGet() { public float get() { return c.textIconScale; } }, new FloatSet() { public void set(float v) { c.textIconScale = v; } }, 0));
+        r.add(Row.toggleSingle("Highlight Block", false, new BoolGet() { public boolean get() { return c.highlightBlock; } }, new BoolSet() { public void set(boolean v) { c.highlightBlock = v; } }, 0));
+        r.add(Row.floatSlider("wp_lineW", "Block Highlight Line Width", 1.0f, 8.0f, 4.0f, new FloatGet() { public float get() { return c.blockHighlightLineWidth; } }, new FloatSet() { public void set(float v) { c.blockHighlightLineWidth = v; } }, 0));
+        r.add(Row.togglePair(
+            "Show Distance", false, new BoolGet() { public boolean get() { return c.showDistance; } }, new BoolSet() { public void set(boolean v) { c.showDistance = v; } },
+            "Only Show When Looking Near", false, new BoolGet() { public boolean get() { return c.onlyShowWhenLookingNear; } }, new BoolSet() { public void set(boolean v) { c.onlyShowWhenLookingNear = v; } },
+            0
+        ));
+
+        r.add(Row.section("CONTROLS", 0));
+        r.add(Row.keybind("wp_kMenu", "Waypoint Menu", new StrGet() { public String get() { return c.keyMenu; } }, new StrSet() { public void set(String v) { c.keyMenu = v; } }, 0));
+        r.add(Row.keybind("wp_kToggle", "Toggle Display of Waypoints", new StrGet() { public String get() { return c.keyToggleDisplay; } }, new StrSet() { public void set(String v) { c.keyToggleDisplay = v; } }, 0));
+        r.add(Row.keybind("wp_kCreate", "Create Waypoint", new StrGet() { public String get() { return c.keyCreate; } }, new StrSet() { public void set(String v) { c.keyCreate = v; } }, 0));
+        r.add(Row.keybind("wp_kQuick", "Quick-Create Waypoint", new StrGet() { public String get() { return c.keyQuickCreate; } }, new StrSet() { public void set(String v) { c.keyQuickCreate = v; } }, 0));
+    }
+
+    private static void buildPingRows(List<Row> r, final ModuleConfigs.PingConfig c) {
+        r.add(Row.section("GENERAL", 0));
+        r.add(Row.togglePairExp(
+            "Ping Hud", false, new BoolGet() { public boolean get() { return c.pingHud; } }, new BoolSet() { public void set(boolean v) { c.pingHud = v; } },
+            true, new BoolGet() { public boolean get() { return c.pingHudExpanded; } }, new BoolSet() { public void set(boolean v) { c.pingHudExpanded = v; } },
+            "Ping Nametag", false, new BoolGet() { public boolean get() { return c.pingNametag; } }, new BoolSet() { public void set(boolean v) { c.pingNametag = v; } },
+            true, new BoolGet() { public boolean get() { return c.pingNametagExpanded; } }, new BoolSet() { public void set(boolean v) { c.pingNametagExpanded = v; } },
+            0
+        ));
+        if (c.pingHudExpanded) {
+            r.add(Row.floatSlider("pg_scale", "Scale", 0.5f, 3.0f, 1.0f, new FloatGet() { public float get() { return c.scale; } }, new FloatSet() { public void set(float v) { c.scale = v; c.style.scale = v; syncScaleToHud("ping", v); } }, 1));
+            r.add(Row.toggleSingleExp(
+                "Icon Mode", false, new BoolGet() { public boolean get() { return c.iconMode; } }, new BoolSet() { public void set(boolean v) { c.iconMode = v; } },
+                false, new BoolGet() { public boolean get() { return c.iconModeExpanded; } }, new BoolSet() { public void set(boolean v) { c.iconModeExpanded = v; } },
+                1
+            ));
+            if (c.iconModeExpanded) {
+                r.add(Row.toggleSingle("Icon Shadow", false, new BoolGet() { public boolean get() { return c.iconShadow; } }, new BoolSet() { public void set(boolean v) { c.iconShadow = v; } }, 2));
+                r.add(Row.color("pg_icCol", "Icon Color", "#ff00ff1b", new StrGet() { public String get() { return c.iconColor; } }, new StrSet() { public void set(String v) { c.iconColor = v; } }, 2));
+                r.add(Row.color("pg_icBg", "Icon Background Color", "#ff606060", new StrGet() { public String get() { return c.iconBackgroundColor; } }, new StrSet() { public void set(String v) { c.iconBackgroundColor = v; } }, 2));
+                r.add(Row.toggleSingle("Dynamic Icon Color", false, new BoolGet() { public boolean get() { return c.dynamicIconColor; } }, new BoolSet() { public void set(boolean v) { c.dynamicIconColor = v; } }, 2));
+            }
+            r.add(Row.togglePairExp(
+                "Text Shadow", false, new BoolGet() { public boolean get() { return c.textShadow; } }, new BoolSet() { public void set(boolean v) { c.textShadow = v; } },
+                false, null, null,
+                "Show Background", false, new BoolGet() { public boolean get() { return c.showBackground; } }, new BoolSet() { public void set(boolean v) { c.showBackground = v; } },
+                false, new BoolGet() { public boolean get() { return c.bgExpanded; } }, new BoolSet() { public void set(boolean v) { c.bgExpanded = v; } },
+                1
+            ));
+            if (c.bgExpanded) {
+                appendBackgroundRows(r, "pg", c.style, 2);
+            }
+            r.add(Row.toggleSingleExp(
+                "Override Ping Text Color", false, new BoolGet() { public boolean get() { return c.overridePingTextColor; } }, new BoolSet() { public void set(boolean v) { c.overridePingTextColor = v; } },
+                false, new BoolGet() { public boolean get() { return c.overrideExpanded; } }, new BoolSet() { public void set(boolean v) { c.overrideExpanded = v; } },
+                1
+            ));
+            if (c.overrideExpanded) {
+                r.add(Row.color("pg_txCol", "Ping Text Color", "#ffffffff", new StrGet() { public String get() { return c.pingTextColor; } }, new StrSet() { public void set(String v) { c.pingTextColor = v; } }, 2));
+                r.add(Row.color("pg_prCol", "Ping Prefix Color", "#ffffffff", new StrGet() { public String get() { return c.pingPrefixColor; } }, new StrSet() { public void set(String v) { c.pingPrefixColor = v; } }, 2));
+            }
+        }
+        if (c.pingNametagExpanded) {
+            r.add(Row.toggleSingle("Render Ping Above Names", false, new BoolGet() { public boolean get() { return c.renderPingAboveNames; } }, new BoolSet() { public void set(boolean v) { c.renderPingAboveNames = v; } }, 1));
+        }
+
+        r.add(Row.intSlider("pg_int", "Update Interval (sec)", 1, 30, 5, new IntGet() { public int get() { return c.updateIntervalSec; } }, new IntSet() { public void set(int v) { c.updateIntervalSec = v; } }, 0));
+        r.add(Row.selector("pg_mode", "Ping Mode", new String[]{"Latest", "Averaged"}, "Latest", new StrGet() { public String get() { return c.pingMode; } }, new StrSet() { public void set(String v) { c.pingMode = v; } }, 0));
+        if ("Averaged".equalsIgnoreCase(c.pingMode)) {
+            r.add(Row.intSlider("pg_avg", "Averaging Updates", 2, 10, 3, new IntGet() { public int get() { return c.averagingUpdates; } }, new IntSet() { public void set(int v) { c.averagingUpdates = v; } }, 1));
+        }
+        r.add(Row.toggleSingleExp(
+            "Detect Ping Spikes", false, new BoolGet() { public boolean get() { return c.detectPingSpikes; } }, new BoolSet() { public void set(boolean v) { c.detectPingSpikes = v; } },
+            false, new BoolGet() { public boolean get() { return c.spikesExpanded; } }, new BoolSet() { public void set(boolean v) { c.spikesExpanded = v; } },
+            0
+        ));
+        if (c.spikesExpanded) {
+            r.add(Row.intSlider("pg_mThr", "Medium Threshold (%)", 5, 200, 20, new IntGet() { public int get() { return c.mediumThresholdPct; } }, new IntSet() { public void set(int v) { c.mediumThresholdPct = v; } }, 1));
+            r.add(Row.color("pg_mSpk", "Medium Spike Color", "#ffff9100", new StrGet() { public String get() { return c.mediumSpikeColor; } }, new StrSet() { public void set(String v) { c.mediumSpikeColor = v; } }, 1));
+            r.add(Row.intSlider("pg_lThr", "Large Threshold (%)", 10, 300, 50, new IntGet() { public int get() { return c.largeThresholdPct; } }, new IntSet() { public void set(int v) { c.largeThresholdPct = v; } }, 1));
+            r.add(Row.color("pg_lSpk", "Large Spike Color", "#ffff0000", new StrGet() { public String get() { return c.largeSpikeColor; } }, new StrSet() { public void set(String v) { c.largeSpikeColor = v; } }, 1));
+        }
+
+        r.add(Row.section("DISPLAY", 0));
+        r.add(Row.togglePairExp(
+            "Show Ms", false, new BoolGet() { public boolean get() { return c.showMs; } }, new BoolSet() { public void set(boolean v) { c.showMs = v; } },
+            false, null, null,
+            "Show Ping Prefix", false, new BoolGet() { public boolean get() { return c.showPingPrefix; } }, new BoolSet() { public void set(boolean v) { c.showPingPrefix = v; } },
+            false, new BoolGet() { public boolean get() { return c.prefixExpanded; } }, new BoolSet() { public void set(boolean v) { c.prefixExpanded = v; } },
+            0
+        ));
+        if (c.prefixExpanded) {
+            r.add(Row.textInput("pg_pref", "Ping Prefix", "Ping:", new StrGet() { public String get() { return c.pingPrefix; } }, new StrSet() { public void set(String v) { c.pingPrefix = v; } }, 1));
+            r.add(Row.color("pg_prefCol", "Ping Prefix Color", "#ffffffff", new StrGet() { public String get() { return c.pingPrefixColor; } }, new StrSet() { public void set(String v) { c.pingPrefixColor = v; } }, 1));
+        }
+        r.add(Row.toggleSingle("Dynamic Ping Number Color", false, new BoolGet() { public boolean get() { return c.dynamicPingNumberColor; } }, new BoolSet() { public void set(boolean v) { c.dynamicPingNumberColor = v; } }, 0));
+        r.add(Row.color("pg_low", "Low Ping Color (< 65)", "#ff55ff55", new StrGet() { public String get() { return c.lowPingColor; } }, new StrSet() { public void set(String v) { c.lowPingColor = v; } }, 0));
+        r.add(Row.color("pg_med", "Medium Ping Color (> 65)", "#ffffff55", new StrGet() { public String get() { return c.mediumPingColor; } }, new StrSet() { public void set(String v) { c.mediumPingColor = v; } }, 0));
+        r.add(Row.color("pg_hi", "High Ping Color (> 120)", "#ffff5555", new StrGet() { public String get() { return c.highPingColor; } }, new StrSet() { public void set(String v) { c.highPingColor = v; } }, 0));
+        r.add(Row.color("pg_ex", "Extremely High Ping Color (> 250)", "#ffaa0000", new StrGet() { public String get() { return c.extremelyHighPingColor; } }, new StrSet() { public void set(String v) { c.extremelyHighPingColor = v; } }, 0));
+    }
+
     private static float rowHeight(RowType t) {
         if (t == RowType.SECTION) return ROW_SECTION_H;
         if (t == RowType.NOTE) return ROW_NOTE_H;
@@ -1849,11 +1994,31 @@ public final class ComModuleSettingsRenderer {
         }
     }
 
+    private static int crosshairDragButton = -1;
+    private static int lastGridCol = -1;
+    private static int lastGridRow = -1;
+
     private static void drawCrosshairGrid(ModuleConfigs.CrosshairStyle st, float x, float y, float w, float h, int mx, int my, boolean inClip) {
         float gridS = 84.0f;
         float gx = x + w - gridS - 4.0f;
         float gy = y + (h - gridS) * 0.5f;
         float cell = gridS / 15.0f;
+
+        if (crosshairDragButton >= 0) {
+            if (!org.lwjgl.input.Mouse.isButtonDown(crosshairDragButton)) {
+                crosshairDragButton = -1;
+                lastGridCol = -1;
+                lastGridRow = -1;
+                ComRuntime.getProfiles().saveDefaultStore();
+            } else if (inClip && hit(mx, my, gx, gy, gridS, gridS)) {
+                int col = Math.max(0, Math.min(14, (int) (((mx - gx) / gridS) * 15.0f)));
+                int rw = Math.max(0, Math.min(14, (int) (((my - gy) / gridS) * 15.0f)));
+                char ch = crosshairDragButton == 1 ? '0' : '1';
+                paintCrosshairLine(st, lastGridCol < 0 ? col : lastGridCol, lastGridRow < 0 ? rw : lastGridRow, col, rw, ch);
+                lastGridCol = col;
+                lastGridRow = rw;
+            }
+        }
 
         ComFont.bold().drawString("CUSTOM EDITOR", x + 2.0f, y + 6.0f, 6.2f, 0xFFD0D6E0);
         ComFont.regular().drawString("LMB: Draw pixel", x + 2.0f, y + 18.0f, 5.9f, 0xFF9EA6B5);
@@ -1877,6 +2042,8 @@ public final class ComModuleSettingsRenderer {
         ComGL.drawRect(gx, gy, gridS, gridS, 0xFF1A1E24);
         String g = st.customGrid;
         int col = HudRenderer.parseArgb(st.color, 0xFFFFFFFF);
+        int hovCol = (inClip && hit(mx, my, gx, gy, gridS, gridS)) ? Math.max(0, Math.min(14, (int) (((mx - gx) / gridS) * 15.0f))) : -1;
+        int hovRow = (inClip && hit(mx, my, gx, gy, gridS, gridS)) ? Math.max(0, Math.min(14, (int) (((my - gy) / gridS) * 15.0f))) : -1;
         for (int r = 0; r < 15; r++) {
             for (int c = 0; c < 15; c++) {
                 float cx = gx + c * cell;
@@ -1886,9 +2053,37 @@ public final class ComModuleSettingsRenderer {
                 } else {
                     ComGL.drawRect(cx + 0.35f, cy + 0.35f, cell - 0.7f, cell - 0.7f, (r == 7 || c == 7) ? 0x354B5566 : 0x202D3440);
                 }
+                if (r == hovRow && c == hovCol) {
+                    ComGL.drawRoundedOutline(cx + 0.2f, cy + 0.2f, cell - 0.4f, cell - 0.4f, 0.0f, 0.7f, 0xCCFFFFFF);
+                }
             }
         }
         ComGL.drawRoundedOutline(gx, gy, gridS, gridS, 0.0f, 0.7f, 0x44FFFFFF);
+    }
+
+    private static void paintCrosshairLine(ModuleConfigs.CrosshairStyle st, int x0, int y0, int x1, int y1, char ch) {
+        char[] arr = st.customGrid.toCharArray();
+        int dx = Math.abs(x1 - x0);
+        int dy = Math.abs(y1 - y0);
+        int sx = x0 < x1 ? 1 : -1;
+        int sy = y0 < y1 ? 1 : -1;
+        int err = dx - dy;
+        while (true) {
+            if (x0 >= 0 && x0 < 15 && y0 >= 0 && y0 < 15) {
+                arr[y0 * 15 + x0] = ch;
+            }
+            if (x0 == x1 && y0 == y1) break;
+            int e2 = err * 2;
+            if (e2 > -dy) {
+                err -= dy;
+                x0 += sx;
+            }
+            if (e2 < dx) {
+                err += dx;
+                y0 += sy;
+            }
+        }
+        st.customGrid = new String(arr);
     }
 
     private static boolean clickCrosshairGrid(Row row, float x, float y, float w, int mx, int my, boolean erase) {
@@ -1915,9 +2110,10 @@ public final class ComModuleSettingsRenderer {
         if (!hit(mx, my, gx, gy, gridS, gridS)) return false;
         int col = Math.max(0, Math.min(14, (int) (((mx - gx) / gridS) * 15.0f)));
         int rw = Math.max(0, Math.min(14, (int) (((my - gy) / gridS) * 15.0f)));
-        char[] arr = st.customGrid.toCharArray();
-        arr[rw * 15 + col] = erase ? '0' : '1';
-        st.customGrid = new String(arr);
+        crosshairDragButton = erase ? 1 : 0;
+        lastGridCol = col;
+        lastGridRow = rw;
+        paintCrosshairLine(st, col, rw, col, rw, erase ? '0' : '1');
         return true;
     }
 

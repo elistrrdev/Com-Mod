@@ -8,6 +8,7 @@ public final class ComGuiState {
         HUD_EDITOR,
         MODS,
         SETTINGS,
+        WAYPOINTS,
         MODULE_SETTINGS
     }
 
@@ -94,7 +95,7 @@ public final class ComGuiState {
     public static void render(int scaledW, int scaledH, int displayW, int displayH, int mouseX, int mouseY) {
         if (view == View.HUD_EDITOR) {
             ComHudEditorRenderer.render(scaledW, scaledH, mouseX, mouseY);
-        } else if (view == View.MODS || view == View.SETTINGS || view == View.MODULE_SETTINGS) {
+        } else if (view == View.MODS || view == View.SETTINGS || view == View.WAYPOINTS || view == View.MODULE_SETTINGS) {
             ComModGuiRenderer.render(scaledW, scaledH, displayW, displayH, mouseX, mouseY);
         }
     }
@@ -104,7 +105,7 @@ public final class ComGuiState {
             ComHudEditorRenderer.mouseClicked(scaledW, scaledH, mouseX, mouseY, button);
             return false;
         }
-        if (view == View.MODS || view == View.SETTINGS || view == View.MODULE_SETTINGS) {
+        if (view == View.MODS || view == View.SETTINGS || view == View.WAYPOINTS || view == View.MODULE_SETTINGS) {
             if (button == 0 && ComModGuiRenderer.isCloseButtonHit(scaledW, scaledH, displayW, displayH, mouseX, mouseY)) {
                 return true;
             }
@@ -122,13 +123,13 @@ public final class ComGuiState {
     public static void mouseReleased(int mouseX, int mouseY, int button) {
         if (view == View.HUD_EDITOR) {
             ComHudEditorRenderer.mouseReleased();
-        } else if (view == View.MODS || view == View.SETTINGS || view == View.MODULE_SETTINGS) {
+        } else if (view == View.MODS || view == View.SETTINGS || view == View.WAYPOINTS || view == View.MODULE_SETTINGS) {
             ComModGuiRenderer.mouseReleased();
         }
     }
 
     public static boolean handleKeyTyped(char typedChar, int keyCode) {
-        if (view == View.MODS || view == View.SETTINGS || view == View.MODULE_SETTINGS) {
+        if (view == View.MODS || view == View.SETTINGS || view == View.WAYPOINTS || view == View.MODULE_SETTINGS) {
             return ComModGuiRenderer.handleKeyTyped(typedChar, keyCode);
         }
         return false;

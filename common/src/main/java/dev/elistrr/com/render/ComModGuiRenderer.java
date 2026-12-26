@@ -52,10 +52,11 @@ public final class ComModGuiRenderer {
         draggingScrollbar = false;
         ComSettingsRenderer.resetFocus();
         ComModuleSettingsRenderer.resetFocus();
+        ComWaypointsRenderer.resetFocus();
     }
 
     public static boolean isTyping() {
-        return searchFocused || renamingProfileIdx >= 0 || ComSettingsRenderer.isCapturingInput() || ComModuleSettingsRenderer.isCapturingInput();
+        return searchFocused || renamingProfileIdx >= 0 || ComSettingsRenderer.isCapturingInput() || ComModuleSettingsRenderer.isCapturingInput() || ComWaypointsRenderer.isCapturingInput();
     }
 
     public static void render(int scaledW, int scaledH, int displayW, int displayH, int mouseX, int mouseY) {
@@ -65,6 +66,8 @@ public final class ComModGuiRenderer {
         if (wheel != 0) {
             if (view == ComGuiState.View.SETTINGS) {
                 ComSettingsRenderer.handleWheel(wheel);
+            } else if (view == ComGuiState.View.WAYPOINTS) {
+                ComWaypointsRenderer.handleWheel(wheel);
             } else if (view == ComGuiState.View.MODULE_SETTINGS && ComModuleSettingsRenderer.isSupported(ComGuiState.getSelectedModuleId())) {
                 ComModuleSettingsRenderer.handleWheel(wheel);
             } else {
@@ -91,7 +94,7 @@ public final class ComModGuiRenderer {
         ComFont.bold().drawString("COM CLIENT", p.x + 26.0f, p.y + (HEADER_H - 10.0f) * 0.5f, 10.0f, 0xFFFFFFFF);
         drawHeaderTab(p.tabModsX, p.tabY, p.tabW, p.tabH, "MODS", view == ComGuiState.View.MODS || view == ComGuiState.View.MODULE_SETTINGS, false, mx, my);
         drawHeaderTab(p.tabSettingsX, p.tabY, p.tabW, p.tabH, "SETTINGS", view == ComGuiState.View.SETTINGS, false, mx, my);
-        drawHeaderTab(p.tabWaypointsX, p.tabY, p.tabWaypointsW, p.tabH, "WAYPOINTS", false, true, mx, my);
+        drawHeaderTab(p.tabWaypointsX, p.tabY, p.tabWaypointsW, p.tabH, "WAYPOINTS", view == ComGuiState.View.WAYPOINTS, false, mx, my);
 
         boolean hoverClose = hit(mx, my, p.closeX, p.closeY, p.closeS, p.closeS);
         ComGL.drawRoundedRect(p.closeX, p.closeY, p.closeS, p.closeS, 3.0f, hoverClose ? 0xD8C23B52 : 0x701B1E24);
@@ -105,6 +108,8 @@ public final class ComModGuiRenderer {
             drawModuleSettings(p, vs.vw, vs.vh, displayW, displayH, mx, my);
         } else if (view == ComGuiState.View.SETTINGS) {
             ComSettingsRenderer.render(p.contentX, p.contentY, p.contentW, p.contentH, vs.vw, vs.vh, displayW, displayH, mx, my);
+        } else if (view == ComGuiState.View.WAYPOINTS) {
+            ComWaypointsRenderer.render(p.contentX, p.contentY, p.contentW, p.contentH, vs.vw, vs.vh, displayW, displayH, mx, my);
         }
 
         ComGL.drawRoundedOutline(p.x, p.y, p.w, p.h, 6.0f, 0.7f, 0x42FFFFFF);
@@ -418,6 +423,12 @@ public final class ComModGuiRenderer {
             ComGuiState.setView(ComGuiState.View.SETTINGS);
             return true;
         }
+        if (hit(mouseX, mouseY, p.tabWaypointsX, p.tabY, p.tabWaypointsW, p.tabH)) {
+            resetFocus();
+            scrollY = 0.0f;
+            ComGuiState.setView(ComGuiState.View.WAYPOINTS);
+            return true;
+        }
 
         ProfileManager pm = ComRuntime.getProfiles();
         List<ProfileData> list = pm.getProfiles();
@@ -466,6 +477,8 @@ public final class ComModGuiRenderer {
             return clickModuleSettings(p, mouseX, mouseY);
         } else if (view == ComGuiState.View.SETTINGS) {
             return ComSettingsRenderer.mouseClicked(p.contentX, p.contentY, p.contentW, p.contentH, mouseX, mouseY);
+        } else if (view == ComGuiState.View.WAYPOINTS) {
+            return ComWaypointsRenderer.mouseClicked(p.contentX, p.contentY, p.contentW, p.contentH, vs.vw, vs.vh, mouseX, mouseY);
         }
         return true;
     }
@@ -606,6 +619,9 @@ public final class ComModGuiRenderer {
         if (ComGuiState.getView() == ComGuiState.View.SETTINGS && ComSettingsRenderer.handleKeyTyped(typedChar, keyCode)) {
             return true;
         }
+        if (ComGuiState.getView() == ComGuiState.View.WAYPOINTS && ComWaypointsRenderer.handleKeyTyped(typedChar, keyCode)) {
+            return true;
+        }
         if (ComGuiState.getView() == ComGuiState.View.MODULE_SETTINGS && ComModuleSettingsRenderer.isSupported(ComGuiState.getSelectedModuleId()) && ComModuleSettingsRenderer.handleKeyTyped(typedChar, keyCode)) {
             return true;
         }
@@ -699,6 +715,9 @@ public final class ComModGuiRenderer {
         String q = searchText.trim().toLowerCase();
         List<ModuleMeta> out = new ArrayList<ModuleMeta>();
         for (ModuleMeta meta : ModuleRegistry.getAll()) {
+            if ("1_7_visuals".equals(meta.getId()) && "1.7.10".equals(ComRuntime.getMcVersion())) {
+                continue;
+            }
             if (activeCategory != ModuleCategory.ALL && meta.getCategory() != activeCategory) {
                 continue;
             }

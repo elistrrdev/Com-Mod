@@ -52,6 +52,8 @@ public final class ComGL {
     private static int iconHitColorTex = -1;
     private static int iconScoreboardTex = -1;
     private static int iconTitlesTex = -1;
+    private static int iconWaypointsTex = -1;
+    private static int iconPingTex = -1;
 
     private ComGL() {
     }
@@ -812,6 +814,20 @@ public final class ComGL {
             drawIconTex(iconTitlesTex, cx, cy, size, argb);
             return;
         }
+        if ("waypoints".equals(moduleId)) {
+            if (iconWaypointsTex <= 0) {
+                iconWaypointsTex = bakeWaypointsTexture();
+            }
+            drawIconTex(iconWaypointsTex, cx, cy, size, argb);
+            return;
+        }
+        if ("ping".equals(moduleId)) {
+            if (iconPingTex <= 0) {
+                iconPingTex = bakePingTexture();
+            }
+            drawIconTex(iconPingTex, cx, cy, size, argb);
+            return;
+        }
         drawModuleBadgeIcon(cx, cy, size * 0.42f, argb);
     }
 
@@ -913,6 +929,37 @@ public final class ComGL {
         g.fillRoundRect(18, 22, 60, 12, 5, 5);
         g.fillRoundRect(42, 22, 12, 54, 5, 5);
         g.fillRoundRect(26, 70, 44, 7, 3, 3);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeWaypointsTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        Path2D.Double pin = new Path2D.Double();
+        pin.moveTo(48.0, 82.0);
+        pin.curveTo(26.0, 58.0, 22.0, 44.0, 22.0, 36.0);
+        pin.curveTo(22.0, 21.0, 33.5, 11.0, 48.0, 11.0);
+        pin.curveTo(62.5, 11.0, 74.0, 21.0, 74.0, 36.0);
+        pin.curveTo(74.0, 44.0, 70.0, 58.0, 48.0, 82.0);
+        pin.closePath();
+        g.fill(pin);
+        g.setComposite(java.awt.AlphaComposite.Clear);
+        g.fill(new Ellipse2D.Double(37.0, 25.0, 22.0, 22.0));
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakePingTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.fillRoundRect(14, 62, 11, 18, 4, 4);
+        g.fillRoundRect(30, 50, 11, 30, 4, 4);
+        g.fillRoundRect(46, 38, 11, 42, 4, 4);
+        g.fillRoundRect(62, 26, 11, 54, 4, 4);
+        g.fillRoundRect(78, 14, 10, 66, 4, 4);
         g.dispose();
         return uploadRgbaImage(img, true);
     }

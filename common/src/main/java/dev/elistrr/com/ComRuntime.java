@@ -9,6 +9,7 @@ public final class ComRuntime {
     private static final HudLayoutManager HUD = new HudLayoutManager();
     private static volatile boolean fullscreenRefreshPending = false;
     private static volatile int currentFps = 0;
+    private static volatile String mcVersion = "unknown";
 
     static {
         HUD.loadPositionsFromProfile();
@@ -40,6 +41,16 @@ public final class ComRuntime {
 
     public static void setCurrentFps(int fps) {
         currentFps = fps;
+    }
+
+    public static String getMcVersion() {
+        return mcVersion;
+    }
+
+    public static void setMcVersion(String version) {
+        if (version != null && !version.isEmpty()) {
+            mcVersion = version;
+        }
     }
 
     public static boolean isModuleEnabled(String id) {

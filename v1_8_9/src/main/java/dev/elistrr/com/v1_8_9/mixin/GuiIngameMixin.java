@@ -102,11 +102,17 @@ public abstract class GuiIngameMixin {
     private static Object[] arrPotions;
     private static Method mObjScoreboard;
     private static Method mObjDisplay;
+    private static Method mWorldScoreboard;
+    private static Method mSbObjectiveInSlot;
     private static Method mSbScores;
     private static Method mSbPlayerTeam;
     private static Method mScoreName;
     private static Method mScoreVal;
     private static Method mTeamFormat;
+    private static Method mGetFontRenderer;
+    private static Method mFrWidth;
+    private static Method mFrDraw;
+    private static Field fFrHeight;
     private static Method mGetHeldItem;
     private static float lastPartialTicks = 0.0f;
     private static int comSavedTitleTimer = 0;
@@ -248,11 +254,18 @@ public abstract class GuiIngameMixin {
         Class<?> auqClass = Class.forName("auq");
         mObjScoreboard = aukClass.getMethod("a");
         mObjDisplay = aukClass.getMethod("d");
+        mWorldScoreboard = worldClass.getMethod("Z");
+        mSbObjectiveInSlot = auoClass.getMethod("a", int.class);
         mSbScores = auoClass.getMethod("i", aukClass);
         mSbPlayerTeam = auoClass.getMethod("h", String.class);
         mScoreName = aumClass.getMethod("e");
         mScoreVal = aumClass.getMethod("c");
         mTeamFormat = aulClass.getMethod("a", auqClass, String.class);
+        mGetFontRenderer = ingame.getMethod("f");
+        Class<?> frClass = Class.forName("avn");
+        mFrWidth = frClass.getMethod("a", String.class);
+        mFrDraw = frClass.getMethod("a", String.class, float.class, float.class, int.class, boolean.class);
+        fFrHeight = frClass.getField("a");
         mGetHeldItem = livingClass.getMethod("bA");
 
         ModuleSnapshots.itemIconDrawer = new ModuleSnapshots.ItemIconDrawer() {
@@ -361,7 +374,17 @@ public abstract class GuiIngameMixin {
         Object player = fPlayer.get(mc);
         Object world = fWorld.get(mc);
         if (player == null || world == null) {
+            ModuleSnapshots.SCOREBOARD_LINES.clear();
+            ModuleSnapshots.scoreboardTitle = "";
             return;
+        }
+        try {
+            Object sb = mWorldScoreboard.invoke(world);
+            if (sb == null || mSbObjectiveInSlot.invoke(sb, Integer.valueOf(1)) == null) {
+                ModuleSnapshots.SCOREBOARD_LINES.clear();
+                ModuleSnapshots.scoreboardTitle = "";
+            }
+        } catch (Throwable ignored) {
         }
         ModuleSnapshots.posX = fPosX.getDouble(player);
         ModuleSnapshots.posY = fPosY.getDouble(player);
@@ -520,29 +543,125 @@ public abstract class GuiIngameMixin {
         try {
             ensureReflect();
             ModuleSnapshots.SCOREBOARD_LINES.clear();
-            if (objective != null) {
-                ModuleSnapshots.scoreboardTitle = String.valueOf(mObjDisplay.invoke(objective));
-                Object sb = mObjScoreboard.invoke(objective);
-                java.util.Collection<?> scores = (java.util.Collection<?>) mSbScores.invoke(sb, objective);
-                if (scores != null) {
-                    java.util.List<Object> list = new java.util.ArrayList<Object>(scores);
-                    for (int i = list.size() - 1; i >= 0 && ModuleSnapshots.SCOREBOARD_LINES.size() < 15; i--) {
-                        Object sc = list.get(i);
-                        String pName = String.valueOf(mScoreName.invoke(sc));
-                        if (pName.startsWith("#")) continue;
-                        Object team = mSbPlayerTeam.invoke(sb, pName);
-                        String formatted = String.valueOf(mTeamFormat.invoke(null, team, pName));
-                        ModuleSnapshots.ScoreboardLine ln = new ModuleSnapshots.ScoreboardLine();
-                        ln.text = formatted;
-                        ln.score = ((Integer) mScoreVal.invoke(sc)).intValue();
-                        ModuleSnapshots.SCOREBOARD_LINES.add(ln);
+            if (objective == null) {
+                ModuleSnapshots.scoreboardTitle = "";
+                return;
+            }
+            ModuleSnapshots.scoreboardTitle = String.valueOf(mObjDisplay.invoke(objective));
+            Object sb = mObjScoreboard.invoke(objective);
+            java.util.Collection<?> scores = (java.util.Collection<?>) mSbScores.invoke(sb, objective);
+            java.util.List<Object> filtered = new java.util.ArrayList<Object>();
+            if (scores != null) {
+                for (Object sc : scores) {
+                    if (sc == null) continue;
+                    String pName = String.valueOf(mScoreName.invoke(sc));
+                    if (pName != null && !pName.startsWith("#")) {
+                        filtered.add(sc);
                     }
                 }
+                if (filtered.size() > 15) {
+                    filtered = new java.util.ArrayList<Object>(filtered.subList(filtered.size() - 15, filtered.size()));
+                }
+                for (int i = filtered.size() - 1; i >= 0; i--) {
+                    Object sc = filtered.get(i);
+                    String pName = String.valueOf(mScoreName.invoke(sc));
+                    Object team = mSbPlayerTeam.invoke(sb, pName);
+                    String formatted = String.valueOf(mTeamFormat.invoke(null, team, pName));
+                    ModuleSnapshots.ScoreboardLine ln = new ModuleSnapshots.ScoreboardLine();
+                    ln.text = formatted;
+                    ln.score = ((Integer) mScoreVal.invoke(sc)).intValue();
+                    ModuleSnapshots.SCOREBOARD_LINES.add(ln);
+                }
             }
-        } catch (Throwable ignored) {
-        }
-        if (ComRuntime.isModuleEnabled("scoreboard")) {
+            if (!ComRuntime.isModuleEnabled("scoreboard")) {
+                return;
+            }
             ci.cancel();
+            dev.elistrr.com.config.ModuleConfigs.ScoreboardConfig cfg = ComRuntime.getModuleConfigs().scoreboard;
+            if (cfg.hideScoreboard || ModuleSnapshots.scoreboardHiddenByKey || filtered.isEmpty()) {
+                return;
+            }
+            Object fr = mGetFontRenderer.invoke(this);
+            if (fr == null) {
+                return;
+            }
+            int fontH = fFrHeight.getInt(fr);
+            String title = ModuleSnapshots.scoreboardTitle;
+            int maxW = ((Integer) mFrWidth.invoke(fr, title)).intValue();
+            java.util.List<String> lineNames = new java.util.ArrayList<String>(filtered.size());
+            java.util.List<String> lineScores = new java.util.ArrayList<String>(filtered.size());
+            for (int i = 0; i < filtered.size(); i++) {
+                Object sc = filtered.get(i);
+                String pName = String.valueOf(mScoreName.invoke(sc));
+                Object team = mSbPlayerTeam.invoke(sb, pName);
+                String left = String.valueOf(mTeamFormat.invoke(null, team, pName));
+                String right = cfg.hideNumbers ? "" : ("\u00a7c" + ((Integer) mScoreVal.invoke(sc)).intValue());
+                lineNames.add(left);
+                lineScores.add(right);
+                int w = ((Integer) mFrWidth.invoke(fr, cfg.hideNumbers ? left : (left + ": " + right))).intValue();
+                if (w > maxW) maxW = w;
+            }
+            int sw = ((Integer) mGetScaledW.invoke(scaledRes)).intValue();
+            int sh = ((Integer) mGetScaledH.invoke(scaledRes)).intValue();
+            float s = cfg.useMcGuiScale ? 1.0f : cfg.scale;
+            float boxW = maxW + 4.0f;
+            float hdrH = fontH + 2.0f;
+            float bodyH = filtered.size() * fontH;
+            float boxH = hdrH + bodyH;
+            dev.elistrr.com.hud.HudElement el = HudRenderer.findElement("scoreboard");
+            float drawX;
+            float drawY;
+            if (cfg.lockToVanillaPosition || el == null) {
+                drawX = sw - boxW - 1.0f;
+                drawY = sh * 0.5f + bodyH / 3.0f - boxH;
+            } else {
+                drawX = el.getX(sw);
+                drawY = el.getY(sh);
+                if (drawX + boxW * s > sw) drawX = Math.max(0.0f, sw - boxW * s);
+                if (drawY + boxH * s > sh) drawY = Math.max(0.0f, sh - boxH * s);
+                el.setScale(s);
+                el.setRenderedBounds(drawX, drawY, boxW * s, boxH * s);
+            }
+            float r = cfg.roundedCorners ? 3.0f : 0.0f;
+            int hdrCol = HudRenderer.parseArgb(cfg.headerColor, 0x60000000);
+            int bgCol = HudRenderer.parseArgb(cfg.backgroundColor, 0x50000000);
+            GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_TEXTURE_BIT);
+            GL11.glPushMatrix();
+            try {
+                GL11.glTranslatef(drawX, drawY, 0.0f);
+                GL11.glScalef(s, s, 1.0f);
+                if (r > 0.1f) {
+                    dev.elistrr.com.render.ComGL.drawRoundedRectCorners(0.0f, 0.0f, boxW, hdrH, r, r, 0.0f, 0.0f, hdrCol);
+                    dev.elistrr.com.render.ComGL.drawRoundedRectCorners(0.0f, hdrH, boxW, bodyH, 0.0f, 0.0f, r, r, bgCol);
+                } else {
+                    dev.elistrr.com.render.ComGL.drawRect(0.0f, 0.0f, boxW, hdrH, hdrCol);
+                    dev.elistrr.com.render.ComGL.drawRect(0.0f, hdrH, boxW, bodyH, bgCol);
+                }
+                if (cfg.border && cfg.borderThickness > 0.01f) {
+                    dev.elistrr.com.render.ComGL.drawRoundedOutline(0.0f, 0.0f, boxW, boxH, r, cfg.borderThickness, HudRenderer.parseArgb(cfg.borderColor, 0x9F000000));
+                }
+                GL11.glEnable(GL11.GL_TEXTURE_2D);
+                GL11.glEnable(GL11.GL_BLEND);
+                GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+                int titleW = ((Integer) mFrWidth.invoke(fr, title)).intValue();
+                mFrDraw.invoke(fr, title, Float.valueOf(2.0f + (maxW - titleW) * 0.5f), Float.valueOf(1.0f), Integer.valueOf(0xFFFFFFFF), Boolean.valueOf(cfg.textShadow));
+                for (int i = 0; i < filtered.size(); i++) {
+                    int rowIdx = filtered.size() - 1 - i;
+                    float ry = hdrH + rowIdx * fontH;
+                    String left = lineNames.get(i);
+                    String right = lineScores.get(i);
+                    mFrDraw.invoke(fr, left, Float.valueOf(2.0f), Float.valueOf(ry), Integer.valueOf(0xFFFFFFFF), Boolean.valueOf(cfg.textShadow));
+                    if (!cfg.hideNumbers && !right.isEmpty()) {
+                        int rw = ((Integer) mFrWidth.invoke(fr, right)).intValue();
+                        mFrDraw.invoke(fr, right, Float.valueOf(boxW - rw - 1.0f), Float.valueOf(ry), Integer.valueOf(0xFFFFFFFF), Boolean.valueOf(cfg.textShadow));
+                    }
+                }
+            } finally {
+                GL11.glPopMatrix();
+                GL11.glPopAttrib();
+            }
+        } catch (Throwable ex) {
+            ComDebug.log("1.8.9 scoreboard error: " + ex);
         }
     }
 

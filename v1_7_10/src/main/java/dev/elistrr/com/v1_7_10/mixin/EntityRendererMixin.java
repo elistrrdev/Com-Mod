@@ -1,6 +1,7 @@
 package dev.elistrr.com.v1_7_10.mixin;
 
 import dev.elistrr.com.ComRuntime;
+import dev.elistrr.com.module.runtime.WaypointRenderer;
 import dev.elistrr.com.module.runtime.ZoomController;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -16,6 +17,13 @@ public abstract class EntityRendererMixin {
     private static Field fMc;
     private static Field fGameSettings;
     private static Field fSens;
+    private static Field fThirdPerson;
+    private static Field fRmInst;
+    private static Field fRmX;
+    private static Field fRmY;
+    private static Field fRmZ;
+    private static Field fRmYaw;
+    private static Field fRmPitch;
     private static boolean comZoomStateActive = false;
     private static float comSavedSens = 0.5f;
 
@@ -30,6 +38,14 @@ public abstract class EntityRendererMixin {
         fMc.setAccessible(true);
         fGameSettings = mcClass.getField("u");
         fSens = gsClass.getField("a");
+        fThirdPerson = gsClass.getField("aw");
+        Class<?> rmClass = Class.forName("bnn");
+        fRmInst = rmClass.getField("a");
+        fRmX = rmClass.getField("b");
+        fRmY = rmClass.getField("c");
+        fRmZ = rmClass.getField("d");
+        fRmYaw = rmClass.getField("j");
+        fRmPitch = rmClass.getField("k");
         comErInit = true;
     }
 
@@ -83,6 +99,31 @@ public abstract class EntityRendererMixin {
                 return;
             }
             fSens.setFloat(gs, comSavedSens);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @Inject(
+        method = "a(FJ)V",
+        at = @At(value = "INVOKE", target = "Lblt;b(FI)V"),
+        remap = false
+    )
+    private void comRenderWaypointsWorld(float partialTicks, long finishTimeNano, CallbackInfo ci) {
+        try {
+            ensureReflect();
+            Object mc = fMc.get(this);
+            Object rm = fRmInst.get(null);
+            if (mc == null || rm == null) return;
+            Object gs = fGameSettings.get(mc);
+            int tp = gs == null ? 0 : fThirdPerson.getInt(gs);
+            WaypointRenderer.renderWorld(
+                fRmX.getDouble(null),
+                fRmY.getDouble(null),
+                fRmZ.getDouble(null),
+                fRmYaw.getFloat(rm),
+                fRmPitch.getFloat(rm),
+                tp
+            );
         } catch (Throwable ignored) {
         }
     }

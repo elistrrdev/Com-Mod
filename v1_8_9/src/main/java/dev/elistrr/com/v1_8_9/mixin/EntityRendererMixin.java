@@ -2,6 +2,7 @@ package dev.elistrr.com.v1_8_9.mixin;
 
 import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.module.runtime.Visuals17State;
+import dev.elistrr.com.module.runtime.WaypointRenderer;
 import dev.elistrr.com.module.runtime.ZoomController;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -20,6 +21,13 @@ public abstract class EntityRendererMixin {
     private static Field fMc;
     private static Field fGameSettings;
     private static Field fSens;
+    private static Field fThirdPerson;
+    private static Method mGetRenderManager;
+    private static Field fRmX;
+    private static Field fRmY;
+    private static Field fRmZ;
+    private static Field fRmYaw;
+    private static Field fRmPitch;
     private static Method mGetEyeHeight;
     private static boolean comZoomStateActive = false;
     private static float comSavedSens = 0.5f;
@@ -36,6 +44,14 @@ public abstract class EntityRendererMixin {
         fMc.setAccessible(true);
         fGameSettings = mcClass.getField("t");
         fSens = gsClass.getField("a");
+        fThirdPerson = gsClass.getField("aB");
+        mGetRenderManager = mcClass.getMethod("af");
+        Class<?> rmClass = Class.forName("biu");
+        fRmX = rmClass.getField("h");
+        fRmY = rmClass.getField("i");
+        fRmZ = rmClass.getField("j");
+        fRmYaw = rmClass.getField("e");
+        fRmPitch = rmClass.getField("f");
         mGetEyeHeight = entClass.getMethod("aS");
         comErInit = true;
     }
@@ -113,6 +129,32 @@ public abstract class EntityRendererMixin {
             return Visuals17State.smoothEyeHeight(raw);
         } catch (Throwable ignored) {
             return 1.62f;
+        }
+    }
+
+    @Inject(
+        method = "a(IFJ)V",
+        at = @At(value = "INVOKE", target = "Lbfk;b(FI)V"),
+        remap = false
+    )
+    private void comRenderWaypointsWorld(int pass, float partialTicks, long finishTimeNano, CallbackInfo ci) {
+        try {
+            ensureReflect();
+            Object mc = fMc.get(this);
+            if (mc == null) return;
+            Object rm = mGetRenderManager.invoke(mc);
+            if (rm == null) return;
+            Object gs = fGameSettings.get(mc);
+            int tp = gs == null ? 0 : fThirdPerson.getInt(gs);
+            WaypointRenderer.renderWorld(
+                fRmX.getDouble(rm),
+                fRmY.getDouble(rm),
+                fRmZ.getDouble(rm),
+                fRmYaw.getFloat(rm),
+                fRmPitch.getFloat(rm),
+                tp
+            );
+        } catch (Throwable ignored) {
         }
     }
 }

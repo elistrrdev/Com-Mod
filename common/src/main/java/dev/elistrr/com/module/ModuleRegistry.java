@@ -23,9 +23,10 @@ public final class ModuleRegistry {
         addImpl("hit_color", "Hit Color", "Changes the color of the damage indicator.", ModuleCategory.MECHANIC);
         addImpl("scoreboard", "Scoreboard", "Allows you to hide, move, or customize the Minecraft scoreboard.", ModuleCategory.HUD);
         addImpl("titles", "Titles", "Adjust the Minecraft title and subtitle scale and location.", ModuleCategory.HUD);
+        addImpl("waypoints", "Waypoints", "Create, manage, and display 3D waypoints in the world.", ModuleCategory.MECHANIC);
         add("item_counter", "Item Counter", "Count selected items in inventory.", ModuleCategory.HUD);
         add("potion_counter", "Potion Counter", "Count healing potions in inventory.", ModuleCategory.HUD);
-        add("ping", "Ping", "Display server connection latency.", ModuleCategory.HUD);
+        addImpl("ping", "Ping", "Displays server latency on a nametag or HUD.", ModuleCategory.HUD);
         add("pack_organizer", "Pack Organizer", "Organize resource packs into folders.", ModuleCategory.SERVER);
         add("chat", "Chat", "Customize chat layout and behavior.", ModuleCategory.SERVER);
         add("tab_editor", "Tab Editor", "Customize player list overlay.", ModuleCategory.SERVER);

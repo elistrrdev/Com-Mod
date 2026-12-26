@@ -16,6 +16,8 @@ public class ModuleConfigs {
     public HitColorConfig hitColor = new HitColorConfig();
     public ScoreboardConfig scoreboard = new ScoreboardConfig();
     public TitlesConfig titles = new TitlesConfig();
+    public WaypointsConfig waypoints = new WaypointsConfig();
+    public PingConfig ping = new PingConfig();
 
     public void normalize() {
         if (visuals17 == null) {
@@ -77,6 +79,14 @@ public class ModuleConfigs {
             titles = new TitlesConfig();
         }
         titles.normalize();
+        if (waypoints == null) {
+            waypoints = new WaypointsConfig();
+        }
+        waypoints.normalize();
+        if (ping == null) {
+            ping = new PingConfig();
+        }
+        ping.normalize();
     }
 
     public void collapseAllExpanded() {
@@ -161,6 +171,19 @@ public class ModuleConfigs {
         }
         if (titles != null) {
             titles.previewExpanded = false;
+        }
+        if (waypoints != null) {
+            waypoints.deathWaypointsExpanded = false;
+        }
+        if (ping != null) {
+            ping.pingHudExpanded = false;
+            ping.iconModeExpanded = false;
+            ping.bgExpanded = false;
+            ping.overrideExpanded = false;
+            ping.pingNametagExpanded = false;
+            ping.spikesExpanded = false;
+            ping.prefixExpanded = false;
+            if (ping.style != null) ping.style.collapseExpanded();
         }
     }
 
@@ -879,6 +902,122 @@ public class ModuleConfigs {
             if (previewTitleColor == null || previewTitleColor.isEmpty()) previewTitleColor = "#ffff5555";
             if (previewSubtitle == null) previewSubtitle = "You will no longer respawn";
             if (previewSubtitleColor == null || previewSubtitleColor.isEmpty()) previewSubtitleColor = "#ffffffff";
+        }
+    }
+
+    public static class WaypointsConfig {
+        public boolean addFromChat = true;
+        public boolean confirmDeletion = true;
+        public String quickNameFormat = "Waypoint ($X, $Y, $Z)";
+        public boolean deathWaypoints = true;
+        public boolean deathWaypointsExpanded = false;
+        public boolean limitDeathWaypoints = true;
+        public int maxDeathWaypoints = 3;
+
+        public boolean beams = true;
+        public boolean boxBorders = true;
+        public boolean textShadow = false;
+        public float boxPadding = 4.0f;
+        public boolean showIcons = false;
+        public float labelScale = 1.0f;
+        public float textIconScale = 1.5f;
+        public boolean highlightBlock = true;
+        public float blockHighlightLineWidth = 4.0f;
+        public boolean showDistance = true;
+        public boolean onlyShowWhenLookingNear = false;
+
+        public String keyMenu = "M";
+        public String keyToggleDisplay = "NONE";
+        public String keyCreate = "N";
+        public String keyQuickCreate = "NONE";
+
+        public void normalize() {
+            if (quickNameFormat == null || quickNameFormat.isEmpty()) quickNameFormat = "Waypoint ($X, $Y, $Z)";
+            maxDeathWaypoints = Math.max(1, Math.min(20, maxDeathWaypoints));
+            boxPadding = Math.max(0.0f, Math.min(10.0f, boxPadding));
+            labelScale = Math.max(0.5f, Math.min(3.0f, labelScale));
+            textIconScale = Math.max(0.5f, Math.min(3.0f, textIconScale));
+            blockHighlightLineWidth = Math.max(1.0f, Math.min(8.0f, blockHighlightLineWidth));
+            if (keyMenu == null || keyMenu.isEmpty()) keyMenu = "M";
+            if (keyToggleDisplay == null || keyToggleDisplay.isEmpty()) keyToggleDisplay = "NONE";
+            if (keyCreate == null || keyCreate.isEmpty()) keyCreate = "N";
+            if (keyQuickCreate == null || keyQuickCreate.isEmpty()) keyQuickCreate = "NONE";
+        }
+    }
+
+    public static class PingConfig {
+        public boolean pingHud = true;
+        public boolean pingHudExpanded = false;
+        public float scale = 1.0f;
+        public boolean iconMode = false;
+        public boolean iconModeExpanded = false;
+        public boolean iconShadow = true;
+        public String iconColor = "#ff00ff1b";
+        public String iconBackgroundColor = "#ff606060";
+        public boolean dynamicIconColor = false;
+        public boolean textShadow = true;
+        public boolean showBackground = true;
+        public boolean bgExpanded = false;
+        public boolean overridePingTextColor = false;
+        public boolean overrideExpanded = false;
+        public String pingTextColor = "#ffffffff";
+        public String pingPrefixColor = "#ffffffff";
+
+        public boolean pingNametag = false;
+        public boolean pingNametagExpanded = false;
+        public boolean renderPingAboveNames = true;
+
+        public int updateIntervalSec = 5;
+        public String pingMode = "Latest";
+        public int averagingUpdates = 3;
+        public boolean detectPingSpikes = false;
+        public boolean spikesExpanded = false;
+        public int mediumThresholdPct = 20;
+        public String mediumSpikeColor = "#ffff9100";
+        public int largeThresholdPct = 50;
+        public String largeSpikeColor = "#ffff0000";
+
+        public boolean showMs = true;
+        public boolean showPingPrefix = true;
+        public boolean prefixExpanded = false;
+        public String pingPrefix = "Ping:";
+        public boolean dynamicPingNumberColor = true;
+        public String lowPingColor = "#ff55ff55";
+        public String mediumPingColor = "#ffffff55";
+        public String highPingColor = "#ffff5555";
+        public String extremelyHighPingColor = "#ffaa0000";
+
+        public HudStyleConfig style = new HudStyleConfig();
+
+        public PingConfig() {
+            style.showBackground = true;
+            style.showBrackets = false;
+            style.textShadow = true;
+            style.bgColor = "#6f000000";
+            style.borderColor = "#9f000000";
+        }
+
+        public void normalize() {
+            if (style == null) style = new HudStyleConfig();
+            style.normalize();
+            scale = Math.max(0.5f, Math.min(3.0f, scale));
+            style.scale = scale;
+            updateIntervalSec = Math.max(1, Math.min(30, updateIntervalSec));
+            averagingUpdates = Math.max(2, Math.min(10, averagingUpdates));
+            mediumThresholdPct = Math.max(5, Math.min(200, mediumThresholdPct));
+            largeThresholdPct = Math.max(10, Math.min(300, largeThresholdPct));
+            if (pingMode == null || pingMode.isEmpty()) pingMode = "Latest";
+            if (pingPrefix == null) pingPrefix = "Ping:";
+            if (iconColor == null || iconColor.isEmpty()) iconColor = "#ff00ff1b";
+            if (iconBackgroundColor == null || iconBackgroundColor.isEmpty()) iconBackgroundColor = "#ff606060";
+            if (pingTextColor == null || pingTextColor.isEmpty()) pingTextColor = "#ffffffff";
+            if (pingPrefixColor == null || pingPrefixColor.isEmpty()) pingPrefixColor = "#ffffffff";
+            if (mediumSpikeColor == null || mediumSpikeColor.isEmpty()) mediumSpikeColor = "#ffff9100";
+            if (largeSpikeColor == null || largeSpikeColor.isEmpty()) largeSpikeColor = "#ffff0000";
+            if (lowPingColor == null || lowPingColor.isEmpty()) lowPingColor = "#ff55ff55";
+            if (mediumPingColor == null || mediumPingColor.isEmpty()) mediumPingColor = "#ffffff55";
+            if (highPingColor == null || highPingColor.isEmpty()) highPingColor = "#ffff5555";
+            if (extremelyHighPingColor == null || extremelyHighPingColor.isEmpty()) extremelyHighPingColor = "#ffaa0000";
         }
     }
 }

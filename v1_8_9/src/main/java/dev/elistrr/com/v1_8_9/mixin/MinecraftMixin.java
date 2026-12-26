@@ -6,6 +6,7 @@ import dev.elistrr.com.module.runtime.CpsTracker;
 import dev.elistrr.com.module.runtime.ModuleSnapshots;
 import dev.elistrr.com.module.runtime.ToggleSprintSneakController;
 import dev.elistrr.com.module.runtime.Visuals17State;
+import dev.elistrr.com.module.runtime.WaypointManager;
 import dev.elistrr.com.module.runtime.ZoomController;
 import dev.elistrr.com.render.ComGuiState;
 import dev.elistrr.com.v1_8_9.ComScreenFactory;
@@ -53,6 +54,19 @@ public abstract class MinecraftMixin {
     private static Field fKeyPressed;
     private static Field fIsSwingInProgress;
     private static Field fSwingProgressInt;
+    private static Field fActionTimer;
+    private static Method mGetServerData;
+    private static Field fServerIp;
+    private static Method mIsSingleplayer;
+    private static Method mGetIntegratedServer;
+    private static Method mGetWorldName;
+    private static Field fWorldProvider;
+    private static Method mGetDimId;
+    private static Field fSendQueue;
+    private static Method mGetPlayerInfo;
+    private static Method mGetResponseTime;
+    private static Method mGetUniqueId;
+    private static Method mGetHealth;
     private static boolean comAttackWasDown = false;
     private static Method mSetKeyBindState;
     private static Method mDisplayGui;
@@ -109,6 +123,21 @@ public abstract class MinecraftMixin {
         fKeyPressed.setAccessible(true);
         fIsSwingInProgress = livingClass.getField("ar");
         fSwingProgressInt = livingClass.getField("as");
+        fActionTimer = mcClass.getDeclaredField("ag");
+        fActionTimer.setAccessible(true);
+        mGetServerData = mcClass.getMethod("D");
+        fServerIp = Class.forName("bde").getField("b");
+        mIsSingleplayer = mcClass.getMethod("E");
+        mGetIntegratedServer = mcClass.getMethod("G");
+        mGetWorldName = Class.forName("net.minecraft.server.MinecraftServer").getMethod("U");
+        fWorldProvider = Class.forName("adm").getField("t");
+        mGetDimId = Class.forName("anm").getMethod("q");
+        fSendQueue = playerClass.getField("a");
+        mGetPlayerInfo = Class.forName("bcy").getMethod("a", java.util.UUID.class);
+        mGetResponseTime = Class.forName("bdc").getMethod("c");
+        mGetUniqueId = Class.forName("pk").getMethod("aK");
+        mGetHealth = livingClass.getMethod("bn");
+        ComRuntime.setMcVersion("1.8.9");
         mSetKeyBindState = kbClass.getMethod("a", int.class, boolean.class);
         mDisplayGui = mcClass.getMethod("a", guiScreen);
         mResize = mcClass.getDeclaredMethod("a", int.class, int.class);
@@ -166,6 +195,22 @@ public abstract class MinecraftMixin {
     @Inject(method = "aw()V", at = @At("HEAD"), remap = false)
     private void comClickMouse(CallbackInfo ci) {
         CpsTracker.recordValidLeft();
+        try {
+            if (fActionTimer != null && fWorld != null && fWorld.get(this) != null) {
+                fActionTimer.setInt(this, 0);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @Inject(method = "aw()V", at = @At("RETURN"), remap = false)
+    private void comClickMouseEnd(CallbackInfo ci) {
+        try {
+            if (fActionTimer != null && fWorld != null && fWorld.get(this) != null) {
+                fActionTimer.setInt(this, 0);
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     @Inject(method = "ax()V", at = @At("HEAD"), remap = false)
@@ -234,6 +279,40 @@ public abstract class MinecraftMixin {
             boolean inWorld = fWorld.get(this) != null;
             boolean guiOpen = fCurrentScreen.get(this) != null;
             boolean inWorldNoGui = inWorld && !guiOpen;
+
+            if (inWorld) {
+                Object world = fWorld.get(this);
+                Object wp = fWorldProvider.get(world);
+                WaypointManager.currentDimension = wp == null ? 0 : ((Integer) mGetDimId.invoke(wp)).intValue();
+                Object sd = mGetServerData.invoke(this);
+                if (sd != null) {
+                    Object ip = fServerIp.get(sd);
+                    WaypointManager.currentWorldKey = ip == null ? "server" : ip.toString().toLowerCase();
+                } else if (Boolean.TRUE.equals(mIsSingleplayer.invoke(this))) {
+                    Object srv = mGetIntegratedServer.invoke(this);
+                    String wn = srv == null ? "world" : String.valueOf(mGetWorldName.invoke(srv));
+                    WaypointManager.currentWorldKey = "sp:" + wn;
+                }
+                Object pl = fPlayer.get(this);
+                if (pl != null) {
+                    float hp = ((Float) mGetHealth.invoke(pl)).floatValue();
+                    WaypointManager.checkDeathWaypoint(hp, true);
+                    Object nh = fSendQueue.get(pl);
+                    java.util.UUID uid = (java.util.UUID) mGetUniqueId.invoke(pl);
+                    Object info = (nh != null && uid != null) ? mGetPlayerInfo.invoke(nh, uid) : null;
+                    int pingMs = info == null ? 0 : ((Integer) mGetResponseTime.invoke(info)).intValue();
+                    ModuleSnapshots.updatePing(pingMs);
+                }
+            } else {
+                WaypointManager.checkDeathWaypoint(20.0f, false);
+            }
+
+            int wpAction = WaypointManager.checkKeys(inWorldNoGui);
+            if (wpAction == 1 || wpAction == 2) {
+                Object screen = ComScreenFactory.create(cGuiScreenClass);
+                ComGuiState.open(screen, ComGuiState.View.WAYPOINTS);
+                mDisplayGui.invoke(this, screen);
+            }
 
             boolean lmbDown = Mouse.isButtonDown(0);
             boolean rmbDown = Mouse.isButtonDown(1);

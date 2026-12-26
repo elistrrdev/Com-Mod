@@ -120,6 +120,12 @@ public final class ModuleSnapshots {
     public static float activeTitleAlpha = 0.0f;
     public static boolean tabListOpen = false;
 
+    public static int rawPingMs = 0;
+    public static int displayPingMs = 0;
+    public static int pingSpikeLevel = 0;
+    private static long lastPingSampleMs = 0L;
+    private static final List<Integer> pingHistory = new ArrayList<Integer>();
+
     private static boolean copyKeyWasDown = false;
     private static final boolean[] lowAlertSent = new boolean[5];
     public static long breakAlertUntilMs = 0L;
@@ -309,5 +315,39 @@ public final class ModuleSnapshots {
         if (d.contains("S")) return "+";
         if (d.contains("N")) return "-";
         return "";
+    }
+
+    public static void updatePing(int latestMs) {
+        rawPingMs = Math.max(0, latestMs);
+        ModuleConfigs.PingConfig cfg = ComRuntime.getModuleConfigs().ping;
+        long now = System.currentTimeMillis();
+        long intervalMs = Math.max(1, cfg.updateIntervalSec) * 1000L;
+        if (lastPingSampleMs != 0L && (now - lastPingSampleMs) < intervalMs) {
+            return;
+        }
+        lastPingSampleMs = now;
+        pingHistory.add(Integer.valueOf(rawPingMs));
+        int maxSamples = Math.max(2, cfg.averagingUpdates);
+        while (pingHistory.size() > maxSamples) {
+            pingHistory.remove(0);
+        }
+        int avg = 0;
+        for (int i = 0; i < pingHistory.size(); i++) {
+            avg += pingHistory.get(i).intValue();
+        }
+        avg = pingHistory.isEmpty() ? rawPingMs : (avg / pingHistory.size());
+        displayPingMs = "Averaged".equalsIgnoreCase(cfg.pingMode) ? avg : rawPingMs;
+        if (cfg.detectPingSpikes && pingHistory.size() >= 2 && avg > 0) {
+            float pctDiff = ((rawPingMs - avg) * 100.0f) / avg;
+            if (pctDiff >= cfg.largeThresholdPct) {
+                pingSpikeLevel = 2;
+            } else if (pctDiff >= cfg.mediumThresholdPct) {
+                pingSpikeLevel = 1;
+            } else {
+                pingSpikeLevel = 0;
+            }
+        } else {
+            pingSpikeLevel = 0;
+        }
     }
 }

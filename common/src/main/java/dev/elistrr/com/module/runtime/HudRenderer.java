@@ -37,10 +37,8 @@ public final class HudRenderer {
             && (!ModuleSnapshots.inventoryOpen || ComRuntime.getModuleConfigs().potionEffects.showInInventory);
         boolean drawDir = ComRuntime.isModuleEnabled("direction_hud")
             && (!ModuleSnapshots.tabListOpen || ComRuntime.getModuleConfigs().directionHud.showWithTab);
-        boolean drawScoreboard = ComRuntime.isModuleEnabled("scoreboard")
-            && !ComRuntime.getModuleConfigs().scoreboard.hideScoreboard
-            && !ModuleSnapshots.scoreboardHiddenByKey
-            && !ModuleSnapshots.SCOREBOARD_LINES.isEmpty();
+        boolean drawScoreboard = false;
+        boolean drawPing = ComRuntime.isModuleEnabled("ping") && ComRuntime.getModuleConfigs().ping.pingHud;
         boolean drawTitles = ComRuntime.isModuleEnabled("titles")
             && ModuleSnapshots.activeTitleAlpha > 0.02f
             && ((!ModuleSnapshots.activeTitle.isEmpty() && ComRuntime.getModuleConfigs().titles.showTitle)
@@ -49,7 +47,7 @@ public final class HudRenderer {
         boolean drawSbNotice = ModuleSnapshots.scoreboardNoticeUntilMs > System.currentTimeMillis() && !ModuleSnapshots.scoreboardNoticeText.isEmpty();
 
         if (!drawFps && !drawCps && !drawTss && !drawArmor && !drawKeys && !drawCoords && !drawDay
-            && !drawPotions && !drawDir && !drawScoreboard && !drawTitles && !drawBreak && !drawSbNotice) {
+            && !drawPotions && !drawDir && !drawScoreboard && !drawPing && !drawTitles && !drawBreak && !drawSbNotice) {
             return;
         }
 
@@ -98,6 +96,10 @@ public final class HudRenderer {
             if (drawTitles) {
                 HudElement el = findElement("titles");
                 if (el != null) renderTitles(el, scaledW, scaledH, false);
+            }
+            if (drawPing) {
+                HudElement el = findElement("ping");
+                if (el != null) renderPing(el, scaledW, scaledH, false);
             }
             if (drawBreak) {
                 ModuleConfigs.ArmorStatusConfig ac = ComRuntime.getModuleConfigs().armorStatus;
@@ -159,6 +161,13 @@ public final class HudRenderer {
         if ("titles".equals(id)) {
             if (ComRuntime.getModuleConfigs().titles.showInHudEditor) {
                 renderTitles(el, scaledW, scaledH, true);
+                return true;
+            }
+            return false;
+        }
+        if ("ping".equals(id)) {
+            if (ComRuntime.getModuleConfigs().ping.pingHud) {
+                renderPing(el, scaledW, scaledH, true);
                 return true;
             }
             return false;
@@ -1035,16 +1044,16 @@ public final class HudRenderer {
             float lw = VanillaFont.getWidth(ln.text + sc, s) + padX * 2.0f;
             if (lw > maxW) maxW = lw;
         }
-        float headerH = lineH + 2.0f * s;
-        float totalH = headerH + lines.size() * lineH + 2.0f * s;
-        float x = cfg.lockToVanillaPosition ? (scaledW - maxW - 2.0f) : el.getX(scaledW);
+        float headerH = lineH + 1.0f * s;
+        float totalH = headerH + lines.size() * lineH + 1.0f * s;
+        float x = cfg.lockToVanillaPosition ? (scaledW - maxW - 3.0f) : el.getX(scaledW);
         float y = cfg.lockToVanillaPosition ? (scaledH * 0.5f - totalH * 0.5f) : el.getY(scaledH);
         if (x + maxW > scaledW) x = Math.max(0.0f, scaledW - maxW);
         if (y + totalH > scaledH) y = Math.max(0.0f, scaledH - totalH);
         el.setRenderedBounds(x, y, maxW, totalH);
 
         float r = cfg.roundedCorners ? 3.0f * s : 0.0f;
-        int hdrCol = parseArgb(cfg.headerColor, 0x50000000);
+        int hdrCol = parseArgb(cfg.headerColor, 0x60000000);
         int bgCol = parseArgb(cfg.backgroundColor, 0x50000000);
         if (r > 0.1f) {
             ComGL.drawRoundedRectCorners(x, y, maxW, headerH, r, r, 0.0f, 0.0f, hdrCol);
@@ -1057,10 +1066,10 @@ public final class HudRenderer {
             ComGL.drawRoundedOutline(x, y, maxW, totalH, r, cfg.borderThickness * s, parseArgb(cfg.borderColor, 0x9F000000));
         }
         float tw = VanillaFont.getWidth(title, s);
-        drawText(title, x + (maxW - tw) * 0.5f, y + 1.5f * s, s, 0xFFFFFFFF, cfg.textShadow);
+        drawText(title, x + (maxW - tw) * 0.5f, y + 1.0f * s, s, 0xFFFFFFFF, cfg.textShadow);
         for (int i = 0; i < lines.size(); i++) {
             ModuleSnapshots.ScoreboardLine ln = lines.get(i);
-            float ly = y + headerH + i * lineH + 1.0f * s;
+            float ly = y + headerH + i * lineH + 0.5f * s;
             drawText(ln.text, x + padX, ly, s, 0xFFFFFFFF, cfg.textShadow);
             if (!cfg.hideNumbers) {
                 String num = String.valueOf(ln.score);
@@ -1082,25 +1091,117 @@ public final class HudRenderer {
         int tCol = (aByte << 24) | ((preview ? parseArgb(cfg.previewTitleColor, 0xFFFF5555) : 0xFFFFFFFF) & 0x00FFFFFF);
         int sCol = (aByte << 24) | ((preview ? parseArgb(cfg.previewSubtitleColor, 0xFFFFFFFF) : 0xFFFFFFFF) & 0x00FFFFFF);
 
-        float cx = (cfg.lockToVanillaPosition || cfg.keepTitleCentered) ? scaledW * 0.5f : (el.getX(scaledW) + el.getWidth() * 0.5f);
-        float cy = cfg.lockToVanillaPosition ? scaledH * 0.42f : (el.getY(scaledH) + el.getHeight() * 0.5f);
-
         float tScale = 2.4f * s;
         float sScale = 1.2f * s;
         float tw = (cfg.showTitle && title != null && !title.isEmpty()) ? VanillaFont.getWidth(title, tScale) : 0.0f;
         float sw = (cfg.showSubtitle && sub != null && !sub.isEmpty()) ? VanillaFont.getWidth(sub, sScale) : 0.0f;
         float tH = (tw > 0.0f) ? VanillaFont.getLineHeight(tScale) : 0.0f;
         float sH = (sw > 0.0f) ? VanillaFont.getLineHeight(sScale) : 0.0f;
-        float topY = (tw > 0.0f) ? (cy - tH * 0.8f) : (cy + 4.0f * s);
-        float botY = (sw > 0.0f) ? (cy + 4.0f * s + sH) : (cy - tH * 0.8f + tH);
         float boxW = Math.max(24.0f, Math.max(tw, sw) + 6.0f * s);
-        float boxH = Math.max(14.0f, botY - topY + 2.0f * s);
-        el.setRenderedBounds(cx - boxW * 0.5f, topY - 1.0f * s, boxW, boxH);
+        float gap = (tw > 0.0f && sw > 0.0f) ? 4.0f * s : 0.0f;
+        float boxH = Math.max(14.0f, tH + gap + sH + 2.0f * s);
+
+        float leftX = cfg.lockToVanillaPosition ? (scaledW * 0.5f - boxW * 0.5f) : el.getX(scaledW);
+        float topY = cfg.lockToVanillaPosition ? (scaledH * 0.42f - boxH * 0.5f) : el.getY(scaledH);
+        if (leftX + boxW > scaledW) leftX = Math.max(0.0f, scaledW - boxW);
+        if (topY + boxH > scaledH) topY = Math.max(0.0f, scaledH - boxH);
+        float cx = leftX + boxW * 0.5f;
+        el.setRenderedBounds(leftX, topY, boxW, boxH);
+        float curY = topY + 1.0f * s;
         if (cfg.showTitle && title != null && !title.isEmpty()) {
-            drawText(title, cx - tw * 0.5f, cy - tH * 0.8f, tScale, tCol, true);
+            float tx = cfg.keepTitleCentered ? (cx - tw * 0.5f) : (leftX + 3.0f * s);
+            drawText(title, tx, curY, tScale, tCol, true);
+            curY += tH + gap;
         }
         if (cfg.showSubtitle && sub != null && !sub.isEmpty()) {
-            drawText(sub, cx - sw * 0.5f, cy + 4.0f * s, sScale, sCol, true);
+            float sx = cfg.keepTitleCentered ? (cx - sw * 0.5f) : (leftX + 3.0f * s);
+            drawText(sub, sx, curY, sScale, sCol, true);
         }
+    }
+
+    private static void renderPing(HudElement el, int scaledW, int scaledH, boolean preview) {
+        ModuleConfigs.PingConfig cfg = ComRuntime.getModuleConfigs().ping;
+        float s = cfg.scale;
+        el.setScale(s);
+        int ms = preview ? 24 : ModuleSnapshots.displayPingMs;
+        int valCol = pingColorFor(cfg, ms, preview ? 0 : ModuleSnapshots.pingSpikeLevel);
+
+        if (cfg.iconMode) {
+            float bw = 20.0f * s;
+            float bh = 12.0f * s;
+            float pad = 3.0f * s;
+            String num = String.valueOf(ms) + (cfg.showMs ? "ms" : "");
+            float nw = VanillaFont.getWidth(num, s * 0.85f);
+            float nh = VanillaFont.getLineHeight(s * 0.85f);
+            float totalW = bw + 4.0f * s + nw + pad * 2.0f;
+            float totalH = Math.max(bh, nh) + pad * 2.0f;
+            float x = el.getX(scaledW);
+            float y = el.getY(scaledH);
+            if (x + totalW > scaledW) x = Math.max(0.0f, scaledW - totalW);
+            if (y + totalH > scaledH) y = Math.max(0.0f, scaledH - totalH);
+            el.setRenderedBounds(x, y, totalW, totalH);
+            if (cfg.showBackground) {
+                ModuleConfigs.HudStyleConfig st = cfg.style;
+                st.scale = s;
+                drawBgAndBorder(x, y, totalW, totalH, st);
+            }
+            int bars = ms <= 0 ? 5 : (ms < 65 ? 5 : (ms < 120 ? 4 : (ms < 200 ? 3 : (ms < 300 ? 2 : 1))));
+            int onCol = cfg.dynamicIconColor ? valCol : parseArgb(cfg.iconColor, 0xFF00FF1B);
+            int offCol = parseArgb(cfg.iconBackgroundColor, 0xFF606060);
+            float bx = x + pad;
+            float by = y + (totalH - bh) * 0.5f;
+            for (int i = 0; i < 5; i++) {
+                float hFrac = (i + 1) / 5.0f;
+                float barH = bh * hFrac;
+                float barW = 2.6f * s;
+                float rx = bx + i * 3.8f * s;
+                float ry = by + (bh - barH);
+                if (cfg.iconShadow) {
+                    ComGL.drawRect(rx + 0.8f * s, ry + 0.8f * s, barW, barH, 0x99000000);
+                }
+                ComGL.drawRect(rx, ry, barW, barH, i < bars ? onCol : offCol);
+            }
+            int textCol = cfg.overridePingTextColor ? parseArgb(cfg.pingTextColor, 0xFFFFFFFF) : valCol;
+            drawText(num, bx + bw + 3.0f * s, y + (totalH - nh) * 0.5f, s * 0.85f, textCol, cfg.textShadow);
+            return;
+        }
+
+        String prefix = (cfg.showPingPrefix && cfg.pingPrefix != null && !cfg.pingPrefix.isEmpty()) ? (cfg.pingPrefix + " ") : "";
+        String numStr = String.valueOf(ms) + (cfg.showMs ? " ms" : "");
+        float pw = prefix.isEmpty() ? 0.0f : VanillaFont.getWidth(prefix, s);
+        float nw = VanillaFont.getWidth(numStr, s);
+        float textH = VanillaFont.getLineHeight(s);
+        float padX = 4.0f * s;
+        float padY = 3.0f * s;
+        float boxW = pw + nw + padX * 2.0f;
+        float boxH = textH + padY * 2.0f;
+        float x = el.getX(scaledW);
+        float y = el.getY(scaledH);
+        if (x + boxW > scaledW) x = Math.max(0.0f, scaledW - boxW);
+        if (y + boxH > scaledH) y = Math.max(0.0f, scaledH - boxH);
+        el.setRenderedBounds(x, y, boxW, boxH);
+        if (cfg.showBackground) {
+            ModuleConfigs.HudStyleConfig st = cfg.style;
+            st.scale = s;
+            drawBgAndBorder(x, y, boxW, boxH, st);
+        }
+        float tx = x + padX;
+        float ty = y + (boxH - textH) * 0.5f;
+        if (!prefix.isEmpty()) {
+            drawText(prefix, tx, ty, s, parseArgb(cfg.pingPrefixColor, 0xFFFFFFFF), cfg.textShadow);
+        }
+        int numCol = cfg.overridePingTextColor ? parseArgb(cfg.pingTextColor, 0xFFFFFFFF) : (cfg.dynamicPingNumberColor ? valCol : 0xFFFFFFFF);
+        drawText(numStr, tx + pw, ty, s, numCol, cfg.textShadow);
+    }
+
+    private static int pingColorFor(ModuleConfigs.PingConfig cfg, int ms, int spikeLevel) {
+        if (cfg.detectPingSpikes) {
+            if (spikeLevel == 2) return parseArgb(cfg.largeSpikeColor, 0xFFFF0000);
+            if (spikeLevel == 1) return parseArgb(cfg.mediumSpikeColor, 0xFFFF9100);
+        }
+        if (ms < 65) return parseArgb(cfg.lowPingColor, 0xFF55FF55);
+        if (ms <= 120) return parseArgb(cfg.mediumPingColor, 0xFFFFFF55);
+        if (ms <= 250) return parseArgb(cfg.highPingColor, 0xFFFF5555);
+        return parseArgb(cfg.extremelyHighPingColor, 0xFFAA0000);
     }
 }
