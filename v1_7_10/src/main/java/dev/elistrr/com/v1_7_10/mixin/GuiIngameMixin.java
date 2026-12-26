@@ -18,7 +18,7 @@ public abstract class GuiIngameMixin {
         remap = false
     )
     private void comRedirectCrosshair(@Coerce Object self, int x, int y, int u, int v, int w, int h) {
-        if (ComGuiState.isAnyOpen() && u == 0 && v == 0 && w == 16 && h == 16) {
+        if ((ComGuiState.isAnyOpen() || ComGuiState.isSuppressCrosshair()) && u == 0 && v == 0 && w == 16 && h == 16) {
             return;
         }
         try {

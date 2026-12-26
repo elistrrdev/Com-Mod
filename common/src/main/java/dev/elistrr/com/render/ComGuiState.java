@@ -14,6 +14,15 @@ public final class ComGuiState {
     private static Object activeScreen = null;
     private static View view = View.NONE;
     private static String selectedModuleId = null;
+    private static boolean suppressCrosshair = false;
+
+    public static boolean isSuppressCrosshair() {
+        return suppressCrosshair;
+    }
+
+    public static void setSuppressCrosshair(boolean value) {
+        suppressCrosshair = value;
+    }
 
     private ComGuiState() {
     }
@@ -71,6 +80,7 @@ public final class ComGuiState {
         ComHudEditorRenderer.resetInteraction();
         ComModGuiRenderer.resetFocus();
         RingAnimator.reset();
+        dev.elistrr.com.ComRuntime.getProfiles().saveDefaultStore();
     }
 
     public static void render(int scaledW, int scaledH, int displayW, int displayH, int mouseX, int mouseY) {

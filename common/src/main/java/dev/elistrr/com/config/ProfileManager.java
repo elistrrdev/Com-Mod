@@ -77,7 +77,8 @@ public class ProfileManager {
         store.profiles = new ArrayList<ProfileData>(profiles);
         try (Writer writer = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {
             GSON.toJson(store, writer);
-        } catch (Throwable ignored) {
+        } catch (Throwable ex) {
+            dev.elistrr.com.ComDebug.log("ProfileManager save error: " + ex);
         }
     }
 
