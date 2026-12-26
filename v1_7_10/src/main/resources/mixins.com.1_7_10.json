@@ -9,7 +9,9 @@
     "GuiIngameMenuMixin",
     "GuiIngameMixin",
     "GuiScreenMixin",
-    "MinecraftMixin"
+    "MinecraftMixin",
+    "EntityRendererMixin",
+    "EntityPlayerSPMixin"
   ],
   "server": []
 }

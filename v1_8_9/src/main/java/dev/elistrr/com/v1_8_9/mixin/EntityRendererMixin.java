@@ -1,0 +1,99 @@
+package dev.elistrr.com.v1_8_9.mixin;
+
+import dev.elistrr.com.module.runtime.Visuals17State;
+import dev.elistrr.com.module.runtime.ZoomController;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Coerce;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+
+@Mixin(targets = "bfk", remap = false)
+public abstract class EntityRendererMixin {
+    private static boolean comErInit = false;
+    private static Field fSens;
+    private static Field fSmoothCam;
+    private static Method mGetEyeHeight;
+
+    private static void ensureReflect() throws Exception {
+        if (comErInit) {
+            return;
+        }
+        Class<?> gsClass = Class.forName("avh");
+        Class<?> entClass = Class.forName("pk");
+        fSens = gsClass.getField("a");
+        fSmoothCam = gsClass.getField("aG");
+        mGetEyeHeight = entClass.getMethod("aS");
+        comErInit = true;
+    }
+
+    @Inject(method = "a(FZ)F", at = @At("RETURN"), cancellable = true, remap = false)
+    private void comApplyZoomFov(float partialTicks, boolean useFOVSetting, CallbackInfoReturnable<Float> cir) {
+        if (!useFOVSetting) {
+            return;
+        }
+        float mult = ZoomController.getFovMultiplier();
+        if (Math.abs(mult - 1.0f) > 0.0005f) {
+            cir.setReturnValue(Float.valueOf(cir.getReturnValueF() * mult));
+        }
+    }
+
+    @Redirect(
+        method = "a(FJ)V",
+        at = @At(value = "FIELD", target = "Lavh;aG:Z"),
+        remap = false
+    )
+    private boolean comRedirectSmoothCamera(@Coerce Object gs) {
+        try {
+            ensureReflect();
+            boolean orig = fSmoothCam.getBoolean(gs);
+            if (ZoomController.isZooming()) {
+                return orig || dev.elistrr.com.ComRuntime.getModuleConfigs().zoom.smoothCameraMovement;
+            }
+            return orig;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    @Redirect(
+        method = "a(FJ)V",
+        at = @At(value = "FIELD", target = "Lavh;a:F"),
+        remap = false
+    )
+    private float comRedirectZoomSensitivity(@Coerce Object gs) {
+        try {
+            ensureReflect();
+            return fSens.getFloat(gs) * ZoomController.getSensitivityScale();
+        } catch (Throwable ignored) {
+            return 0.5f;
+        }
+    }
+
+    @Inject(method = "d(F)V", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comOldHurtCam(float partialTicks, CallbackInfo ci) {
+        if (Visuals17State.oldHurtCam()) {
+            ci.cancel();
+        }
+    }
+
+    @Redirect(
+        method = "f(F)V",
+        at = @At(value = "INVOKE", target = "Lpk;aS()F"),
+        remap = false
+    )
+    private float comSmoothSneakEyeHeight(@Coerce Object entity) {
+        try {
+            ensureReflect();
+            float raw = ((Float) mGetEyeHeight.invoke(entity)).floatValue();
+            return Visuals17State.smoothEyeHeight(raw);
+        } catch (Throwable ignored) {
+            return 1.62f;
+        }
+    }
+}

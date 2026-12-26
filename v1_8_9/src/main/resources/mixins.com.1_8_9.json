@@ -9,7 +9,13 @@
     "GuiIngameMenuMixin",
     "GuiIngameMixin",
     "GuiScreenMixin",
-    "MinecraftMixin"
+    "MinecraftMixin",
+    "EntityRendererMixin",
+    "ItemRendererMixin",
+    "LayerHeldItemMixin",
+    "LayerArmorBaseMixin",
+    "RenderItemMixin",
+    "EntityPlayerSPMixin"
   ],
   "server": []
 }

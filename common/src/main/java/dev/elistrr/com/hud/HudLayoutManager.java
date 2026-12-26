@@ -13,8 +13,9 @@ public class HudLayoutManager {
     private float snapLineY = -1.0f;
 
     public HudLayoutManager() {
-        elements.add(new HudElement("fps", "FPS", new String[]{"[144 FPS]"}, 0.01f, 0.02f, 62.0f, 16.0f));
+        elements.add(new HudElement("fps", "FPS", new String[]{"144 FPS"}, 0.01f, 0.02f, 56.0f, 18.0f));
         elements.add(new HudElement("cps", "CPS", new String[]{"[0 | 0 CPS]"}, 0.01f, 0.08f, 68.0f, 16.0f));
+        elements.add(new HudElement("toggle_sneak_sprint", "Toggle Sprint/Sneak", new String[]{"[Sprinting (Toggled)]"}, 0.01f, 0.12f, 102.0f, 16.0f));
         elements.add(new HudElement("key_strokes", "Key Strokes", new String[]{"    W", "  A S D", "LMB  RMB"}, 0.01f, 0.16f, 64.0f, 44.0f));
         elements.add(new HudElement("day_counter", "Day Counter", new String[]{"Day 1"}, 0.01f, 0.28f, 48.0f, 14.0f));
         elements.add(new HudElement("f3_display", "F3 Display", new String[]{"F3: 144 FPS", "XYZ: 0 / 64 / 0"}, 0.01f, 0.34f, 84.0f, 24.0f));
@@ -43,9 +44,13 @@ public class HudLayoutManager {
     public List<HudElement> getVisibleElements() {
         List<HudElement> visible = new ArrayList<HudElement>();
         for (HudElement el : elements) {
-            if (ComRuntime.isModuleEnabled(el.getModuleId())) {
-                visible.add(el);
+            if (!ComRuntime.isModuleEnabled(el.getModuleId())) {
+                continue;
             }
+            if ("toggle_sneak_sprint".equals(el.getModuleId()) && !ComRuntime.getModuleConfigs().toggleSprintSneak.hudEnabled) {
+                continue;
+            }
+            visible.add(el);
         }
         return visible;
     }

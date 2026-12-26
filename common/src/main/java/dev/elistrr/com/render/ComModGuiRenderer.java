@@ -51,10 +51,11 @@ public final class ComModGuiRenderer {
         draggingScale = false;
         draggingScrollbar = false;
         ComSettingsRenderer.resetFocus();
+        ComModuleSettingsRenderer.resetFocus();
     }
 
     public static boolean isTyping() {
-        return searchFocused || renamingProfileIdx >= 0 || ComSettingsRenderer.isCapturingInput();
+        return searchFocused || renamingProfileIdx >= 0 || ComSettingsRenderer.isCapturingInput() || ComModuleSettingsRenderer.isCapturingInput();
     }
 
     public static void render(int scaledW, int scaledH, int displayW, int displayH, int mouseX, int mouseY) {
@@ -64,6 +65,8 @@ public final class ComModGuiRenderer {
         if (wheel != 0) {
             if (view == ComGuiState.View.SETTINGS) {
                 ComSettingsRenderer.handleWheel(wheel);
+            } else if (view == ComGuiState.View.MODULE_SETTINGS && ComModuleSettingsRenderer.isSupported(ComGuiState.getSelectedModuleId())) {
+                ComModuleSettingsRenderer.handleWheel(wheel);
             } else {
                 float step = 26.0f * (Math.max(25, settings.scrollingSpeed) / 100.0f);
                 scrollY = clamp(scrollY - Math.signum(wheel) * step, 0.0f, maxScrollY);
@@ -285,8 +288,9 @@ public final class ComModGuiRenderer {
             ComGL.drawStarIcon(starX, starY, 3.6f, fav, starCol);
         }
 
-        ComGL.drawModuleBadgeIcon(x + w * 0.5f, y + 19.0f, 7.2f, 0xFFEAEFF7);
-        ComFont.medium().drawCenteredString(truncate(meta.getName(), 16), x + w * 0.5f, y + 32.0f, 7.3f, 0xFFCCD4E0);
+        ComGL.drawModuleIcon(meta.getId(), x + w * 0.5f, y + 19.0f, 18.0f, 0xFFEAEFF7);
+        String cardName = truncateByWidth(meta.getName(), w - 10.0f, 7.3f);
+        ComFont.medium().drawCenteredString(cardName, x + w * 0.5f, y + 32.0f, 7.3f, 0xFFCCD4E0);
 
         ComGL.drawRect(x, optY, w, 14.0f, hoverOpt ? 0xE0474F5C : 0xC0323740);
         ComGL.drawRect(x, optY, w, 0.5f, 0x28FFFFFF);
@@ -316,9 +320,10 @@ public final class ComModGuiRenderer {
         if (hover || fav) {
             ComGL.drawStarIcon(x + 8.0f, y + h * 0.5f, 3.2f, fav, fav ? 0xFFF5C542 : 0xFFD0D6E0);
         } else {
-            ComGL.drawModuleBadgeIcon(x + 9.0f, y + h * 0.5f, 4.2f, 0xFFC5CCD8);
+            ComGL.drawModuleIcon(meta.getId(), x + 9.0f, y + h * 0.5f, 10.0f, 0xFFC5CCD8);
         }
-        ComFont.medium().drawString(truncate(meta.getName(), 13), x + 17.0f, y + (h - 7.0f) * 0.5f, 7.0f, 0xFFF0F3F8);
+        String compactName = truncateByWidth(meta.getName(), w - 32.0f, 7.0f);
+        ComFont.medium().drawString(compactName, x + 17.0f, y + (h - 7.0f) * 0.5f, 7.0f, 0xFFF0F3F8);
         float gearX = x + w - 12.0f;
         boolean hoverGear = inView && hit(mx, my, gearX, y + 3.0f, 11.0f, h - 6.0f);
         ComGL.drawGearIcon(gearX + 5.0f, y + h * 0.5f, 3.2f, hoverGear ? 0xFFFFFFFF : 0xFFC0C8D6);
@@ -326,6 +331,10 @@ public final class ComModGuiRenderer {
 
     private static void drawModuleSettings(Panel p, float scaledW, float scaledH, int displayW, int displayH, int mx, int my) {
         String id = ComGuiState.getSelectedModuleId();
+        if (id != null && ComModuleSettingsRenderer.isSupported(id)) {
+            ComModuleSettingsRenderer.render(id, p.contentX, p.contentY, p.contentW, p.contentH, scaledW, scaledH, displayW, displayH, mx, my);
+            return;
+        }
         ModuleMeta meta = id == null ? null : ModuleRegistry.findById(id);
         float px = p.contentX;
         float py = p.contentY;
@@ -546,6 +555,9 @@ public final class ComModGuiRenderer {
 
     private static boolean clickModuleSettings(Panel p, int mx, int my) {
         String id = ComGuiState.getSelectedModuleId();
+        if (id != null && ComModuleSettingsRenderer.isSupported(id)) {
+            return ComModuleSettingsRenderer.mouseClicked(id, p.contentX, p.contentY, p.contentW, p.contentH, mx, my);
+        }
         float px = p.contentX;
         float py = p.contentY;
         if (hit(mx, my, px, py, 16.0f, 16.0f)) {
@@ -574,10 +586,14 @@ public final class ComModGuiRenderer {
         draggingScale = false;
         draggingScrollbar = false;
         ComSettingsRenderer.mouseReleased();
+        ComModuleSettingsRenderer.mouseReleased();
     }
 
     public static boolean handleKeyTyped(char typedChar, int keyCode) {
         if (ComGuiState.getView() == ComGuiState.View.SETTINGS && ComSettingsRenderer.handleKeyTyped(typedChar, keyCode)) {
+            return true;
+        }
+        if (ComGuiState.getView() == ComGuiState.View.MODULE_SETTINGS && ComModuleSettingsRenderer.isSupported(ComGuiState.getSelectedModuleId()) && ComModuleSettingsRenderer.handleKeyTyped(typedChar, keyCode)) {
             return true;
         }
         boolean ctrlDown = org.lwjgl.input.Keyboard.isKeyDown(29) || org.lwjgl.input.Keyboard.isKeyDown(157);
@@ -717,6 +733,17 @@ public final class ComModGuiRenderer {
             return s;
         }
         return s.substring(0, Math.max(0, max - 2)) + "..";
+    }
+
+    private static String truncateByWidth(String s, float maxPx, float size) {
+        if (s == null || ComFont.medium().getWidth(s, size) <= maxPx) {
+            return s == null ? "" : s;
+        }
+        String out = s;
+        while (out.length() > 3 && ComFont.medium().getWidth(out + "..", size) > maxPx) {
+            out = out.substring(0, out.length() - 1);
+        }
+        return out + "..";
     }
 
     private static float clamp(float v, float lo, float hi) {

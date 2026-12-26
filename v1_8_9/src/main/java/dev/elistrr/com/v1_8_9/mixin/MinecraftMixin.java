@@ -2,14 +2,21 @@ package dev.elistrr.com.v1_8_9.mixin;
 
 import dev.elistrr.com.ComDebug;
 import dev.elistrr.com.ComRuntime;
+import dev.elistrr.com.module.runtime.CpsTracker;
+import dev.elistrr.com.module.runtime.ToggleSprintSneakController;
+import dev.elistrr.com.module.runtime.Visuals17State;
+import dev.elistrr.com.module.runtime.ZoomController;
 import dev.elistrr.com.render.ComGuiState;
 import dev.elistrr.com.v1_8_9.ComScreenFactory;
 import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.Display;
 import org.lwjgl.opengl.DisplayMode;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.lang.reflect.Field;
@@ -23,18 +30,30 @@ public abstract class MinecraftMixin {
     private static Class<?> cGuiScreenClass;
     private static Field fWorld;
     private static Field fCurrentScreen;
+    private static Field fPlayer;
+    private static Field fGameSettings;
     private static Field fFullscreen;
     private static Field fDisplayW;
     private static Field fDisplayH;
+    private static Field fKeySprint;
+    private static Field fKeySneak;
+    private static Field fKeyForward;
+    private static Field fKeyAttack;
+    private static Field fKeyPressed;
     private static Method mDisplayGui;
     private static Method mResize;
     private static Method mUpdateFb;
     private static Method mUpdateDisplay;
     private static Method mToggleFs;
+    private static Method mGetDebugFps;
+    private static Method mIsUsingItem;
+    private static Method mSwingItem;
     private static int savedWinW = 1280;
     private static int savedWinH = 720;
     private static int savedWinX = 100;
     private static int savedWinY = 100;
+    private static boolean comRawLmbWasDown = false;
+    private static boolean comRawRmbWasDown = false;
 
     private static void ensureReflect() throws Exception {
         if (comMcInit) {
@@ -42,13 +61,24 @@ public abstract class MinecraftMixin {
         }
         Class<?> mcClass = Class.forName("ave");
         Class<?> guiScreen = Class.forName("axu");
+        Class<?> gsClass = Class.forName("avh");
+        Class<?> kbClass = Class.forName("avb");
+        Class<?> playerClass = Class.forName("bew");
         cGuiScreenClass = guiScreen;
         fWorld = mcClass.getField("f");
         fCurrentScreen = mcClass.getField("m");
+        fPlayer = mcClass.getField("h");
+        fGameSettings = mcClass.getField("t");
         fFullscreen = mcClass.getDeclaredField("T");
         fFullscreen.setAccessible(true);
         fDisplayW = mcClass.getField("d");
         fDisplayH = mcClass.getField("e");
+        fKeySprint = gsClass.getField("ae");
+        fKeySneak = gsClass.getField("ad");
+        fKeyForward = gsClass.getField("Y");
+        fKeyAttack = gsClass.getField("ai");
+        fKeyPressed = kbClass.getDeclaredField("h");
+        fKeyPressed.setAccessible(true);
         mDisplayGui = mcClass.getMethod("a", guiScreen);
         mResize = mcClass.getDeclaredMethod("a", int.class, int.class);
         mResize.setAccessible(true);
@@ -56,6 +86,9 @@ public abstract class MinecraftMixin {
         mUpdateFb.setAccessible(true);
         mUpdateDisplay = mcClass.getMethod("h");
         mToggleFs = mcClass.getMethod("q");
+        mGetDebugFps = mcClass.getMethod("ai");
+        mIsUsingItem = playerClass.getMethod("bS");
+        mSwingItem = playerClass.getMethod("bw");
         comMcInit = true;
         ComDebug.log("1.8.9 MinecraftMixin initialized guiScreenLoader=" + guiScreen.getClassLoader());
     }
@@ -99,10 +132,55 @@ public abstract class MinecraftMixin {
         ComDebug.log("1.8.9 borderless complete " + fDisplayW.getInt(mc) + "x" + fDisplayH.getInt(mc));
     }
 
+    @Inject(method = "aw()V", at = @At("HEAD"), remap = false)
+    private void comClickMouse(CallbackInfo ci) {
+        CpsTracker.recordValidLeft();
+    }
+
+    @Inject(method = "ax()V", at = @At("HEAD"), remap = false)
+    private void comRightClickMouse(CallbackInfo ci) {
+        CpsTracker.recordValidRight();
+    }
+
+    @Redirect(
+        method = "s()V",
+        at = @At(value = "INVOKE", target = "Lorg/lwjgl/input/Mouse;getEventDWheel()I"),
+        remap = false
+    )
+    private int comRedirectWheel() {
+        int wheel = Mouse.getEventDWheel();
+        if (wheel != 0 && ZoomController.handleScrollWheel(wheel)) {
+            return 0;
+        }
+        return wheel;
+    }
+
+    @Redirect(
+        method = "b(Z)V",
+        at = @At(value = "INVOKE", target = "Lbew;bS()Z"),
+        remap = false
+    )
+    private boolean comRedirectUseWhileDigging(@Coerce Object player) {
+        try {
+            ensureReflect();
+            boolean using = Boolean.TRUE.equals(mIsUsingItem.invoke(player));
+            if (using && Visuals17State.useItemWhileDigging()) {
+                return false;
+            }
+            return using;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     @Inject(method = "s()V", at = @At("RETURN"), remap = false)
     private void comRunTick(CallbackInfo ci) {
         try {
             ensureReflect();
+            Object fpsObj = mGetDebugFps.invoke(null);
+            if (fpsObj instanceof Integer) {
+                ComRuntime.setCurrentFps(((Integer) fpsObj).intValue());
+            }
             if (!comInitialFsChecked) {
                 comInitialFsChecked = true;
                 if (ComRuntime.getProfiles().getActiveProfile().settings.borderlessFullscreen && (Display.isFullscreen() || fFullscreen.getBoolean(this))) {
@@ -119,11 +197,44 @@ public abstract class MinecraftMixin {
                     mToggleFs.invoke(this);
                 }
             }
+
+            boolean inWorld = fWorld.get(this) != null;
+            boolean guiOpen = fCurrentScreen.get(this) != null;
+            boolean inWorldNoGui = inWorld && !guiOpen;
+
+            boolean lmbDown = Mouse.isButtonDown(0);
+            boolean rmbDown = Mouse.isButtonDown(1);
+            if (lmbDown && !comRawLmbWasDown) {
+                CpsTracker.recordRawLeft();
+            }
+            if (rmbDown && !comRawRmbWasDown) {
+                CpsTracker.recordRawRight();
+            }
+            comRawLmbWasDown = lmbDown;
+            comRawRmbWasDown = rmbDown;
+
+            ZoomController.updateInput(inWorldNoGui);
+
+            Object gs = fGameSettings.get(this);
+            if (gs != null) {
+                boolean sprintDown = isKeyBindDown(fKeySprint.get(gs));
+                boolean sneakDown = isKeyBindDown(fKeySneak.get(gs));
+                boolean fwdDown = isKeyBindDown(fKeyForward.get(gs));
+                ToggleSprintSneakController.updateKeys(inWorldNoGui, guiOpen, sprintDown, sneakDown, fwdDown);
+
+                if (inWorldNoGui && Visuals17State.alwaysSwing()) {
+                    Object player = fPlayer.get(this);
+                    if (player != null && isKeyBindDown(fKeyAttack.get(gs)) && Boolean.TRUE.equals(mIsUsingItem.invoke(player))) {
+                        mSwingItem.invoke(player);
+                    }
+                }
+            }
+
             String keyName = ComRuntime.getProfiles().getActiveProfile().settings.keyModMenu;
             int keyCode = Keyboard.getKeyIndex(keyName);
             boolean down = keyCode > 0 && Keyboard.isKeyDown(keyCode);
             if (down && !comModKeyWasDown) {
-                if (fWorld.get(this) != null && fCurrentScreen.get(this) == null) {
+                if (inWorldNoGui) {
                     ComDebug.log("1.8.9 opening HUD editor via " + keyName);
                     Object screen = ComScreenFactory.create(cGuiScreenClass);
                     ComGuiState.open(screen, ComGuiState.View.HUD_EDITOR);
@@ -134,6 +245,13 @@ public abstract class MinecraftMixin {
         } catch (Throwable ex) {
             ComDebug.log("1.8.9 runTick error: " + ex + " at " + (ex.getStackTrace().length > 0 ? ex.getStackTrace()[0] : "none"));
         }
+    }
+
+    private static boolean isKeyBindDown(Object kb) throws Exception {
+        if (kb == null) {
+            return false;
+        }
+        return fKeyPressed.getBoolean(kb);
     }
 
     @Inject(method = "q()V", at = @At("HEAD"), cancellable = true, remap = false)

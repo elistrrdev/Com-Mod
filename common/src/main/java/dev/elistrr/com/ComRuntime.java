@@ -1,5 +1,6 @@
 package dev.elistrr.com;
 
+import dev.elistrr.com.config.ModuleConfigs;
 import dev.elistrr.com.config.ProfileManager;
 import dev.elistrr.com.hud.HudLayoutManager;
 
@@ -7,6 +8,7 @@ public final class ComRuntime {
     private static final ProfileManager PROFILES = new ProfileManager();
     private static final HudLayoutManager HUD = new HudLayoutManager();
     private static volatile boolean fullscreenRefreshPending = false;
+    private static volatile int currentFps = 0;
 
     private ComRuntime() {
     }
@@ -19,13 +21,36 @@ public final class ComRuntime {
         return HUD;
     }
 
+    public static ModuleConfigs getModuleConfigs() {
+        ModuleConfigs mc = PROFILES.getActiveProfile().moduleConfigs;
+        if (mc == null) {
+            mc = new ModuleConfigs();
+            PROFILES.getActiveProfile().moduleConfigs = mc;
+        }
+        return mc;
+    }
+
+    public static int getCurrentFps() {
+        return currentFps;
+    }
+
+    public static void setCurrentFps(int fps) {
+        currentFps = fps;
+    }
+
     public static boolean isModuleEnabled(String id) {
         Boolean stored = PROFILES.getActiveProfile().moduleEnabled.get(id);
         return stored != null && stored.booleanValue();
     }
 
     public static void setModuleEnabled(String id, boolean enabled) {
+        Boolean prev = PROFILES.getActiveProfile().moduleEnabled.get(id);
+        boolean changed = prev == null || prev.booleanValue() != enabled;
         PROFILES.getActiveProfile().moduleEnabled.put(id, Boolean.valueOf(enabled));
+        if (changed) {
+            ComDebug.log("module " + id + " -> " + (enabled ? "ENABLED" : "DISABLED"));
+            PROFILES.saveDefaultStore();
+        }
     }
 
     public static boolean isFavorite(String id) {
@@ -35,9 +60,12 @@ public final class ComRuntime {
     public static void toggleFavorite(String id) {
         if (PROFILES.getActiveProfile().favorites.contains(id)) {
             PROFILES.getActiveProfile().favorites.remove(id);
+            ComDebug.log("favorite removed: " + id);
         } else {
             PROFILES.getActiveProfile().favorites.add(id);
+            ComDebug.log("favorite added: " + id);
         }
+        PROFILES.saveDefaultStore();
     }
 
     public static void requestFullscreenRefresh() {
