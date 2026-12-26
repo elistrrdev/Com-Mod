@@ -37,7 +37,9 @@ public abstract class MinecraftMixin {
     private static Method mGetIntegratedServer;
     private static Method mGetWorldName;
     private static Field fWorldProvider;
-    private static Method mGetDimId;
+    private static Field fDimId;
+    private static Method mIsAirBlock;
+    private static Object cachedWorldForWp;
     private static Field fSendQueue;
     private static Field fPlayerInfoList;
     private static Field fInfoName;
@@ -89,7 +91,26 @@ public abstract class MinecraftMixin {
         mGetIntegratedServer = mcClass.getMethod("H");
         mGetWorldName = Class.forName("net.minecraft.server.MinecraftServer").getMethod("P");
         fWorldProvider = Class.forName("ahb").getField("t");
-        mGetDimId = Class.forName("aqo").getMethod("i");
+        fDimId = Class.forName("aqo").getField("i");
+        mIsAirBlock = Class.forName("ahb").getMethod("c", int.class, int.class, int.class);
+        WaypointManager.groundFinder = new WaypointManager.GroundFinder() {
+            @Override
+            public Integer findGroundY(int x, int y, int z, int dimension) {
+                Object w = cachedWorldForWp;
+                if (w == null) return Integer.valueOf(y);
+                int startY = Math.max(0, Math.min(255, y));
+                try {
+                    for (int cy = startY; cy >= 0; cy--) {
+                        if (!Boolean.TRUE.equals(mIsAirBlock.invoke(w, Integer.valueOf(x), Integer.valueOf(cy), Integer.valueOf(z)))) {
+                            return Integer.valueOf(cy);
+                        }
+                    }
+                    return null;
+                } catch (Throwable ignored) {
+                    return Integer.valueOf(y);
+                }
+            }
+        };
         fSendQueue = Class.forName("bjk").getField("a");
         fPlayerInfoList = Class.forName("bjb").getField("b");
         Class<?> infoClass = Class.forName("bjl");
@@ -249,8 +270,9 @@ public abstract class MinecraftMixin {
 
             if (inWorld) {
                 Object world = fWorld.get(this);
+                cachedWorldForWp = world;
                 Object wp = fWorldProvider.get(world);
-                WaypointManager.currentDimension = wp == null ? 0 : ((Integer) mGetDimId.invoke(wp)).intValue();
+                WaypointManager.currentDimension = wp == null ? 0 : fDimId.getInt(wp);
                 Object sd = mGetServerData.invoke(this);
                 if (sd != null) {
                     Object ip = fServerIp.get(sd);
@@ -282,6 +304,7 @@ public abstract class MinecraftMixin {
                     ModuleSnapshots.updatePing(pingMs);
                 }
             } else {
+                cachedWorldForWp = null;
                 WaypointManager.checkDeathWaypoint(20.0f, false);
             }
 

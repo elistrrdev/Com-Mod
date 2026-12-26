@@ -17,6 +17,14 @@ import java.util.List;
 import java.util.UUID;
 
 public final class WaypointManager {
+    public interface GroundFinder {
+        Integer findGroundY(int x, int y, int z, int dimension);
+    }
+
+    public static GroundFinder groundFinder = null;
+    public static String lastError = "";
+    public static long lastErrorUntilMs = 0L;
+
     public static final class Waypoint {
         public String id = UUID.randomUUID().toString();
         public String name = "Waypoint";
@@ -160,8 +168,28 @@ public final class WaypointManager {
         return out;
     }
 
+    public static Integer resolveGroundY(int x, int y, int z, int dim) {
+        if (groundFinder == null) {
+            return Integer.valueOf(y);
+        }
+        return groundFinder.findGroundY(x, y, z, dim);
+    }
+
+    public static void setError(String msg) {
+        lastError = msg == null ? "" : msg;
+        lastErrorUntilMs = System.currentTimeMillis() + 3500L;
+        ComDebug.log("waypoint error: " + lastError);
+    }
+
     public static synchronized Waypoint addWaypoint(Waypoint wp) {
         ensureLoaded();
+        Integer groundY = resolveGroundY(wp.x, wp.y, wp.z, wp.dimension);
+        if (groundY == null) {
+            setError("Cannot create waypoint: no ground block found below (" + wp.x + ", " + wp.y + ", " + wp.z + ")");
+            return null;
+        }
+        wp.y = groundY.intValue();
+        lastError = "";
         if (wp.id == null || wp.id.isEmpty()) wp.id = UUID.randomUUID().toString();
         if (wp.worldKey == null || wp.worldKey.isEmpty()) wp.worldKey = currentWorldKey;
         if (wp.color == null || wp.color.isEmpty()) wp.color = "#ff55aaff";

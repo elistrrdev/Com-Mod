@@ -117,6 +117,8 @@ public final class ComGL {
         GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_MODE, GL11.GL_MODULATE);
     }
 
+    public static Runnable afterOverlayHook = null;
+
     public static void endOverlay() {
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPopMatrix();
@@ -126,6 +128,12 @@ public final class ComGL {
         GL11.glPopMatrix();
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPopAttrib();
+        if (afterOverlayHook != null) {
+            try {
+                afterOverlayHook.run();
+            } catch (Throwable ignored) {
+            }
+        }
     }
 
     public static void blurCurrentFramebuffer(int displayWidth, int displayHeight, int scaledWidth, int scaledHeight) {

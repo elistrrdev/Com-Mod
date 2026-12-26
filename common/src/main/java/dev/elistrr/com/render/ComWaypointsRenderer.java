@@ -233,6 +233,10 @@ public final class ComWaypointsRenderer {
         drawCheck(cx + 104.0f, y + 9.0f, "Text", formText);
         drawCheck(cx + 150.0f, y + 9.0f, "Dist", formDist);
 
+        if (WaypointManager.lastErrorUntilMs > System.currentTimeMillis() && !WaypointManager.lastError.isEmpty()) {
+            ComFont.semibold().drawString(truncate(WaypointManager.lastError, 56), fx, py + ph - 34.0f, 6.2f, 0xFFFF6666);
+        }
+
         float by = py + ph - 22.0f;
         boolean hovSave = hit(mx, my, fx + fw - 56.0f, by, 56.0f, 15.0f);
         ComGL.drawRoundedRect(fx + fw - 56.0f, by, 56.0f, 15.0f, 2.5f, hovSave ? 0xFF3DA662 : 0xFF2D8A4E);
@@ -387,6 +391,10 @@ public final class ComWaypointsRenderer {
         if (hit(mx, my, cx + 104.0f, y + 9.0f, 44.0f, 14.0f)) { formText = !formText; return true; }
         if (hit(mx, my, cx + 150.0f, y + 9.0f, 44.0f, 14.0f)) { formDist = !formDist; return true; }
 
+        if (WaypointManager.lastErrorUntilMs > System.currentTimeMillis() && !WaypointManager.lastError.isEmpty()) {
+            ComFont.semibold().drawString(truncate(WaypointManager.lastError, 56), fx, py + ph - 34.0f, 6.2f, 0xFFFF6666);
+        }
+
         float by = py + ph - 22.0f;
         if (hit(mx, my, fx + fw - 116.0f, by, 56.0f, 15.0f)) {
             modalOpen = false;
@@ -409,12 +417,19 @@ public final class ComWaypointsRenderer {
                 wp.highlightBlock = formBlock;
                 wp.showText = formText;
                 wp.showDistance = formDist;
-                WaypointManager.addWaypoint(wp);
+                if (WaypointManager.addWaypoint(wp) == null) {
+                    return true;
+                }
             } else {
+                Integer gy = WaypointManager.resolveGroundY(wx, wy, wz, formDim);
+                if (gy == null) {
+                    WaypointManager.setError("Cannot move waypoint: no ground block found below (" + wx + ", " + wy + ", " + wz + ")");
+                    return true;
+                }
                 WaypointManager.Waypoint wp = WaypointManager.findById(editingId);
                 if (wp != null) {
                     wp.name = nm;
-                    wp.x = wx; wp.y = wy; wp.z = wz;
+                    wp.x = wx; wp.y = gy.intValue(); wp.z = wz;
                     wp.dimension = formDim;
                     wp.color = formColor;
                     wp.showBeam = formBeam;

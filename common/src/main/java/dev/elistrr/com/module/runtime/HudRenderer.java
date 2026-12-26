@@ -45,9 +45,10 @@ public final class HudRenderer {
                 || (!ModuleSnapshots.activeSubtitle.isEmpty() && ComRuntime.getModuleConfigs().titles.showSubtitle));
         boolean drawBreak = ModuleSnapshots.breakAlertUntilMs > System.currentTimeMillis() && !ModuleSnapshots.breakAlertActiveText.isEmpty();
         boolean drawSbNotice = ModuleSnapshots.scoreboardNoticeUntilMs > System.currentTimeMillis() && !ModuleSnapshots.scoreboardNoticeText.isEmpty();
+        boolean drawWpErr = WaypointManager.lastErrorUntilMs > System.currentTimeMillis() && !WaypointManager.lastError.isEmpty();
 
         if (!drawFps && !drawCps && !drawTss && !drawArmor && !drawKeys && !drawCoords && !drawDay
-            && !drawPotions && !drawDir && !drawScoreboard && !drawPing && !drawTitles && !drawBreak && !drawSbNotice) {
+            && !drawPotions && !drawDir && !drawScoreboard && !drawPing && !drawTitles && !drawBreak && !drawSbNotice && !drawWpErr) {
             return;
         }
 
@@ -110,6 +111,15 @@ public final class HudRenderer {
             if (drawSbNotice) {
                 float bs = 1.0f;
                 drawText(ModuleSnapshots.scoreboardNoticeText, scaledW * 0.5f - VanillaFont.getWidth(ModuleSnapshots.scoreboardNoticeText, bs) * 0.5f, scaledH * 0.86f, bs, 0xFFFFFFFF, true);
+            }
+            if (drawWpErr) {
+                float bs = 0.95f;
+                String msg = WaypointManager.lastError;
+                float mw = VanillaFont.getWidth(msg, bs);
+                float mx = scaledW * 0.5f - mw * 0.5f;
+                float my = scaledH * 0.82f;
+                ComGL.drawRect(mx - 4.0f, my - 2.0f, mw + 8.0f, VanillaFont.getLineHeight(bs) + 4.0f, 0xA0141418);
+                drawText(msg, mx, my, bs, 0xFFFF6666, true);
             }
         } finally {
             ComGL.endOverlay();
@@ -359,10 +369,10 @@ public final class HudRenderer {
         float cy = y;
 
         boolean arrows = cfg.replaceNamesWithArrows;
-        String lw = arrows ? "^" : ModuleSnapshots.labelW;
-        String la = arrows ? "<" : ModuleSnapshots.labelA;
-        String ls = arrows ? "v" : ModuleSnapshots.labelS;
-        String ld = arrows ? ">" : ModuleSnapshots.labelD;
+        String lw = arrows ? "\u0001U" : ModuleSnapshots.labelW;
+        String la = arrows ? "\u0001L" : ModuleSnapshots.labelA;
+        String ls = arrows ? "\u0001D" : ModuleSnapshots.labelS;
+        String ld = arrows ? "\u0001R" : ModuleSnapshots.labelD;
 
         if (cfg.showMovementKeys) {
             float pW = preview ? 0.0f : (cfg.animate ? ModuleSnapshots.keyFade[0] : (ModuleSnapshots.keyW ? 1.0f : 0.0f));
@@ -463,6 +473,10 @@ public final class HudRenderer {
         if (main == null || main.isEmpty()) {
             return;
         }
+        if (main.length() == 2 && main.charAt(0) == '\u0001') {
+            drawKeyArrow(x + w * 0.5f, y + h * 0.5f, main.charAt(1), Math.min(w, h) * 0.2f, fg);
+            return;
+        }
         float mainScale = 0.92f * s;
         float mainH = VanillaFont.getLineHeight(mainScale);
         float ySlide = (cfg.animate && "Replace".equalsIgnoreCase(cfg.animationType)) ? (-pressFade * 0.8f * s) : 0.0f;
@@ -473,6 +487,30 @@ public final class HudRenderer {
         } else {
             drawText(main, x + (w - VanillaFont.getWidth(main, mainScale)) * 0.5f, y + (h - mainH) * 0.5f + ySlide, mainScale, fg, cfg.textShadow);
         }
+    }
+
+    private static void drawKeyArrow(float cx, float cy, char dir, float r, int argb) {
+        org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL11.GL_TEXTURE_2D);
+        ComGL.color(argb);
+        org.lwjgl.opengl.GL11.glBegin(org.lwjgl.opengl.GL11.GL_TRIANGLES);
+        if (dir == 'U') {
+            org.lwjgl.opengl.GL11.glVertex2f(cx, cy - r * 0.8f);
+            org.lwjgl.opengl.GL11.glVertex2f(cx - r, cy + r * 0.7f);
+            org.lwjgl.opengl.GL11.glVertex2f(cx + r, cy + r * 0.7f);
+        } else if (dir == 'D') {
+            org.lwjgl.opengl.GL11.glVertex2f(cx - r, cy - r * 0.7f);
+            org.lwjgl.opengl.GL11.glVertex2f(cx, cy + r * 0.8f);
+            org.lwjgl.opengl.GL11.glVertex2f(cx + r, cy - r * 0.7f);
+        } else if (dir == 'L') {
+            org.lwjgl.opengl.GL11.glVertex2f(cx - r * 0.8f, cy);
+            org.lwjgl.opengl.GL11.glVertex2f(cx + r * 0.7f, cy + r);
+            org.lwjgl.opengl.GL11.glVertex2f(cx + r * 0.7f, cy - r);
+        } else {
+            org.lwjgl.opengl.GL11.glVertex2f(cx + r * 0.8f, cy);
+            org.lwjgl.opengl.GL11.glVertex2f(cx - r * 0.7f, cy - r);
+            org.lwjgl.opengl.GL11.glVertex2f(cx - r * 0.7f, cy + r);
+        }
+        org.lwjgl.opengl.GL11.glEnd();
     }
 
     private static void renderArmorStatus(HudElement el, int scaledW, int scaledH, boolean preview) {
@@ -1021,6 +1059,9 @@ public final class HudRenderer {
         String title;
         List<ModuleSnapshots.ScoreboardLine> lines = new ArrayList<ModuleSnapshots.ScoreboardLine>();
         if (preview) {
+            if (!ModuleSnapshots.SCOREBOARD_LINES.isEmpty()) {
+                return;
+            }
             title = "Com Client";
             String[] names = {"Alex", "Enderman", "Steve", "Villager"};
             for (int i = 0; i < names.length; i++) {

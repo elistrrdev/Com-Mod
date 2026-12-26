@@ -81,13 +81,16 @@ public abstract class GuiIngameMixin {
     private static Method mEnableGuiLight;
     private static Method mDisableGuiLight;
     private static Method mBflEnableTex;
+    private static Method mBflDisableTex;
     private static Method mBflEnableDepth;
     private static Method mBflDisableDepth;
     private static Method mBflEnableBlend;
+    private static Method mBflDisableBlend;
     private static Method mBflEnableAlpha;
     private static Method mBflDisableLight;
     private static Method mBflColor;
     private static Method mBflBindTex;
+    private static Method mBflBlendSep;
     private static Method mPlaySound;
     private static Method mGetStackItem;
     private static Method mGetMaxUseDuration;
@@ -228,13 +231,22 @@ public abstract class GuiIngameMixin {
         mDisableGuiLight = rhClass.getMethod("a");
         Class<?> bflClass = Class.forName("bfl");
         mBflEnableTex = bflClass.getMethod("w");
+        mBflDisableTex = bflClass.getMethod("x");
         mBflEnableDepth = bflClass.getMethod("j");
         mBflDisableDepth = bflClass.getMethod("i");
         mBflEnableBlend = bflClass.getMethod("l");
+        mBflDisableBlend = bflClass.getMethod("k");
         mBflEnableAlpha = bflClass.getMethod("d");
         mBflDisableLight = bflClass.getMethod("f");
         mBflColor = bflClass.getMethod("c", float.class, float.class, float.class, float.class);
         mBflBindTex = bflClass.getMethod("i", int.class);
+        mBflBlendSep = bflClass.getMethod("a", int.class, int.class, int.class, int.class);
+        dev.elistrr.com.render.ComGL.afterOverlayHook = new Runnable() {
+            @Override
+            public void run() {
+                syncBflForGui();
+            }
+        };
         mPlaySound = entityClass.getMethod("a", String.class, float.class, float.class);
         mGetActivePotions = livingClass.getMethod("bl");
         Class<?> pfClass = Class.forName("pf");
@@ -495,6 +507,21 @@ public abstract class GuiIngameMixin {
         }
     }
 
+    private static void syncBflForGui() {
+        try {
+            mBflBindTex.invoke(null, Integer.valueOf(0));
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+            mBflDisableTex.invoke(null);
+            mBflEnableTex.invoke(null);
+            mBflDisableBlend.invoke(null);
+            mBflEnableBlend.invoke(null);
+            mBflEnableAlpha.invoke(null);
+            mBflBlendSep.invoke(null, Integer.valueOf(770), Integer.valueOf(771), Integer.valueOf(1), Integer.valueOf(0));
+            mBflColor.invoke(null, Float.valueOf(1.0f), Float.valueOf(1.0f), Float.valueOf(1.0f), Float.valueOf(1.0f));
+        } catch (Throwable ignored) {
+        }
+    }
+
     private static void fillSlot(ModuleSnapshots.ItemSlot out, Object stack) throws Exception {
         if (stack == null) {
             out.present = false;
@@ -614,6 +641,10 @@ public abstract class GuiIngameMixin {
             if (cfg.lockToVanillaPosition || el == null) {
                 drawX = sw - boxW - 1.0f;
                 drawY = sh * 0.5f + bodyH / 3.0f - boxH;
+                if (el != null) {
+                    el.setScale(s);
+                    el.setRenderedBounds(drawX, drawY, boxW * s, boxH * s);
+                }
             } else {
                 drawX = el.getX(sw);
                 drawY = el.getY(sh);
@@ -625,11 +656,15 @@ public abstract class GuiIngameMixin {
             float r = cfg.roundedCorners ? 3.0f : 0.0f;
             int hdrCol = HudRenderer.parseArgb(cfg.headerColor, 0x60000000);
             int bgCol = HudRenderer.parseArgb(cfg.backgroundColor, 0x50000000);
-            GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_TEXTURE_BIT);
             GL11.glPushMatrix();
             try {
                 GL11.glTranslatef(drawX, drawY, 0.0f);
                 GL11.glScalef(s, s, 1.0f);
+                mBflDisableBlend.invoke(null);
+                mBflEnableBlend.invoke(null);
+                mBflBlendSep.invoke(null, Integer.valueOf(770), Integer.valueOf(771), Integer.valueOf(1), Integer.valueOf(0));
+                mBflEnableTex.invoke(null);
+                mBflDisableTex.invoke(null);
                 if (r > 0.1f) {
                     dev.elistrr.com.render.ComGL.drawRoundedRectCorners(0.0f, 0.0f, boxW, hdrH, r, r, 0.0f, 0.0f, hdrCol);
                     dev.elistrr.com.render.ComGL.drawRoundedRectCorners(0.0f, hdrH, boxW, bodyH, 0.0f, 0.0f, r, r, bgCol);
@@ -640,9 +675,11 @@ public abstract class GuiIngameMixin {
                 if (cfg.border && cfg.borderThickness > 0.01f) {
                     dev.elistrr.com.render.ComGL.drawRoundedOutline(0.0f, 0.0f, boxW, boxH, r, cfg.borderThickness, HudRenderer.parseArgb(cfg.borderColor, 0x9F000000));
                 }
-                GL11.glEnable(GL11.GL_TEXTURE_2D);
-                GL11.glEnable(GL11.GL_BLEND);
-                GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+                mBflBindTex.invoke(null, Integer.valueOf(0));
+                mBflEnableTex.invoke(null);
+                mBflEnableBlend.invoke(null);
+                mBflEnableAlpha.invoke(null);
+                mBflColor.invoke(null, Float.valueOf(1.0f), Float.valueOf(1.0f), Float.valueOf(1.0f), Float.valueOf(1.0f));
                 int titleW = ((Integer) mFrWidth.invoke(fr, title)).intValue();
                 mFrDraw.invoke(fr, title, Float.valueOf(2.0f + (maxW - titleW) * 0.5f), Float.valueOf(1.0f), Integer.valueOf(0xFFFFFFFF), Boolean.valueOf(cfg.textShadow));
                 for (int i = 0; i < filtered.size(); i++) {
@@ -658,7 +695,7 @@ public abstract class GuiIngameMixin {
                 }
             } finally {
                 GL11.glPopMatrix();
-                GL11.glPopAttrib();
+                syncBflForGui();
             }
         } catch (Throwable ex) {
             ComDebug.log("1.8.9 scoreboard error: " + ex);

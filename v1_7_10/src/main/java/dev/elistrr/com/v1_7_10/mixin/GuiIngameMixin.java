@@ -540,6 +540,10 @@ public abstract class GuiIngameMixin {
             if (cfg.lockToVanillaPosition || el == null) {
                 drawX = width - boxW - 1.0f;
                 drawY = height * 0.5f + bodyH / 3.0f - boxH;
+                if (el != null) {
+                    el.setScale(s);
+                    el.setRenderedBounds(drawX, drawY, boxW * s, boxH * s);
+                }
             } else {
                 drawX = el.getX(width);
                 drawY = el.getY(height);
@@ -556,6 +560,8 @@ public abstract class GuiIngameMixin {
             try {
                 GL11.glTranslatef(drawX, drawY, 0.0f);
                 GL11.glScalef(s, s, 1.0f);
+                GL11.glEnable(GL11.GL_BLEND);
+                GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
                 if (r > 0.1f) {
                     dev.elistrr.com.render.ComGL.drawRoundedRectCorners(0.0f, 0.0f, boxW, hdrH, r, r, 0.0f, 0.0f, hdrCol);
                     dev.elistrr.com.render.ComGL.drawRoundedRectCorners(0.0f, hdrH, boxW, bodyH, 0.0f, 0.0f, r, r, bgCol);

@@ -67,6 +67,9 @@ public abstract class MinecraftMixin {
     private static Method mGetResponseTime;
     private static Method mGetUniqueId;
     private static Method mGetHealth;
+    private static Method mIsAirBlock;
+    private static java.lang.reflect.Constructor<?> cBlockPos;
+    private static Object cachedWorldForWp;
     private static boolean comAttackWasDown = false;
     private static Method mSetKeyBindState;
     private static Method mDisplayGui;
@@ -137,6 +140,28 @@ public abstract class MinecraftMixin {
         mGetResponseTime = Class.forName("bdc").getMethod("c");
         mGetUniqueId = Class.forName("pk").getMethod("aK");
         mGetHealth = livingClass.getMethod("bn");
+        Class<?> bpClass = Class.forName("cj");
+        cBlockPos = bpClass.getConstructor(int.class, int.class, int.class);
+        mIsAirBlock = Class.forName("adm").getMethod("d", bpClass);
+        WaypointManager.groundFinder = new WaypointManager.GroundFinder() {
+            @Override
+            public Integer findGroundY(int x, int y, int z, int dimension) {
+                Object w = cachedWorldForWp;
+                if (w == null) return Integer.valueOf(y);
+                int startY = Math.max(0, Math.min(255, y));
+                try {
+                    for (int cy = startY; cy >= 0; cy--) {
+                        Object bp = cBlockPos.newInstance(Integer.valueOf(x), Integer.valueOf(cy), Integer.valueOf(z));
+                        if (!Boolean.TRUE.equals(mIsAirBlock.invoke(w, bp))) {
+                            return Integer.valueOf(cy);
+                        }
+                    }
+                    return null;
+                } catch (Throwable ignored) {
+                    return Integer.valueOf(y);
+                }
+            }
+        };
         ComRuntime.setMcVersion("1.8.9");
         mSetKeyBindState = kbClass.getMethod("a", int.class, boolean.class);
         mDisplayGui = mcClass.getMethod("a", guiScreen);
@@ -282,6 +307,7 @@ public abstract class MinecraftMixin {
 
             if (inWorld) {
                 Object world = fWorld.get(this);
+                cachedWorldForWp = world;
                 Object wp = fWorldProvider.get(world);
                 WaypointManager.currentDimension = wp == null ? 0 : ((Integer) mGetDimId.invoke(wp)).intValue();
                 Object sd = mGetServerData.invoke(this);
@@ -304,6 +330,7 @@ public abstract class MinecraftMixin {
                     ModuleSnapshots.updatePing(pingMs);
                 }
             } else {
+                cachedWorldForWp = null;
                 WaypointManager.checkDeathWaypoint(20.0f, false);
             }
 

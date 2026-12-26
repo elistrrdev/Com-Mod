@@ -154,6 +154,9 @@ public abstract class EntityRendererMixin {
                 fRmPitch.getFloat(rm),
                 tp
             );
+            if (dev.elistrr.com.render.ComGL.afterOverlayHook != null) {
+                dev.elistrr.com.render.ComGL.afterOverlayHook.run();
+            }
         } catch (Throwable ignored) {
         }
     }

@@ -12,6 +12,18 @@ public final class WaypointRenderer {
     private WaypointRenderer() {
     }
 
+    public static double beamFade(double dist) {
+        if (dist >= 30.0) return 1.0;
+        if (dist <= 18.0) return 0.0;
+        return (dist - 18.0) / 12.0;
+    }
+
+    public static double labelFade(double dist) {
+        if (dist >= 15.0) return 1.0;
+        if (dist <= 6.0) return 0.0;
+        return (dist - 6.0) / 9.0;
+    }
+
     public static void renderWorld(double viewerX, double viewerY, double viewerZ, float viewerYaw, float viewerPitch, int thirdPersonView) {
         if (!ComRuntime.isModuleEnabled("waypoints") || !WaypointManager.isDisplayVisible()) {
             return;
@@ -49,7 +61,10 @@ public final class WaypointRenderer {
                 double dist = Math.sqrt(wx * wx + wy * wy + wz * wz);
 
                 if (cfg.beams && wp.showBeam) {
-                    drawBeam(wx, -viewerY, wz, r, g, b, dist);
+                    float bf = (float) beamFade(dist);
+                    if (bf > 0.02f) {
+                        drawBeam(wx, wy, wz, r, g, b, dist, bf);
+                    }
                 }
 
                 if (cfg.highlightBlock && wp.highlightBlock && dist < 160.0) {
@@ -65,7 +80,10 @@ public final class WaypointRenderer {
                         continue;
                     }
                 }
-                drawLabel(wp, wx, wy + 1.5, wz, dist, viewerYaw, viewerPitch, thirdPersonView, cfg, rgb);
+                float lf = (float) labelFade(dist);
+                if (lf > 0.03f) {
+                    drawLabel(wp, wx, wy + 1.5, wz, dist, viewerYaw, viewerPitch, thirdPersonView, cfg, rgb, lf);
+                }
             }
         } finally {
             GL11.glDepthMask(true);
@@ -74,7 +92,7 @@ public final class WaypointRenderer {
         }
     }
 
-    private static void drawBeam(double dx, double baseY, double dz, float r, float g, float b, double dist) {
+    private static void drawBeam(double dx, double baseY, double dz, float r, float g, float b, double dist, float fade) {
         double renderDist = Math.max(0.001, dist);
         double maxD = 128.0;
         double bx = dx;
@@ -85,7 +103,7 @@ public final class WaypointRenderer {
             bz *= s;
         }
         double half = Math.max(0.08, Math.min(0.45, Math.min(renderDist, maxD) * 0.0045));
-        float alpha = 0.28f;
+        float alpha = 0.28f * fade;
         GL11.glDisable(GL11.GL_TEXTURE_2D);
         GL11.glEnable(GL11.GL_DEPTH_TEST);
         GL11.glDepthMask(false);
@@ -115,7 +133,7 @@ public final class WaypointRenderer {
         GL11.glEnd();
 
         double inner = half * 0.45;
-        GL11.glColor4f(1.0f, 1.0f, 1.0f, 0.22f);
+        GL11.glColor4f(1.0f, 1.0f, 1.0f, 0.22f * fade);
         GL11.glBegin(GL11.GL_QUADS);
         GL11.glVertex3d(bx - inner, y0, bz - inner);
         GL11.glVertex3d(bx + inner, y0, bz - inner);
@@ -174,7 +192,7 @@ public final class WaypointRenderer {
         GL11.glDepthMask(true);
     }
 
-    private static void drawLabel(WaypointManager.Waypoint wp, double dx, double dy, double dz, double dist, float yaw, float pitch, int thirdPerson, ModuleConfigs.WaypointsConfig cfg, int argb) {
+    private static void drawLabel(WaypointManager.Waypoint wp, double dx, double dy, double dz, double dist, float yaw, float pitch, int thirdPerson, ModuleConfigs.WaypointsConfig cfg, int argb, float fade) {
         double maxD = 96.0;
         double rx = dx;
         double ry = dy;
@@ -196,6 +214,13 @@ public final class WaypointRenderer {
         float boxH = textH + pad * 1.4f;
         float scale = (float) (Math.max(0.018, renderDist * 0.0024) * cfg.labelScale);
 
+        int bgAlpha = Math.round(0x80 * fade);
+        int borderAlpha = Math.round(0xCC * fade);
+        int textAlpha = Math.round(0xFF * fade);
+        if (textAlpha <= 5) {
+            return;
+        }
+
         GL11.glPushMatrix();
         GL11.glTranslated(rx, ry, rz);
         GL11.glRotatef(-yaw, 0.0f, 1.0f, 0.0f);
@@ -208,9 +233,9 @@ public final class WaypointRenderer {
 
         float x0 = -boxW * 0.5f;
         float y0 = -boxH * 0.5f;
-        ComGL.drawRect(x0, y0, boxW, boxH, 0x8010141A);
+        ComGL.drawRect(x0, y0, boxW, boxH, (bgAlpha << 24) | 0x10141A);
         if (cfg.boxBorders) {
-            int borderCol = (0xCC << 24) | (argb & 0x00FFFFFF);
+            int borderCol = (borderAlpha << 24) | (argb & 0x00FFFFFF);
             ComGL.drawRoundedOutline(x0, y0, boxW, boxH, 0.0f, 0.7f, borderCol);
         }
         float tx = x0 + pad + iconSpace;
@@ -220,7 +245,7 @@ public final class WaypointRenderer {
             float iy = y0 + boxH * 0.5f;
             float is = 2.0f * cfg.textIconScale;
             GL11.glDisable(GL11.GL_TEXTURE_2D);
-            GL11.glColor4f(((argb >>> 16) & 0xFF) / 255.0f, ((argb >>> 8) & 0xFF) / 255.0f, (argb & 0xFF) / 255.0f, 1.0f);
+            GL11.glColor4f(((argb >>> 16) & 0xFF) / 255.0f, ((argb >>> 8) & 0xFF) / 255.0f, (argb & 0xFF) / 255.0f, fade);
             GL11.glBegin(GL11.GL_QUADS);
             GL11.glVertex2f(ix, iy - is);
             GL11.glVertex2f(ix + is, iy);
@@ -228,7 +253,7 @@ public final class WaypointRenderer {
             GL11.glVertex2f(ix - is, iy);
             GL11.glEnd();
         }
-        VanillaFont.drawString(text, tx, ty, 1.0f, 0xFFFFFFFF, cfg.textShadow);
+        VanillaFont.drawString(text, tx, ty, 1.0f, (textAlpha << 24) | 0xFFFFFF, cfg.textShadow);
         GL11.glPopMatrix();
     }
 }

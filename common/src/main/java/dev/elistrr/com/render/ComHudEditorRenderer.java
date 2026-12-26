@@ -79,7 +79,10 @@ public final class ComHudEditorRenderer {
         float h = customPreview ? el.getRenderH() : el.getHeight();
         SmartBounds sb = computeSmartBounds(x, y, w, h, scaledW, scaledH);
 
-        boolean hover = draggingElement == el || hit(mouseX, mouseY, x, y, w, h) || hitSmartControls(sb, mouseX, mouseY);
+        float modsBtnX = scaledW * 0.5f - MODS_BTN_W * 0.5f;
+        float modsBtnY = scaledH * 0.5f + 16.0f;
+        boolean hoverModsBtn = hit(mouseX, mouseY, modsBtnX, modsBtnY, MODS_BTN_W, MODS_BTN_H);
+        boolean hover = draggingElement == el || (!hoverModsBtn && (hit(mouseX, mouseY, x, y, w, h) || hitSmartControls(sb, mouseX, mouseY)));
         if (customPreview) {
             ComGL.drawRoundedOutline(x, y, w, h, 0.0f, 0.8f, hover ? 0xE63CE0D8 : 0x5520242A);
         } else {
