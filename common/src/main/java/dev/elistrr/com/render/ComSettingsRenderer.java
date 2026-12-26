@@ -256,6 +256,7 @@ public final class ComSettingsRenderer {
             float rh = rowHeight(row.type);
             if (my >= curY && my <= curY + rh) {
                 if (clickRow(row, x, curY, innerW, rh, mx, my)) {
+                    ComRuntime.getProfiles().saveDefaultStore();
                     return true;
                 }
             }
@@ -265,6 +266,9 @@ public final class ComSettingsRenderer {
     }
 
     public static void mouseReleased() {
+        if (activeSliderId != null) {
+            ComRuntime.getProfiles().saveDefaultStore();
+        }
         activeSliderId = null;
         draggingScrollbar = false;
     }
@@ -280,12 +284,14 @@ public final class ComSettingsRenderer {
             }
             if (keyCode == 14 || keyCode == 211) {
                 setKeybindValue(s, capturingKeyId, "NONE");
+                ComRuntime.getProfiles().saveDefaultStore();
                 capturingKeyId = null;
                 return true;
             }
             String keyName = Keyboard.getKeyName(keyCode);
             if (keyName != null && !keyName.isEmpty() && !keyName.equalsIgnoreCase("UNKNOWN")) {
                 setKeybindValue(s, capturingKeyId, keyName.toUpperCase());
+                ComRuntime.getProfiles().saveDefaultStore();
                 capturingKeyId = null;
                 return true;
             }
@@ -730,6 +736,7 @@ public final class ComSettingsRenderer {
         }
         editingColorId = null;
         colorBuffer = "";
+        ComRuntime.getProfiles().saveDefaultStore();
     }
 
     private static void setKeybindValue(ComSettings s, String id, String keyName) {
