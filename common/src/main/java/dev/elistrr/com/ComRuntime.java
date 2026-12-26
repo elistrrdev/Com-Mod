@@ -10,6 +10,10 @@ public final class ComRuntime {
     private static volatile boolean fullscreenRefreshPending = false;
     private static volatile int currentFps = 0;
 
+    static {
+        HUD.loadPositionsFromProfile();
+    }
+
     private ComRuntime() {
     }
 

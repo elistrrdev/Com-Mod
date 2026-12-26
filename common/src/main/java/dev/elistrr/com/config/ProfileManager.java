@@ -92,6 +92,9 @@ public class ProfileManager {
         if (p.moduleEnabled == null) {
             p.moduleEnabled = new LinkedHashMap<String, Boolean>();
         }
+        if (p.hudPositions == null) {
+            p.hudPositions = new LinkedHashMap<String, ProfileData.HudPos>();
+        }
         if (p.settings == null) {
             p.settings = new ComSettings();
         }
@@ -118,6 +121,7 @@ public class ProfileManager {
     public synchronized void setActiveIndex(int index) {
         if (index >= 0 && index < profiles.size()) {
             this.activeIndex = index;
+            dev.elistrr.com.module.runtime.ToggleSprintSneakController.loadFromProfile();
             saveDefaultStore();
         }
     }

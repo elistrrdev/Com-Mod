@@ -32,9 +32,24 @@ public final class HudRenderer {
         boolean drawKeys = ComRuntime.isModuleEnabled("key_strokes");
         boolean drawCoords = ComRuntime.isModuleEnabled("coordinates") && (!ModuleSnapshots.chatOpen || ComRuntime.getModuleConfigs().coordinates.showWhileTyping);
         boolean drawDay = ComRuntime.isModuleEnabled("day_counter");
+        boolean drawPotions = ComRuntime.isModuleEnabled("potion_effects")
+            && (!ModuleSnapshots.chatOpen || ComRuntime.getModuleConfigs().potionEffects.showWhileTyping)
+            && (!ModuleSnapshots.inventoryOpen || ComRuntime.getModuleConfigs().potionEffects.showInInventory);
+        boolean drawDir = ComRuntime.isModuleEnabled("direction_hud")
+            && (!ModuleSnapshots.tabListOpen || ComRuntime.getModuleConfigs().directionHud.showWithTab);
+        boolean drawScoreboard = ComRuntime.isModuleEnabled("scoreboard")
+            && !ComRuntime.getModuleConfigs().scoreboard.hideScoreboard
+            && !ModuleSnapshots.scoreboardHiddenByKey
+            && !ModuleSnapshots.SCOREBOARD_LINES.isEmpty();
+        boolean drawTitles = ComRuntime.isModuleEnabled("titles")
+            && ModuleSnapshots.activeTitleAlpha > 0.02f
+            && ((!ModuleSnapshots.activeTitle.isEmpty() && ComRuntime.getModuleConfigs().titles.showTitle)
+                || (!ModuleSnapshots.activeSubtitle.isEmpty() && ComRuntime.getModuleConfigs().titles.showSubtitle));
         boolean drawBreak = ModuleSnapshots.breakAlertUntilMs > System.currentTimeMillis() && !ModuleSnapshots.breakAlertActiveText.isEmpty();
+        boolean drawSbNotice = ModuleSnapshots.scoreboardNoticeUntilMs > System.currentTimeMillis() && !ModuleSnapshots.scoreboardNoticeText.isEmpty();
 
-        if (!drawFps && !drawCps && !drawTss && !drawArmor && !drawKeys && !drawCoords && !drawDay && !drawBreak) {
+        if (!drawFps && !drawCps && !drawTss && !drawArmor && !drawKeys && !drawCoords && !drawDay
+            && !drawPotions && !drawDir && !drawScoreboard && !drawTitles && !drawBreak && !drawSbNotice) {
             return;
         }
 
@@ -68,11 +83,31 @@ public final class HudRenderer {
                 HudElement el = findElement("day_counter");
                 if (el != null) renderDayCounter(el, scaledW, scaledH, false);
             }
+            if (drawPotions) {
+                HudElement el = findElement("potion_effects");
+                if (el != null) renderPotionEffects(el, scaledW, scaledH, false);
+            }
+            if (drawDir) {
+                HudElement el = findElement("direction_hud");
+                if (el != null) renderDirectionHud(el, scaledW, scaledH, false);
+            }
+            if (drawScoreboard) {
+                HudElement el = findElement("scoreboard");
+                if (el != null) renderScoreboard(el, scaledW, scaledH, false);
+            }
+            if (drawTitles) {
+                HudElement el = findElement("titles");
+                if (el != null) renderTitles(el, scaledW, scaledH, false);
+            }
             if (drawBreak) {
                 ModuleConfigs.ArmorStatusConfig ac = ComRuntime.getModuleConfigs().armorStatus;
                 int col = parseArgb(ac.breakAlertColor, 0xFFFFFF55);
                 float bs = 1.35f * ac.breakAlertScale;
                 drawText(ModuleSnapshots.breakAlertActiveText, scaledW * 0.5f - VanillaFont.getWidth(ModuleSnapshots.breakAlertActiveText, bs) * 0.5f, scaledH * 0.38f, bs, col, true);
+            }
+            if (drawSbNotice) {
+                float bs = 1.0f;
+                drawText(ModuleSnapshots.scoreboardNoticeText, scaledW * 0.5f - VanillaFont.getWidth(ModuleSnapshots.scoreboardNoticeText, bs) * 0.5f, scaledH * 0.86f, bs, 0xFFFFFFFF, true);
             }
         } finally {
             ComGL.endOverlay();
@@ -108,6 +143,25 @@ public final class HudRenderer {
         if ("day_counter".equals(id)) {
             renderDayCounter(el, scaledW, scaledH, true);
             return true;
+        }
+        if ("potion_effects".equals(id)) {
+            renderPotionEffects(el, scaledW, scaledH, true);
+            return true;
+        }
+        if ("direction_hud".equals(id)) {
+            renderDirectionHud(el, scaledW, scaledH, true);
+            return true;
+        }
+        if ("scoreboard".equals(id)) {
+            renderScoreboard(el, scaledW, scaledH, true);
+            return true;
+        }
+        if ("titles".equals(id)) {
+            if (ComRuntime.getModuleConfigs().titles.showInHudEditor) {
+                renderTitles(el, scaledW, scaledH, true);
+                return true;
+            }
+            return false;
         }
         return false;
     }
@@ -162,6 +216,7 @@ public final class HudRenderer {
             float iconBox = 14.0f * s;
             float boxW = st.showBackground && st.staticWidth ? st.bgWidth * s : iconBox + 6.0f * s;
             float boxH = st.showBackground && st.staticHeight ? st.bgHeight * s : iconBox;
+            el.setRenderedBounds(x, y, boxW, boxH);
             drawBgAndBorder(x, y, boxW, boxH, st);
             ComGL.drawModuleIcon("toggle_sneak_sprint", x + boxW * 0.5f, y + boxH * 0.5f, 10.5f * s, parseArgb(st.textColor, 0xFFFFFFFF));
             return;
@@ -240,6 +295,7 @@ public final class HudRenderer {
         float by = el.getY(scaledH);
         if (bx + totalW > scaledW) bx = Math.max(0.0f, scaledW - totalW);
         if (by + totalH > scaledH) by = Math.max(0.0f, scaledH - totalH);
+        el.setRenderedBounds(bx, by, totalW, totalH);
 
         if (st.showBackground) {
             drawBgAndBorder(bx, by, totalW, totalH, st);
@@ -300,11 +356,15 @@ public final class HudRenderer {
         String ld = arrows ? ">" : ModuleSnapshots.labelD;
 
         if (cfg.showMovementKeys) {
-            drawKeyBox(cfg, x + box + gap, cy, box, box, lw, null, preview ? 0.0f : ModuleSnapshots.keyFade[0], s);
+            float pW = preview ? 0.0f : (cfg.animate ? ModuleSnapshots.keyFade[0] : (ModuleSnapshots.keyW ? 1.0f : 0.0f));
+            float pA = preview ? 0.0f : (cfg.animate ? ModuleSnapshots.keyFade[1] : (ModuleSnapshots.keyA ? 1.0f : 0.0f));
+            float pS = preview ? 0.0f : (cfg.animate ? ModuleSnapshots.keyFade[2] : (ModuleSnapshots.keyS ? 1.0f : 0.0f));
+            float pD = preview ? 0.0f : (cfg.animate ? ModuleSnapshots.keyFade[3] : (ModuleSnapshots.keyD ? 1.0f : 0.0f));
+            drawKeyBox(cfg, x + box + gap, cy, box, box, lw, null, pW, s);
             cy += box + gap;
-            drawKeyBox(cfg, x, cy, box, box, la, null, preview ? 0.0f : ModuleSnapshots.keyFade[1], s);
-            drawKeyBox(cfg, x + box + gap, cy, box, box, ls, null, preview ? 0.0f : ModuleSnapshots.keyFade[2], s);
-            drawKeyBox(cfg, x + (box + gap) * 2.0f, cy, box, box, ld, null, preview ? 0.0f : ModuleSnapshots.keyFade[3], s);
+            drawKeyBox(cfg, x, cy, box, box, la, null, pA, s);
+            drawKeyBox(cfg, x + box + gap, cy, box, box, ls, null, pS, s);
+            drawKeyBox(cfg, x + (box + gap) * 2.0f, cy, box, box, ld, null, pD, s);
             cy += box + gap;
         }
         if (cfg.showClicks) {
@@ -320,13 +380,20 @@ public final class HudRenderer {
                 lSub = null;
                 rSub = null;
             }
-            drawKeyBox(cfg, x, cy, btnW, btnH, lLbl, lSub, preview ? 0.0f : ModuleSnapshots.keyFade[5], s);
-            drawKeyBox(cfg, x + btnW + gap, cy, btnW, btnH, rLbl, rSub, preview ? 0.0f : ModuleSnapshots.keyFade[6], s);
+            float pL = preview ? 0.0f : (cfg.animate ? ModuleSnapshots.keyFade[5] : (ModuleSnapshots.keyLmb ? 1.0f : 0.0f));
+            float pR = preview ? 0.0f : (cfg.animate ? ModuleSnapshots.keyFade[6] : (ModuleSnapshots.keyRmb ? 1.0f : 0.0f));
+            drawKeyBox(cfg, x, cy, btnW, btnH, lLbl, lSub, pL, s);
+            drawKeyBox(cfg, x + btnW + gap, cy, btnW, btnH, rLbl, rSub, pR, s);
             cy += btnH + gap;
         }
         if (cfg.showSpaceBar) {
             float sbH = Math.max(8.0f * s, 10.0f * s * cfg.spacebarThickness);
-            drawKeyBox(cfg, x, cy, totalW, sbH, "-----", null, preview ? 0.0f : ModuleSnapshots.keyFade[4], s);
+            float pSp = preview ? 0.0f : (cfg.animate ? ModuleSnapshots.keyFade[4] : (ModuleSnapshots.keySpace ? 1.0f : 0.0f));
+            drawKeyBox(cfg, x, cy, totalW, sbH, null, null, pSp, s);
+            int fg = lerpArgb(parseArgb(cfg.textColor, 0xFFFFFFFF), parseArgb(cfg.textColorPressed, 0xFF000000), pSp);
+            float barW = totalW * 0.56f;
+            float barH = Math.max(1.2f, 1.4f * s);
+            ComGL.drawRect(x + (totalW - barW) * 0.5f, cy + (sbH - barH) * 0.5f, barW, barH, fg);
             cy += sbH + gap;
         }
         if (cfg.showMouseTracker) {
@@ -354,7 +421,10 @@ public final class HudRenderer {
             float dy = preview ? -3.0f * s : (ModuleSnapshots.mouseDotY / 14.0f) * maxOy;
             float dotS = Math.max(2.0f, 3.2f * cfg.mouseTrackerDotSize * s);
             ComGL.drawRoundedRect(mcx + dx - dotS * 0.5f, mcy + dy - dotS * 0.5f, dotS, dotS, dotS * 0.5f, parseArgb(cfg.mouseTrackerColor, 0xFFFFFFFF));
+            cy += th + gap;
         }
+        float totalH = Math.max(box, cy - y - gap);
+        el.setRenderedBounds(x, y, totalW, totalH);
     }
 
     private static void drawKeyBox(ModuleConfigs.KeyStrokesConfig cfg, float x, float y, float w, float h, String main, String sub, float pressFade, float s) {
@@ -365,18 +435,34 @@ public final class HudRenderer {
         int bg = lerpArgb(bgOff, bgOn, pressFade);
         int fg = lerpArgb(fgOff, fgOn, pressFade);
         float r = cfg.roundedCorners ? 2.5f * s : 0.0f;
-        ComGL.drawRoundedRect(x, y, w, h, r, bg);
+        if (cfg.animate && pressFade > 0.01f && "Stacked".equalsIgnoreCase(cfg.animationType)) {
+            ComGL.drawRoundedRect(x, y, w, h, r, bgOff);
+            float fillH = h * pressFade;
+            ComGL.drawRoundedRect(x, y + (h - fillH), w, fillH, r, bgOn);
+            float pulseA = Math.min(1.0f, pressFade * 0.8f);
+            ComGL.drawRect(x, y, w, Math.max(1.0f, 1.2f * s), ((Math.round(pulseA * 180.0f)) << 24) | (fgOn & 0x00FFFFFF));
+        } else if (cfg.animate && pressFade > 0.01f && "Replace".equalsIgnoreCase(cfg.animationType)) {
+            float inset = (1.0f - pressFade) * 1.6f * s;
+            ComGL.drawRoundedRect(x, y, w, h, r, bgOff);
+            ComGL.drawRoundedRect(x + inset, y + inset, Math.max(1.0f, w - inset * 2.0f), Math.max(1.0f, h - inset * 2.0f), r, lerpArgb(bgOff, bgOn, pressFade));
+        } else {
+            ComGL.drawRoundedRect(x, y, w, h, r, bg);
+        }
         if (cfg.border && cfg.borderThickness > 0.01f) {
             ComGL.drawRoundedOutline(x, y, w, h, r, cfg.borderThickness * s, parseArgb(cfg.borderColor, 0xFFFFFFFF));
         }
+        if (main == null || main.isEmpty()) {
+            return;
+        }
         float mainScale = 0.92f * s;
         float mainH = VanillaFont.getLineHeight(mainScale);
+        float ySlide = (cfg.animate && "Replace".equalsIgnoreCase(cfg.animationType)) ? (-pressFade * 0.8f * s) : 0.0f;
         if (sub != null && !sub.isEmpty()) {
             float subScale = 0.62f * s;
-            drawText(main, x + (w - VanillaFont.getWidth(main, mainScale)) * 0.5f, y + h * 0.5f - mainH * 0.85f, mainScale, fg, cfg.textShadow);
-            drawText(sub, x + (w - VanillaFont.getWidth(sub, subScale)) * 0.5f, y + h * 0.5f + 0.8f * s, subScale, fg, cfg.textShadow);
+            drawText(main, x + (w - VanillaFont.getWidth(main, mainScale)) * 0.5f, y + h * 0.5f - mainH * 0.85f + ySlide, mainScale, fg, cfg.textShadow);
+            drawText(sub, x + (w - VanillaFont.getWidth(sub, subScale)) * 0.5f, y + h * 0.5f + 0.8f * s + ySlide, subScale, fg, cfg.textShadow);
         } else {
-            drawText(main, x + (w - VanillaFont.getWidth(main, mainScale)) * 0.5f, y + (h - mainH) * 0.5f, mainScale, fg, cfg.textShadow);
+            drawText(main, x + (w - VanillaFont.getWidth(main, mainScale)) * 0.5f, y + (h - mainH) * 0.5f + ySlide, mainScale, fg, cfg.textShadow);
         }
     }
 
@@ -522,7 +608,12 @@ public final class HudRenderer {
                 ComGL.drawRect(x, cy + 2.0f, pW, pH + 4.0f, 0x6F000000);
             }
             drawText(pText, x + 3.0f, cy + 4.0f, pScale, parseArgb(cfg.protectionTextColor, 0xFFFFFFFF), cfg.protectionShadow);
+            cy += pH + 6.0f;
         }
+        float arW = horiz ? Math.max(iconS, cx - x) : (56.0f * s);
+        float arH = horiz ? (24.0f * s) : Math.max(step, cy - y);
+        float arX = ("Left".equalsIgnoreCase(pos) && !horiz) ? x : x;
+        el.setRenderedBounds(arX, y, arW, arH);
     }
 
     private static int durabilityColor(ModuleConfigs.ArmorStatusConfig cfg, float pct) {
@@ -555,6 +646,7 @@ public final class HudRenderer {
         float y = el.getY(scaledH);
         if (x + boxW > scaledW) x = Math.max(0.0f, scaledW - boxW);
         if (y + boxH > scaledH) y = Math.max(0.0f, scaledH - boxH);
+        el.setRenderedBounds(x, y, boxW, boxH);
         if (drawBg) drawBgAndBorder(x, y, boxW, boxH, st);
         float tx = x + (boxW - textW) * 0.5f;
         float ty = y + (boxH - fontH) * 0.5f;
@@ -611,5 +703,404 @@ public final class HudRenderer {
         } catch (NumberFormatException ignored) {
         }
         return fallback;
+    }
+
+    private static void renderPotionEffects(HudElement el, int scaledW, int scaledH, boolean preview) {
+        ModuleConfigs.PotionEffectsConfig cfg = ComRuntime.getModuleConfigs().potionEffects;
+        ModuleConfigs.HudStyleConfig st = cfg.style;
+        float s = st.scale;
+        el.setScale(s);
+
+        List<ModuleSnapshots.PotionEntry> list = new ArrayList<ModuleSnapshots.PotionEntry>();
+        if (preview) {
+            ModuleSnapshots.PotionEntry p1 = new ModuleSnapshots.PotionEntry();
+            p1.id = 1; p1.name = "Speed"; p1.amplifier = 1; p1.durationTicks = 1200; p1.maxDurationTicks = 1800; p1.liquidColor = 0xFF7CAFC6;
+            ModuleSnapshots.PotionEntry p2 = new ModuleSnapshots.PotionEntry();
+            p2.id = 5; p2.name = "Strength"; p2.amplifier = 0; p2.durationTicks = 180; p2.maxDurationTicks = 1800; p2.liquidColor = 0xFF932423;
+            list.add(p1);
+            list.add(p2);
+        } else {
+            for (int i = 0; i < ModuleSnapshots.ACTIVE_POTIONS.size(); i++) {
+                ModuleSnapshots.PotionEntry e = ModuleSnapshots.ACTIVE_POTIONS.get(i);
+                if (cfg.excludePermanent && e.permanent) continue;
+                if (cfg.isExcluded(e.id)) continue;
+                list.add(e);
+            }
+        }
+        if (list.isEmpty()) return;
+
+        if ("Vanilla".equalsIgnoreCase(cfg.mode) && cfg.groupGoodAndBad) {
+            List<ModuleSnapshots.PotionEntry> good = new ArrayList<ModuleSnapshots.PotionEntry>();
+            List<ModuleSnapshots.PotionEntry> bad = new ArrayList<ModuleSnapshots.PotionEntry>();
+            for (int i = 0; i < list.size(); i++) {
+                ModuleSnapshots.PotionEntry e = list.get(i);
+                if (e.isBad) bad.add(e);
+                else good.add(e);
+            }
+            list.clear();
+            list.addAll(good);
+            list.addAll(bad);
+        }
+
+        float x = el.getX(scaledW);
+        float y = el.getY(scaledH);
+        float lineH = VanillaFont.getLineHeight(s);
+        boolean blinkOn = !cfg.blink || ((System.currentTimeMillis() / 250L) % 2L == 0L);
+
+        if ("Minimal".equalsIgnoreCase(cfg.mode) || "Vanilla".equalsIgnoreCase(cfg.mode)) {
+            boolean vanilla = "Vanilla".equalsIgnoreCase(cfg.mode);
+            float tile = (vanilla ? 24.0f : 22.0f) * s;
+            float gap = (vanilla && cfg.useVanillaSpacing ? 25.0f : (vanilla ? 26.0f : 24.0f)) * s;
+            int tpl = Math.max(1, cfg.tilesPerLine);
+            float maxRx = x + tile;
+            float maxRy = y + tile;
+            for (int i = 0; i < list.size(); i++) {
+                ModuleSnapshots.PotionEntry e = list.get(i);
+                int row = i / tpl;
+                int col = i % tpl;
+                float tx = x + (cfg.horizontal ? col * gap : row * gap);
+                float ty = y + (cfg.horizontal ? row * (tile + 4.0f * s) : col * (tile + 4.0f * s));
+                if (tx + tile > maxRx) maxRx = tx + tile;
+                if (ty + tile > maxRy) maxRy = ty + tile;
+                if (st.showBackground) {
+                    drawBgAndBorder(tx, ty, tile, tile, st);
+                } else {
+                    ComGL.drawRoundedRect(tx, ty, tile, tile, 2.0f * s, 0x7010141A);
+                }
+                int dotCol = (0xFF << 24) | (e.liquidColor & 0x00FFFFFF);
+                ComGL.drawRoundedRect(tx + tile * 0.25f, ty + tile * 0.2f, tile * 0.5f, tile * 0.5f, tile * 0.25f, dotCol);
+                if (cfg.durationBars && (cfg.barShowOnComHud || cfg.barShowOnHudIcons)) {
+                    drawPotionBar(cfg, e, tx + 2.0f * s, ty + tile - 3.0f * s, tile - 4.0f * s, 2.0f * s);
+                }
+                boolean blinking = !preview && cfg.blink && !e.permanent && e.durationTicks <= cfg.blinkDuration * 20;
+                if (cfg.showEffectDuration && (!blinking || blinkOn)) {
+                    String dur = formatPotionDuration(e, cfg.formattedDurations);
+                    float ds = 0.62f * s;
+                    float dw = VanillaFont.getWidth(dur, ds);
+                    float dh = VanillaFont.getLineHeight(ds);
+                    float dx = tx + (tile - dw) * 0.5f;
+                    float dy = ty + tile - dh - 1.0f * s;
+                    if (vanilla) {
+                        if (cfg.durationPosition.contains("Top")) dy = ty + 1.0f * s;
+                        if (cfg.durationPosition.contains("Left")) dx = tx + 1.0f * s;
+                        else if (cfg.durationPosition.contains("Right")) dx = tx + tile - dw - 1.0f * s;
+                    }
+                    int ic = cfg.colorInfoBasedOnEffect ? dotCol : parseArgb(cfg.infoColor, 0xFFFFFFFF);
+                    drawText(dur, dx, dy, ds, ic, st.textShadow);
+                }
+                if (vanilla && cfg.showEffectAmplifier && e.amplifier > 0) {
+                    String amp = toRoman(e.amplifier + 1);
+                    float as = 0.62f * s;
+                    float aw = VanillaFont.getWidth(amp, as);
+                    float ah = VanillaFont.getLineHeight(as);
+                    float ax = cfg.amplifierPosition.contains("Left") ? tx + 1.0f * s : tx + tile - aw - 1.0f * s;
+                    float ay = cfg.amplifierPosition.contains("Bottom") ? ty + tile - ah - 1.0f * s : ty + 1.0f * s;
+                    int ic = cfg.colorInfoBasedOnEffect ? dotCol : parseArgb(cfg.infoColor, 0xFFFFFFFF);
+                    drawText(amp, ax, ay, as, ic, st.textShadow);
+                }
+            }
+            el.setRenderedBounds(x, y, maxRx - x, maxRy - y);
+            return;
+        }
+
+        float rowH = 18.0f * s;
+        float maxW = 60.0f * s;
+        for (int i = 0; i < list.size(); i++) {
+            ModuleSnapshots.PotionEntry e = list.get(i);
+            String title = buildPotionTitle(e, cfg);
+            String dur = cfg.showEffectDuration ? formatPotionDuration(e, cfg.formattedDurations) : "";
+            float w1 = VanillaFont.getWidth(title, s);
+            float w2 = dur.isEmpty() ? 0.0f : VanillaFont.getWidth(dur, 0.85f * s);
+            maxW = Math.max(maxW, Math.max(w1, w2) + 18.0f * s);
+        }
+        el.setRenderedBounds(x - 3.0f * s, y - 2.0f * s, maxW + 6.0f * s, list.size() * rowH + 4.0f * s);
+        if (st.showBackground) {
+            drawBgAndBorder(x - 3.0f * s, y - 2.0f * s, maxW + 6.0f * s, list.size() * rowH + 4.0f * s, st);
+        }
+        for (int i = 0; i < list.size(); i++) {
+            ModuleSnapshots.PotionEntry e = list.get(i);
+            float ry = y + i * rowH;
+            int effCol = (0xFF << 24) | (e.liquidColor & 0x00FFFFFF);
+            ComGL.drawRoundedRect(x + 1.0f * s, ry + 3.0f * s, 10.0f * s, 10.0f * s, 5.0f * s, effCol);
+            String title = buildPotionTitle(e, cfg);
+            int nameCol = cfg.colorNameBasedOnEffect ? effCol : parseArgb(st.textColor, 0xFFFFFFFF);
+            int infoCol = cfg.colorInfoBasedOnEffect ? effCol : parseArgb(cfg.infoColor, 0xFFFFFFFF);
+            boolean blinking = !preview && cfg.blink && !e.permanent && e.durationTicks <= cfg.blinkDuration * 20;
+            String dur = (cfg.showEffectDuration && (!blinking || blinkOn)) ? formatPotionDuration(e, cfg.formattedDurations) : "";
+            float tx = x + 14.0f * s;
+            if (cfg.reversedText) {
+                float tw = VanillaFont.getWidth(title, s);
+                drawText(title, x + maxW - tw - 14.0f * s, ry + 1.0f * s, s, nameCol, st.textShadow);
+                if (!dur.isEmpty()) {
+                    float dw = VanillaFont.getWidth(dur, 0.85f * s);
+                    drawText(dur, x + maxW - dw - 14.0f * s, ry + lineH + 0.5f * s, 0.85f * s, infoCol, st.textShadow);
+                }
+            } else {
+                drawText(title, tx, ry + 1.0f * s, s, nameCol, st.textShadow);
+                if (!dur.isEmpty()) {
+                    drawText(dur, tx, ry + lineH + 0.5f * s, 0.85f * s, infoCol, st.textShadow);
+                }
+            }
+            if (cfg.durationBars && cfg.barShowOnComHud) {
+                drawPotionBar(cfg, e, tx, ry + rowH - 2.2f * s, maxW - 18.0f * s, 1.6f * s);
+            }
+        }
+    }
+
+    private static void drawPotionBar(ModuleConfigs.PotionEffectsConfig cfg, ModuleSnapshots.PotionEntry e, float x, float y, float w, float h) {
+        if (e.permanent || e.maxDurationTicks <= 0) return;
+        float pct = Math.max(0.0f, Math.min(1.0f, e.durationTicks / (float) e.maxDurationTicks));
+        ComGL.drawRect(x, y, w, h, 0x88000000);
+        int col;
+        if (cfg.barCustomColor) {
+            col = parseArgb(cfg.barColor, 0xFF759EE5);
+        } else if (cfg.barGradient) {
+            col = pct > 0.5f ? 0xFF55FF55 : (pct > 0.25f ? 0xFFFFFF55 : 0xFFFF5555);
+        } else {
+            col = (0xFF << 24) | (e.liquidColor & 0x00FFFFFF);
+        }
+        ComGL.drawRect(x, y, w * pct, h, col);
+    }
+
+    private static String buildPotionTitle(ModuleSnapshots.PotionEntry e, ModuleConfigs.PotionEffectsConfig cfg) {
+        String out = cfg.showEffectName ? (e.name == null ? "Effect" : e.name) : "";
+        if (cfg.showEffectAmplifier && e.amplifier > 0) {
+            String amp = toRoman(e.amplifier + 1);
+            out = out.isEmpty() ? amp : (out + " " + amp);
+        }
+        if (cfg.uppercaseNames) {
+            out = out.toUpperCase();
+        }
+        return out;
+    }
+
+    private static String formatPotionDuration(ModuleSnapshots.PotionEntry e, boolean formatted) {
+        if (e.permanent) return "**:**";
+        int secs = Math.max(0, e.durationTicks / 20);
+        if (formatted) {
+            int mins = secs / 60;
+            int hrs = mins / 60;
+            if (hrs > 0) return hrs + "h " + (mins % 60) + "m";
+            if (mins > 0) return mins + "m " + (secs % 60) + "s";
+            return secs + "s";
+        }
+        return String.format("%d:%02d", Integer.valueOf(secs / 60), Integer.valueOf(secs % 60));
+    }
+
+    private static String toRoman(int n) {
+        if (n <= 1) return "I";
+        if (n == 2) return "II";
+        if (n == 3) return "III";
+        if (n == 4) return "IV";
+        if (n == 5) return "V";
+        if (n == 6) return "VI";
+        if (n == 7) return "VII";
+        if (n == 8) return "VIII";
+        if (n == 9) return "IX";
+        if (n == 10) return "X";
+        return String.valueOf(n);
+    }
+
+    private static void renderDirectionHud(HudElement el, int scaledW, int scaledH, boolean preview) {
+        ModuleConfigs.DirectionHudConfig cfg = ComRuntime.getModuleConfigs().directionHud;
+        float s = cfg.scale;
+        el.setScale(s);
+        float yaw = preview ? 180.0f : ModuleSnapshots.yaw;
+        float normYaw = ((yaw % 360.0f) + 360.0f) % 360.0f;
+        float x = el.getX(scaledW);
+        float y = el.getY(scaledH);
+        String style = cfg.hudStyle == null ? "Normal" : cfg.hudStyle;
+
+        if ("Simple".equalsIgnoreCase(style)) {
+            String dir = ModuleSnapshots.getCardinalDirection(yaw) + " " + Math.round(normYaw);
+            float tw = VanillaFont.getWidth(dir, s);
+            float th = VanillaFont.getLineHeight(s);
+            float pad = 4.0f * s;
+            float bw = tw + pad * 2.0f;
+            float bh = th + pad * 1.5f;
+            el.setRenderedBounds(x, y, bw, bh);
+            if (cfg.style.showBackground) drawBgAndBorder(x, y, bw, bh, cfg.style);
+            drawText(dir, x + pad, y + pad * 0.75f, s, parseArgb(cfg.directionColor, 0xFFFFFFFF), cfg.textShadow);
+            return;
+        }
+        if ("Legacy".equalsIgnoreCase(style)) {
+            String[] labels = {"S", "SW", "W", "NW", "N", "NE", "E", "SE"};
+            float w = 84.0f * s;
+            float h = 14.0f * s;
+            el.setRenderedBounds(x, y, w, h);
+            int idx = Math.round(normYaw / 45.0f) % 8;
+            String prev = labels[(idx + 7) % 8];
+            String cur = labels[idx];
+            String next = labels[(idx + 1) % 8];
+            String strip = prev + "   " + cur + "   " + next;
+            float tw = VanillaFont.getWidth(strip, s);
+            drawText(strip, x + (w - tw) * 0.5f, y + 3.0f * s, s, parseArgb(cfg.directionColor, 0xFFFFFFFF), true);
+            if (cfg.showMarker) {
+                ComGL.drawRect(x + w * 0.5f - 0.5f, y, 1.0f, 3.0f * s, parseArgb(cfg.markerColor, 0xFFFFFFFF));
+                ComGL.drawRect(x + w * 0.5f - 0.5f, y + h - 3.0f * s, 1.0f, 3.0f * s, parseArgb(cfg.markerColor, 0xFFFFFFFF));
+            }
+            return;
+        }
+        if ("Real Compass".equalsIgnoreCase(style)) {
+            float rad = 20.0f * s;
+            float cx = x + rad;
+            float cy = y + rad;
+            el.setRenderedBounds(x - 2.0f * s, y - 2.0f * s, rad * 2.0f + 4.0f * s, rad * 2.0f + 4.0f * s);
+            if (cfg.style.showBackground) {
+                drawBgAndBorder(x - 2.0f * s, y - 2.0f * s, rad * 2.0f + 4.0f * s, rad * 2.0f + 4.0f * s, cfg.style);
+            }
+            ComGL.drawArc(cx, cy, rad, 1.4f * s, 0.0f, 360.0f, parseArgb(cfg.style.borderColor, 0xAAFFFFFF));
+            String[] card = {"S", "W", "N", "E"};
+            float[] base = {0.0f, 90.0f, 180.0f, 270.0f};
+            for (int i = 0; i < 4; i++) {
+                double a = Math.toRadians(base[i] - normYaw - 90.0f);
+                float lx = cx + (float) Math.cos(a) * (rad - 6.0f * s);
+                float ly = cy + (float) Math.sin(a) * (rad - 6.0f * s);
+                float cs = 0.72f * s;
+                drawText(card[i], lx - VanillaFont.getWidth(card[i], cs) * 0.5f, ly - VanillaFont.getLineHeight(cs) * 0.5f, cs, i == 2 ? 0xFFFF5555 : 0xFFFFFFFF, true);
+            }
+            ComGL.drawRect(cx - 0.6f, cy - 6.0f * s, 1.2f, 6.0f * s, parseArgb(cfg.markerColor, 0xFFFF5555));
+            return;
+        }
+
+        float barW = cfg.width * 0.45f * s;
+        float barH = (cfg.showMarkerValue ? 20.0f : 14.0f) * s;
+        if (x + barW > scaledW) x = Math.max(0.0f, scaledW - barW);
+        el.setRenderedBounds(x, y, barW, barH);
+        if (cfg.style.showBackground) {
+            drawBgAndBorder(x, y, barW, barH, cfg.style);
+        }
+        float centerX = x + barW * 0.5f;
+        String[] dirs = {"S", "SW", "W", "NW", "N", "NE", "E", "SE"};
+        float pxPerDeg = barW / 180.0f;
+        for (int i = 0; i < dirs.length; i++) {
+            float deg = i * 45.0f;
+            float delta = deg - normYaw;
+            while (delta > 180.0f) delta -= 360.0f;
+            while (delta < -180.0f) delta += 360.0f;
+            if (Math.abs(delta) > 85.0f) continue;
+            float dx = centerX + delta * pxPerDeg;
+            float fade = 1.0f - Math.abs(delta) / 90.0f;
+            int alpha = Math.max(40, Math.min(255, (int) (fade * 255.0f)));
+            int col = (alpha << 24) | (parseArgb(cfg.directionColor, 0xFFFFFFFF) & 0x00FFFFFF);
+            float ls = (dirs[i].length() == 1 ? 0.92f : 0.72f) * s;
+            float tw = VanillaFont.getWidth(dirs[i], ls);
+            float tx = dx - tw * 0.5f;
+            float ty = y + (cfg.showMarkerValue ? 8.0f : 3.0f) * s;
+            drawText(dirs[i], tx, ty, ls, col, cfg.textShadow);
+            if (cfg.bold) {
+                drawText(dirs[i], tx + 0.5f, ty, ls, col, false);
+            }
+        }
+        if (cfg.showMarker) {
+            int mc = parseArgb(cfg.markerColor, 0xFFFFFFFF);
+            ComGL.drawRect(centerX - 0.6f, y, 1.2f, 4.0f * s, mc);
+            if (cfg.showMarkerValue) {
+                String mv = String.valueOf(Math.round(normYaw));
+                float ms = 0.72f * s;
+                drawText(mv, centerX - VanillaFont.getWidth(mv, ms) * 0.5f, y + 1.0f * s, ms, mc, cfg.textShadow);
+            }
+        }
+    }
+
+    private static void renderScoreboard(HudElement el, int scaledW, int scaledH, boolean preview) {
+        ModuleConfigs.ScoreboardConfig cfg = ComRuntime.getModuleConfigs().scoreboard;
+        if (cfg.hideScoreboard && !preview) return;
+        float s = cfg.useMcGuiScale ? 1.0f : cfg.scale;
+        el.setScale(s);
+
+        String title;
+        List<ModuleSnapshots.ScoreboardLine> lines = new ArrayList<ModuleSnapshots.ScoreboardLine>();
+        if (preview) {
+            title = "Com Client";
+            String[] names = {"Alex", "Enderman", "Steve", "Villager"};
+            for (int i = 0; i < names.length; i++) {
+                ModuleSnapshots.ScoreboardLine ln = new ModuleSnapshots.ScoreboardLine();
+                ln.text = names[i];
+                ln.score = 0;
+                lines.add(ln);
+            }
+        } else {
+            title = ModuleSnapshots.scoreboardTitle == null ? "" : ModuleSnapshots.scoreboardTitle;
+            lines.addAll(ModuleSnapshots.SCOREBOARD_LINES);
+        }
+        if (lines.isEmpty()) return;
+
+        float lineH = VanillaFont.getLineHeight(s) + 1.5f * s;
+        float padX = 4.0f * s;
+        float maxW = VanillaFont.getWidth(title, s) + padX * 2.0f;
+        for (int i = 0; i < lines.size(); i++) {
+            ModuleSnapshots.ScoreboardLine ln = lines.get(i);
+            String sc = cfg.hideNumbers ? "" : ("  " + ln.score);
+            float lw = VanillaFont.getWidth(ln.text + sc, s) + padX * 2.0f;
+            if (lw > maxW) maxW = lw;
+        }
+        float headerH = lineH + 2.0f * s;
+        float totalH = headerH + lines.size() * lineH + 2.0f * s;
+        float x = cfg.lockToVanillaPosition ? (scaledW - maxW - 2.0f) : el.getX(scaledW);
+        float y = cfg.lockToVanillaPosition ? (scaledH * 0.5f - totalH * 0.5f) : el.getY(scaledH);
+        if (x + maxW > scaledW) x = Math.max(0.0f, scaledW - maxW);
+        if (y + totalH > scaledH) y = Math.max(0.0f, scaledH - totalH);
+        el.setRenderedBounds(x, y, maxW, totalH);
+
+        float r = cfg.roundedCorners ? 3.0f * s : 0.0f;
+        int hdrCol = parseArgb(cfg.headerColor, 0x50000000);
+        int bgCol = parseArgb(cfg.backgroundColor, 0x50000000);
+        if (r > 0.1f) {
+            ComGL.drawRoundedRectCorners(x, y, maxW, headerH, r, r, 0.0f, 0.0f, hdrCol);
+            ComGL.drawRoundedRectCorners(x, y + headerH, maxW, totalH - headerH, 0.0f, 0.0f, r, r, bgCol);
+        } else {
+            ComGL.drawRect(x, y, maxW, headerH, hdrCol);
+            ComGL.drawRect(x, y + headerH, maxW, totalH - headerH, bgCol);
+        }
+        if (cfg.border && cfg.borderThickness > 0.01f) {
+            ComGL.drawRoundedOutline(x, y, maxW, totalH, r, cfg.borderThickness * s, parseArgb(cfg.borderColor, 0x9F000000));
+        }
+        float tw = VanillaFont.getWidth(title, s);
+        drawText(title, x + (maxW - tw) * 0.5f, y + 1.5f * s, s, 0xFFFFFFFF, cfg.textShadow);
+        for (int i = 0; i < lines.size(); i++) {
+            ModuleSnapshots.ScoreboardLine ln = lines.get(i);
+            float ly = y + headerH + i * lineH + 1.0f * s;
+            drawText(ln.text, x + padX, ly, s, 0xFFFFFFFF, cfg.textShadow);
+            if (!cfg.hideNumbers) {
+                String num = String.valueOf(ln.score);
+                drawText(num, x + maxW - padX - VanillaFont.getWidth(num, s), ly, s, 0xFFFF5555, cfg.textShadow);
+            }
+        }
+    }
+
+    private static void renderTitles(HudElement el, int scaledW, int scaledH, boolean preview) {
+        ModuleConfigs.TitlesConfig cfg = ComRuntime.getModuleConfigs().titles;
+        float s = cfg.useMcGuiScale ? 1.0f : cfg.scale;
+        el.setScale(s);
+        float alpha = preview ? 1.0f : Math.max(0.0f, Math.min(1.0f, ModuleSnapshots.activeTitleAlpha));
+        int aByte = (int) (alpha * 255.0f);
+        if (aByte <= 4) return;
+
+        String title = preview ? cfg.previewTitle : ModuleSnapshots.activeTitle;
+        String sub = preview ? cfg.previewSubtitle : ModuleSnapshots.activeSubtitle;
+        int tCol = (aByte << 24) | ((preview ? parseArgb(cfg.previewTitleColor, 0xFFFF5555) : 0xFFFFFFFF) & 0x00FFFFFF);
+        int sCol = (aByte << 24) | ((preview ? parseArgb(cfg.previewSubtitleColor, 0xFFFFFFFF) : 0xFFFFFFFF) & 0x00FFFFFF);
+
+        float cx = (cfg.lockToVanillaPosition || cfg.keepTitleCentered) ? scaledW * 0.5f : (el.getX(scaledW) + el.getWidth() * 0.5f);
+        float cy = cfg.lockToVanillaPosition ? scaledH * 0.42f : (el.getY(scaledH) + el.getHeight() * 0.5f);
+
+        float tScale = 2.4f * s;
+        float sScale = 1.2f * s;
+        float tw = (cfg.showTitle && title != null && !title.isEmpty()) ? VanillaFont.getWidth(title, tScale) : 0.0f;
+        float sw = (cfg.showSubtitle && sub != null && !sub.isEmpty()) ? VanillaFont.getWidth(sub, sScale) : 0.0f;
+        float tH = (tw > 0.0f) ? VanillaFont.getLineHeight(tScale) : 0.0f;
+        float sH = (sw > 0.0f) ? VanillaFont.getLineHeight(sScale) : 0.0f;
+        float topY = (tw > 0.0f) ? (cy - tH * 0.8f) : (cy + 4.0f * s);
+        float botY = (sw > 0.0f) ? (cy + 4.0f * s + sH) : (cy - tH * 0.8f + tH);
+        float boxW = Math.max(24.0f, Math.max(tw, sw) + 6.0f * s);
+        float boxH = Math.max(14.0f, botY - topY + 2.0f * s);
+        el.setRenderedBounds(cx - boxW * 0.5f, topY - 1.0f * s, boxW, boxH);
+        if (cfg.showTitle && title != null && !title.isEmpty()) {
+            drawText(title, cx - tw * 0.5f, cy - tH * 0.8f, tScale, tCol, true);
+        }
+        if (cfg.showSubtitle && sub != null && !sub.isEmpty()) {
+            drawText(sub, cx - sw * 0.5f, cy + 4.0f * s, sScale, sCol, true);
+        }
     }
 }

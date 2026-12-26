@@ -11,7 +11,9 @@
     "GuiScreenMixin",
     "MinecraftMixin",
     "EntityRendererMixin",
-    "EntityPlayerSPMixin"
+    "EntityPlayerSPMixin",
+    "RendererLivingEntityMixin",
+    "InventoryEffectRendererMixin"
   ],
   "server": []
 }

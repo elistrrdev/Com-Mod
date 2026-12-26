@@ -16,9 +16,7 @@ public abstract class EntityRendererMixin {
     private static Field fMc;
     private static Field fGameSettings;
     private static Field fSens;
-    private static Field fSmoothCam;
     private static boolean comZoomStateActive = false;
-    private static boolean comSavedSmoothCam = false;
     private static float comSavedSens = 0.5f;
 
     private static void ensureReflect() throws Exception {
@@ -32,7 +30,6 @@ public abstract class EntityRendererMixin {
         fMc.setAccessible(true);
         fGameSettings = mcClass.getField("u");
         fSens = gsClass.getField("a");
-        fSmoothCam = gsClass.getField("aB");
         comErInit = true;
     }
 
@@ -59,11 +56,9 @@ public abstract class EntityRendererMixin {
             if (gs == null) {
                 return;
             }
-            comSavedSmoothCam = fSmoothCam.getBoolean(gs);
             comSavedSens = fSens.getFloat(gs);
             comZoomStateActive = true;
             if (ComRuntime.getModuleConfigs().zoom.smoothCameraMovement) {
-                fSmoothCam.setBoolean(gs, true);
                 float smoothScale = Math.max(0.55f, Math.min(1.5f, ComRuntime.getModuleConfigs().zoom.zoomedSensitivity));
                 fSens.setFloat(gs, comSavedSens * smoothScale);
             } else {
@@ -87,7 +82,6 @@ public abstract class EntityRendererMixin {
             if (gs == null) {
                 return;
             }
-            fSmoothCam.setBoolean(gs, comSavedSmoothCam);
             fSens.setFloat(gs, comSavedSens);
         } catch (Throwable ignored) {
         }

@@ -11,6 +11,11 @@ public class ModuleConfigs {
     public CoordinatesConfig coordinates = new CoordinatesConfig();
     public DayCounterConfig dayCounter = new DayCounterConfig();
     public CrosshairConfig crosshair = new CrosshairConfig();
+    public PotionEffectsConfig potionEffects = new PotionEffectsConfig();
+    public DirectionHudConfig directionHud = new DirectionHudConfig();
+    public HitColorConfig hitColor = new HitColorConfig();
+    public ScoreboardConfig scoreboard = new ScoreboardConfig();
+    public TitlesConfig titles = new TitlesConfig();
 
     public void normalize() {
         if (visuals17 == null) {
@@ -52,6 +57,26 @@ public class ModuleConfigs {
             crosshair = new CrosshairConfig();
         }
         crosshair.normalize();
+        if (potionEffects == null) {
+            potionEffects = new PotionEffectsConfig();
+        }
+        potionEffects.normalize();
+        if (directionHud == null) {
+            directionHud = new DirectionHudConfig();
+        }
+        directionHud.normalize();
+        if (hitColor == null) {
+            hitColor = new HitColorConfig();
+        }
+        hitColor.normalize();
+        if (scoreboard == null) {
+            scoreboard = new ScoreboardConfig();
+        }
+        scoreboard.normalize();
+        if (titles == null) {
+            titles = new TitlesConfig();
+        }
+        titles.normalize();
     }
 
     public void collapseAllExpanded() {
@@ -118,6 +143,25 @@ public class ModuleConfigs {
                 crosshair.enemy.outlineExpanded = false;
             }
         }
+        if (potionEffects != null) {
+            potionEffects.blinkExpanded = false;
+            potionEffects.durationBarsExpanded = false;
+            potionEffects.barCustomColorExpanded = false;
+            if (potionEffects.style != null) potionEffects.style.collapseExpanded();
+        }
+        if (directionHud != null && directionHud.style != null) {
+            directionHud.style.collapseExpanded();
+        }
+        if (hitColor != null) {
+            hitColor.armorExpanded = false;
+            hitColor.heldItemExpanded = false;
+        }
+        if (scoreboard != null) {
+            scoreboard.borderExpanded = false;
+        }
+        if (titles != null) {
+            titles.previewExpanded = false;
+        }
     }
 
     public static class Visuals17Config {
@@ -140,7 +184,7 @@ public class ModuleConfigs {
         public boolean food = true;
 
         public boolean useItemWhileDigging = true;
-        public boolean alwaysSwing = true;
+        public boolean alwaysSwing = false;
 
         public boolean animExpanded = false;
         public boolean itemsExpanded = false;
@@ -267,6 +311,9 @@ public class ModuleConfigs {
         public String flyBoostKey = "NONE";
         public boolean toggleFlyBoost = false;
         public int flyBoostAmount = 8;
+        public boolean savedSprintToggled = false;
+        public boolean savedSneakToggled = false;
+        public boolean savedFlyBoostToggled = false;
 
         public void normalize() {
             if (style == null) {
@@ -648,6 +695,190 @@ public class ModuleConfigs {
             normal.normalize();
             friendly.normalize();
             enemy.normalize();
+        }
+    }
+
+    public static class PotionEffectsConfig {
+        public String mode = "Normal";
+        public boolean showEffectName = true;
+        public boolean showEffectDuration = true;
+        public boolean showEffectAmplifier = true;
+        public boolean formattedDurations = false;
+        public boolean uppercaseNames = false;
+        public boolean reversedText = false;
+        public boolean showWhileTyping = true;
+        public boolean blink = true;
+        public boolean blinkExpanded = false;
+        public int blinkDuration = 10;
+
+        public boolean horizontal = false;
+        public int tilesPerLine = 4;
+        public boolean groupGoodAndBad = true;
+        public boolean useVanillaSpacing = false;
+        public String durationPosition = "Bottom Left";
+        public String amplifierPosition = "Top Right";
+
+        public boolean showInInventory = true;
+        public boolean hidePotionStatus = false;
+        public boolean durationBars = false;
+        public boolean durationBarsExpanded = false;
+        public String barPosition = "Bottom";
+        public boolean barShowOnHudIcons = true;
+        public boolean barShowInInventory = true;
+        public boolean barShowOnComHud = false;
+        public boolean barGradient = true;
+        public boolean barCustomColor = false;
+        public boolean barCustomColorExpanded = false;
+        public String barColor = "#ff759ee5";
+
+        public HudStyleConfig style = new HudStyleConfig();
+        public boolean colorNameBasedOnEffect = false;
+        public boolean colorInfoBasedOnEffect = false;
+        public String infoColor = "#ffffffff";
+
+        public boolean excludePermanent = false;
+        public int excludedMask = 0;
+
+        public PotionEffectsConfig() {
+            style.showBackground = false;
+            style.showBrackets = false;
+            style.textShadow = true;
+            style.scale = 1.0f;
+            style.textColor = "#ffffffff";
+            style.bgColor = "#6f000000";
+            style.borderColor = "#9f000000";
+        }
+
+        public boolean isExcluded(int potionId) {
+            if (potionId < 1 || potionId > 23) return false;
+            return (excludedMask & (1 << potionId)) != 0;
+        }
+
+        public void setExcluded(int potionId, boolean value) {
+            if (potionId < 1 || potionId > 23) return;
+            if (value) {
+                excludedMask |= (1 << potionId);
+            } else {
+                excludedMask &= ~(1 << potionId);
+            }
+        }
+
+        public void normalize() {
+            if (style == null) style = new HudStyleConfig();
+            style.normalize();
+            if (mode == null || mode.isEmpty()) mode = "Normal";
+            if (durationPosition == null || durationPosition.isEmpty()) durationPosition = "Bottom Left";
+            if (amplifierPosition == null || amplifierPosition.isEmpty()) amplifierPosition = "Top Right";
+            if (barPosition == null || barPosition.isEmpty()) barPosition = "Bottom";
+            if (barColor == null || barColor.isEmpty()) barColor = "#ff759ee5";
+            if (infoColor == null || infoColor.isEmpty()) infoColor = "#ffffffff";
+            blinkDuration = Math.max(1, Math.min(30, blinkDuration));
+            tilesPerLine = Math.max(1, Math.min(10, tilesPerLine));
+        }
+    }
+
+    public static class DirectionHudConfig {
+        public float scale = 1.0f;
+        public int width = 280;
+        public boolean textShadow = false;
+        public boolean bold = false;
+        public String hudStyle = "Normal";
+        public boolean showWithTab = false;
+        public boolean showMarker = true;
+        public boolean showMarkerValue = true;
+        public String waypointsMode = "ABOVE";
+        public String teammatesMode = "ABOVE";
+        public String externalMarkersMode = "BELOW";
+        public String markerColor = "#ffffffff";
+        public String directionColor = "#ffffffff";
+        public HudStyleConfig style = new HudStyleConfig();
+
+        public DirectionHudConfig() {
+            style.showBackground = false;
+            style.showBrackets = false;
+            style.textShadow = false;
+            style.bgColor = "#6f000000";
+            style.borderColor = "#9f000000";
+        }
+
+        public void normalize() {
+            if (style == null) style = new HudStyleConfig();
+            style.normalize();
+            scale = Math.max(0.5f, Math.min(2.0f, scale));
+            style.scale = scale;
+            width = Math.max(120, Math.min(400, width));
+            if (hudStyle == null || hudStyle.isEmpty()) hudStyle = "Normal";
+            if (waypointsMode == null || waypointsMode.isEmpty()) waypointsMode = "ABOVE";
+            if (teammatesMode == null || teammatesMode.isEmpty()) teammatesMode = "ABOVE";
+            if (externalMarkersMode == null || externalMarkersMode.isEmpty()) externalMarkersMode = "BELOW";
+            if (markerColor == null || markerColor.isEmpty()) markerColor = "#ffffffff";
+            if (directionColor == null || directionColor.isEmpty()) directionColor = "#ffffffff";
+        }
+    }
+
+    public static class HitColorConfig {
+        public String hitColor = "#66ff0000";
+        public boolean shouldColorArmor = true;
+        public boolean armorExpanded = false;
+        public String armorColor = "#66990000";
+        public boolean shouldColorHeldItem = false;
+        public boolean heldItemExpanded = false;
+        public String heldItemColor = "#66990000";
+
+        public void normalize() {
+            if (hitColor == null || hitColor.isEmpty()) hitColor = "#66ff0000";
+            if (armorColor == null || armorColor.isEmpty()) armorColor = "#66990000";
+            if (heldItemColor == null || heldItemColor.isEmpty()) heldItemColor = "#66990000";
+        }
+    }
+
+    public static class ScoreboardConfig {
+        public float scale = 1.0f;
+        public boolean hideNumbers = false;
+        public boolean hideScoreboard = false;
+        public boolean textShadow = false;
+        public float borderThickness = 0.5f;
+        public boolean border = false;
+        public boolean borderExpanded = false;
+        public boolean roundedCorners = false;
+        public boolean lockToVanillaPosition = false;
+        public boolean useMcGuiScale = false;
+        public String toggleKey = "NONE";
+        public boolean displayToggleMessage = true;
+        public String backgroundColor = "#50000000";
+        public String headerColor = "#50000000";
+        public String borderColor = "#9f000000";
+
+        public void normalize() {
+            scale = Math.max(0.5f, Math.min(2.0f, scale));
+            borderThickness = Math.max(0.1f, Math.min(4.0f, borderThickness));
+            if (toggleKey == null || toggleKey.isEmpty()) toggleKey = "NONE";
+            if (backgroundColor == null || backgroundColor.isEmpty()) backgroundColor = "#50000000";
+            if (headerColor == null || headerColor.isEmpty()) headerColor = "#50000000";
+            if (borderColor == null || borderColor.isEmpty()) borderColor = "#9f000000";
+        }
+    }
+
+    public static class TitlesConfig {
+        public float scale = 1.0f;
+        public boolean showInHudEditor = false;
+        public boolean previewExpanded = false;
+        public String previewTitle = "BED DESTROYED!";
+        public String previewTitleColor = "#ffff5555";
+        public String previewSubtitle = "You will no longer respawn";
+        public String previewSubtitleColor = "#ffffffff";
+        public boolean keepTitleCentered = true;
+        public boolean showTitle = true;
+        public boolean showSubtitle = true;
+        public boolean lockToVanillaPosition = false;
+        public boolean useMcGuiScale = true;
+
+        public void normalize() {
+            scale = Math.max(0.5f, Math.min(2.0f, scale));
+            if (previewTitle == null) previewTitle = "BED DESTROYED!";
+            if (previewTitleColor == null || previewTitleColor.isEmpty()) previewTitleColor = "#ffff5555";
+            if (previewSubtitle == null) previewSubtitle = "You will no longer respawn";
+            if (previewSubtitleColor == null || previewSubtitleColor.isEmpty()) previewSubtitleColor = "#ffffffff";
         }
     }
 }

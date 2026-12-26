@@ -15,7 +15,10 @@
     "LayerHeldItemMixin",
     "LayerArmorBaseMixin",
     "RenderItemMixin",
-    "EntityPlayerSPMixin"
+    "EntityPlayerSPMixin",
+    "RendererLivingEntityMixin",
+    "InventoryEffectRendererMixin",
+    "LayerCapeMixin"
   ],
   "server": []
 }

@@ -108,6 +108,7 @@ public final class ComModGuiRenderer {
         }
 
         ComGL.drawRoundedOutline(p.x, p.y, p.w, p.h, 6.0f, 0.7f, 0x42FFFFFF);
+        ComColorPicker.render(vs.vw, vs.vh, mx, my);
         ComGL.endOverlay();
     }
 
@@ -397,6 +398,9 @@ public final class ComModGuiRenderer {
         VirtualSpace vs = computeSpace(scaledW, scaledH, displayW, displayH);
         int mouseX = Math.round(rawMouseX * vs.mxScale);
         int mouseY = Math.round(rawMouseY * vs.myScale);
+        if (ComColorPicker.isOpen() && ComColorPicker.mouseClicked(vs.vw, vs.vh, mouseX, mouseY, button)) {
+            return true;
+        }
         Panel p = computePanel(vs.vw, vs.vh);
 
         if (hit(mouseX, mouseY, p.closeX, p.closeY, p.closeS, p.closeS)) {
@@ -430,6 +434,7 @@ public final class ComModGuiRenderer {
             }
             if (hit(mouseX, mouseY, p.x + 5.0f, py, SIDEBAR_W - 10.0f, 16.0f)) {
                 pm.setActiveIndex(i);
+                ComRuntime.getHud().loadPositionsFromProfile();
                 resetFocus();
                 return true;
             }
@@ -594,6 +599,7 @@ public final class ComModGuiRenderer {
         draggingScrollbar = false;
         ComSettingsRenderer.mouseReleased();
         ComModuleSettingsRenderer.mouseReleased();
+        ComColorPicker.mouseReleased();
     }
 
     public static boolean handleKeyTyped(char typedChar, int keyCode) {
