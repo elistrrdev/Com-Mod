@@ -72,17 +72,18 @@ public final class ComHudEditorRenderer {
     }
 
     private static void drawHudElement(HudElement el, int scaledW, int scaledH, int mouseX, int mouseY) {
-        float x = el.getX(scaledW);
-        float y = el.getY(scaledH);
-        float w = el.getWidth();
-        float h = el.getHeight();
+        boolean customPreview = dev.elistrr.com.module.runtime.HudRenderer.renderEditorPreview(el, scaledW, scaledH);
+        float x = customPreview ? el.getRenderX(scaledW) : el.getX(scaledW);
+        float y = customPreview ? el.getRenderY(scaledH) : el.getY(scaledH);
+        float w = customPreview ? el.getRenderW() : el.getWidth();
+        float h = customPreview ? el.getRenderH() : el.getHeight();
         SmartBounds sb = computeSmartBounds(x, y, w, h, scaledW, scaledH);
 
-        boolean hover = draggingElement == el || el.hit(mouseX, mouseY, scaledW, scaledH) || hitSmartControls(sb, mouseX, mouseY);
-        boolean customPreview = dev.elistrr.com.module.runtime.HudRenderer.renderEditorPreview(el, scaledW, scaledH);
+        boolean hover = draggingElement == el || hit(mouseX, mouseY, x, y, w, h) || hitSmartControls(sb, mouseX, mouseY);
         if (customPreview) {
             ComGL.drawRoundedOutline(x, y, w, h, 0.0f, 0.8f, hover ? 0xE63CE0D8 : 0x5520242A);
         } else {
+            el.setRenderedBounds(x, y, w, h);
             ComGL.drawRect(x, y, w, h, hover ? 0x889BA3A8 : 0x48383E46);
             ComGL.drawRoundedOutline(x, y, w, h, 0.0f, 0.8f, hover ? 0xE6141618 : 0x8020242A);
 
@@ -129,10 +130,10 @@ public final class ComHudEditorRenderer {
         List<HudElement> visible = ComRuntime.getHud().getVisibleElements();
         for (int i = visible.size() - 1; i >= 0; i--) {
             HudElement el = visible.get(i);
-            float x = el.getX(scaledW);
-            float y = el.getY(scaledH);
-            float w = el.getWidth();
-            float h = el.getHeight();
+            float x = el.getRenderX(scaledW);
+            float y = el.getRenderY(scaledH);
+            float w = el.getRenderW();
+            float h = el.getRenderH();
             SmartBounds sb = computeSmartBounds(x, y, w, h, scaledW, scaledH);
 
             if (hit(mouseX, mouseY, sb.dotX, sb.dotY, DOT_SIZE, DOT_SIZE)) {
@@ -177,8 +178,8 @@ public final class ComHudEditorRenderer {
             float delta = (dx + dy) * 0.008f;
             draggingElement.setScale(resizeStartScale + delta);
             syncHudScaleToConfig(draggingElement);
-            float nx = resizeRight ? resizeAnchorX : resizeAnchorX - draggingElement.getWidth();
-            float ny = resizeBottom ? resizeAnchorY : resizeAnchorY - draggingElement.getHeight();
+            float nx = resizeRight ? resizeAnchorX : resizeAnchorX - draggingElement.getRenderW();
+            float ny = resizeBottom ? resizeAnchorY : resizeAnchorY - draggingElement.getRenderH();
             draggingElement.setPosition(nx, ny, scaledW, scaledH);
         } else {
             ComRuntime.getHud().moveWithSnap(draggingElement, mouseX - dragOffsetX, mouseY - dragOffsetY, scaledW, scaledH);
@@ -186,8 +187,8 @@ public final class ComHudEditorRenderer {
     }
 
     public static void mouseReleased() {
-        if (draggingElement != null && resizing) {
-            ComRuntime.getProfiles().saveDefaultStore();
+        if (draggingElement != null) {
+            ComRuntime.getHud().savePositionsToProfile();
         }
         resetInteraction();
     }
@@ -210,6 +211,15 @@ public final class ComHudEditorRenderer {
             ComRuntime.getModuleConfigs().coordinates.style.scale = sc;
         } else if ("day_counter".equals(id)) {
             ComRuntime.getModuleConfigs().dayCounter.style.scale = sc;
+        } else if ("potion_effects".equals(id)) {
+            ComRuntime.getModuleConfigs().potionEffects.style.scale = sc;
+        } else if ("direction_hud".equals(id)) {
+            ComRuntime.getModuleConfigs().directionHud.scale = sc;
+            ComRuntime.getModuleConfigs().directionHud.style.scale = sc;
+        } else if ("scoreboard".equals(id)) {
+            ComRuntime.getModuleConfigs().scoreboard.scale = sc;
+        } else if ("titles".equals(id)) {
+            ComRuntime.getModuleConfigs().titles.scale = sc;
         }
     }
 
@@ -231,7 +241,7 @@ public final class ComHudEditorRenderer {
         float gearY;
         float closeX;
         float closeY;
-        if (h < 22.0f) {
+        if (h < 22.0f || onRight) {
             float totalW = ICON_BOX * 2.0f + 2.0f;
             float startX = Math.max(2.0f, Math.min(scaledW - totalW - 2.0f, elCx - totalW * 0.5f));
             float belowY = y + h + 2.0f;
@@ -240,11 +250,6 @@ public final class ComHudEditorRenderer {
             gearY = iconY;
             closeX = startX + ICON_BOX + 2.0f;
             closeY = iconY;
-        } else if (onRight) {
-            gearX = x + 2.0f;
-            gearY = y + h - ICON_BOX - 2.0f;
-            closeX = x + w - ICON_BOX - 2.0f;
-            closeY = y + h - ICON_BOX - 2.0f;
         } else {
             gearX = x + 2.0f;
             gearY = y + 2.0f;

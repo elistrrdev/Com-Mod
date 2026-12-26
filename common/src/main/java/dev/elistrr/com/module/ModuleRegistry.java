@@ -18,11 +18,11 @@ public final class ModuleRegistry {
         addImpl("coordinates", "Coordinates", "Displays your coordinates on the HUD.", ModuleCategory.HUD);
         addImpl("day_counter", "Day Counter", "View the number of Minecraft Days you have played in a world.", ModuleCategory.HUD);
         addImpl("crosshair", "Crosshair", "Replace the default Minecraft crosshair with a customizable crosshair.", ModuleCategory.MECHANIC);
-        add("potion_effects", "Potion Effects", "Show active status effects.", ModuleCategory.HUD);
-        add("direction_hud", "Direction HUD", "Display facing direction compass.", ModuleCategory.HUD);
-        add("hit_color", "Hit Color", "Customize entity damage flash color.", ModuleCategory.MECHANIC);
-        add("scoreboard", "Scoreboard", "Customize the sidebar scoreboard.", ModuleCategory.HUD);
-        add("titles", "Titles", "Customize title and subtitle display.", ModuleCategory.HUD);
+        addImpl("potion_effects", "Potion Effects", "Display your currently active potion effects on the HUD.", ModuleCategory.HUD);
+        addImpl("direction_hud", "Direction HUD", "Display your cardinal direction on the HUD.", ModuleCategory.HUD);
+        addImpl("hit_color", "Hit Color", "Changes the color of the damage indicator.", ModuleCategory.MECHANIC);
+        addImpl("scoreboard", "Scoreboard", "Allows you to hide, move, or customize the Minecraft scoreboard.", ModuleCategory.HUD);
+        addImpl("titles", "Titles", "Adjust the Minecraft title and subtitle scale and location.", ModuleCategory.HUD);
         add("item_counter", "Item Counter", "Count selected items in inventory.", ModuleCategory.HUD);
         add("potion_counter", "Potion Counter", "Count healing potions in inventory.", ModuleCategory.HUD);
         add("ping", "Ping", "Display server connection latency.", ModuleCategory.HUD);

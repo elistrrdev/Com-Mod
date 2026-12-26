@@ -9,6 +9,7 @@ import dev.elistrr.com.render.ComGuiState;
 import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -28,6 +29,12 @@ public abstract class GuiIngameMixin {
     private static Field fShowDebug;
     private static Field fThirdPerson;
     private static Field fHealthHighlightTick;
+    private static Field fTitleText;
+    private static Field fSubtitleText;
+    private static Field fTitleTimer;
+    private static Field fTitleFadeIn;
+    private static Field fTitleStay;
+    private static Field fTitleFadeOut;
     private static Field fPlayer;
     private static Field fWorld;
     private static Field fRenderGlobal;
@@ -80,9 +87,30 @@ public abstract class GuiIngameMixin {
     private static Method mBflEnableAlpha;
     private static Method mBflDisableLight;
     private static Method mBflColor;
+    private static Method mBflBindTex;
     private static Method mPlaySound;
     private static Method mGetStackItem;
     private static Method mGetMaxUseDuration;
+    private static Method mGetActivePotions;
+    private static Method mPotId;
+    private static Method mPotDur;
+    private static Method mPotAmp;
+    private static Method mPotNameKey;
+    private static Method mPotIsBad;
+    private static Method mPotColor;
+    private static Method mI18nFormat;
+    private static Object[] arrPotions;
+    private static Method mObjScoreboard;
+    private static Method mObjDisplay;
+    private static Method mSbScores;
+    private static Method mSbPlayerTeam;
+    private static Method mScoreName;
+    private static Method mScoreVal;
+    private static Method mTeamFormat;
+    private static Method mGetHeldItem;
+    private static float lastPartialTicks = 0.0f;
+    private static int comSavedTitleTimer = 0;
+    private static boolean comTitleTimerSuppressed = false;
     private static Class<?> cGuiChat;
     private static Class<?> cGuiInventory;
     private static Class<?> cIMob;
@@ -126,6 +154,18 @@ public abstract class GuiIngameMixin {
         fMc.setAccessible(true);
         fHealthHighlightTick = ingame.getDeclaredField("F");
         fHealthHighlightTick.setAccessible(true);
+        fTitleText = ingame.getDeclaredField("x");
+        fTitleText.setAccessible(true);
+        fSubtitleText = ingame.getDeclaredField("y");
+        fSubtitleText.setAccessible(true);
+        fTitleTimer = ingame.getDeclaredField("z");
+        fTitleTimer.setAccessible(true);
+        fTitleFadeIn = ingame.getDeclaredField("A");
+        fTitleFadeIn.setAccessible(true);
+        fTitleStay = ingame.getDeclaredField("B");
+        fTitleStay.setAccessible(true);
+        fTitleFadeOut = ingame.getDeclaredField("C");
+        fTitleFadeOut.setAccessible(true);
         fDisplayW = mcClass.getField("d");
         fDisplayH = mcClass.getField("e");
         fGameSettings = mcClass.getField("t");
@@ -188,7 +228,32 @@ public abstract class GuiIngameMixin {
         mBflEnableAlpha = bflClass.getMethod("d");
         mBflDisableLight = bflClass.getMethod("f");
         mBflColor = bflClass.getMethod("c", float.class, float.class, float.class, float.class);
+        mBflBindTex = bflClass.getMethod("i", int.class);
         mPlaySound = entityClass.getMethod("a", String.class, float.class, float.class);
+        mGetActivePotions = livingClass.getMethod("bl");
+        Class<?> pfClass = Class.forName("pf");
+        Class<?> peClass = Class.forName("pe");
+        mPotId = pfClass.getMethod("a");
+        mPotDur = pfClass.getMethod("b");
+        mPotAmp = pfClass.getMethod("c");
+        mPotNameKey = peClass.getMethod("a");
+        mPotIsBad = peClass.getMethod("g");
+        mPotColor = peClass.getMethod("k");
+        arrPotions = (Object[]) peClass.getField("a").get(null);
+        mI18nFormat = Class.forName("bnq").getMethod("a", String.class, Object[].class);
+        Class<?> aukClass = Class.forName("auk");
+        Class<?> auoClass = Class.forName("auo");
+        Class<?> aumClass = Class.forName("aum");
+        Class<?> aulClass = Class.forName("aul");
+        Class<?> auqClass = Class.forName("auq");
+        mObjScoreboard = aukClass.getMethod("a");
+        mObjDisplay = aukClass.getMethod("d");
+        mSbScores = auoClass.getMethod("i", aukClass);
+        mSbPlayerTeam = auoClass.getMethod("h", String.class);
+        mScoreName = aumClass.getMethod("e");
+        mScoreVal = aumClass.getMethod("c");
+        mTeamFormat = aulClass.getMethod("a", auqClass, String.class);
+        mGetHeldItem = livingClass.getMethod("bA");
 
         ModuleSnapshots.itemIconDrawer = new ModuleSnapshots.ItemIconDrawer() {
             @Override
@@ -211,6 +276,8 @@ public abstract class GuiIngameMixin {
                     mBflEnableAlpha.invoke(null);
                     mBflEnableDepth.invoke(null);
                     mBflEnableBlend.invoke(null);
+                    mBflBindTex.invoke(null, Integer.valueOf(0));
+                    GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
                     mBflColor.invoke(null, Float.valueOf(1.0f), Float.valueOf(1.0f), Float.valueOf(1.0f), Float.valueOf(1.0f));
                     mEnableGuiLight.invoke(null);
                     if (showGlint) {
@@ -239,6 +306,42 @@ public abstract class GuiIngameMixin {
                     Object player = fPlayer.get(cachedMc);
                     if (player != null) {
                         mPlaySound.invoke(player, soundName, Float.valueOf(volume), Float.valueOf(1.0f));
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        };
+        ModuleSnapshots.liveCrosshairUpdater = new ModuleSnapshots.LiveCrosshairUpdater() {
+            @Override
+            public void update() {
+                if (cachedMc == null) return;
+                try {
+                    Object gs = fGameSettings.get(cachedMc);
+                    if (gs != null) {
+                        ModuleSnapshots.thirdPersonView = fThirdPerson.getInt(gs);
+                    }
+                    Object player = fPlayer.get(cachedMc);
+                    if (player != null) {
+                        ModuleSnapshots.swingProgress = ((Float) mGetSwing.invoke(player, Float.valueOf(lastPartialTicks))).floatValue();
+                        Object heldStack = mGetHeldItem.invoke(player);
+                        int useCount = ((Integer) mGetUseCount.invoke(player)).intValue();
+                        if (useCount > 0 && heldStack != null && cBow.isInstance(mGetStackItem.invoke(heldStack))) {
+                            int maxUse = ((Integer) mGetMaxUseDuration.invoke(heldStack)).intValue();
+                            ModuleSnapshots.bowPull = Math.max(0.0f, Math.min(1.0f, (maxUse - useCount) / 20.0f));
+                        } else {
+                            ModuleSnapshots.bowPull = 0.0f;
+                        }
+                    }
+                    Object mop = fObjectMouseOver.get(cachedMc);
+                    Object hitEnt = mop == null ? null : fEntityHit.get(mop);
+                    if (hitEnt == null) {
+                        ModuleSnapshots.targetKind = 0;
+                    } else if (cIMob.isInstance(hitEnt)) {
+                        ModuleSnapshots.targetKind = 2;
+                    } else if (cAnimal.isInstance(hitEnt) || cVillager.isInstance(hitEnt) || cPlayer.isInstance(hitEnt)) {
+                        ModuleSnapshots.targetKind = 1;
+                    } else {
+                        ModuleSnapshots.targetKind = 0;
                     }
                 } catch (Throwable ignored) {
                 }
@@ -336,7 +439,37 @@ public abstract class GuiIngameMixin {
             ModuleSnapshots.bowPull = 0.0f;
         }
 
+        lastPartialTicks = partialTicks;
         ModuleSnapshots.checkBreakAlerts();
+        ModuleSnapshots.ACTIVE_POTIONS.clear();
+        java.util.Collection<?> pots = (java.util.Collection<?>) mGetActivePotions.invoke(player);
+        if (pots != null) {
+            for (Object pf : pots) {
+                if (pf == null) continue;
+                int id = ((Integer) mPotId.invoke(pf)).intValue();
+                int dur = ((Integer) mPotDur.invoke(pf)).intValue();
+                int amp = ((Integer) mPotAmp.invoke(pf)).intValue();
+                if (id < 0 || id >= arrPotions.length || arrPotions[id] == null) continue;
+                Object pe = arrPotions[id];
+                ModuleSnapshots.PotionEntry entry = new ModuleSnapshots.PotionEntry();
+                entry.id = id;
+                entry.durationTicks = dur;
+                entry.amplifier = amp;
+                entry.permanent = dur > 30000;
+                Integer prevMax = ModuleSnapshots.POTION_MAX_DURATIONS.get(Integer.valueOf(id));
+                if (prevMax == null || dur > prevMax.intValue()) {
+                    ModuleSnapshots.POTION_MAX_DURATIONS.put(Integer.valueOf(id), Integer.valueOf(dur));
+                    entry.maxDurationTicks = dur;
+                } else {
+                    entry.maxDurationTicks = prevMax.intValue();
+                }
+                String key = String.valueOf(mPotNameKey.invoke(pe));
+                entry.name = String.valueOf(mI18nFormat.invoke(null, key, new Object[0]));
+                entry.isBad = Boolean.TRUE.equals(mPotIsBad.invoke(pe));
+                entry.liquidColor = ((Integer) mPotColor.invoke(pe)).intValue();
+                ModuleSnapshots.ACTIVE_POTIONS.add(entry);
+            }
+        }
     }
 
     private static void fillSlot(ModuleSnapshots.ItemSlot out, Object stack) throws Exception {
@@ -382,8 +515,82 @@ public abstract class GuiIngameMixin {
         }
     }
 
+    @Inject(method = "a(Lauk;Lavr;)V", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comCaptureScoreboard(@Coerce Object objective, @Coerce Object scaledRes, CallbackInfo ci) {
+        try {
+            ensureReflect();
+            ModuleSnapshots.SCOREBOARD_LINES.clear();
+            if (objective != null) {
+                ModuleSnapshots.scoreboardTitle = String.valueOf(mObjDisplay.invoke(objective));
+                Object sb = mObjScoreboard.invoke(objective);
+                java.util.Collection<?> scores = (java.util.Collection<?>) mSbScores.invoke(sb, objective);
+                if (scores != null) {
+                    java.util.List<Object> list = new java.util.ArrayList<Object>(scores);
+                    for (int i = list.size() - 1; i >= 0 && ModuleSnapshots.SCOREBOARD_LINES.size() < 15; i--) {
+                        Object sc = list.get(i);
+                        String pName = String.valueOf(mScoreName.invoke(sc));
+                        if (pName.startsWith("#")) continue;
+                        Object team = mSbPlayerTeam.invoke(sb, pName);
+                        String formatted = String.valueOf(mTeamFormat.invoke(null, team, pName));
+                        ModuleSnapshots.ScoreboardLine ln = new ModuleSnapshots.ScoreboardLine();
+                        ln.text = formatted;
+                        ln.score = ((Integer) mScoreVal.invoke(sc)).intValue();
+                        ModuleSnapshots.SCOREBOARD_LINES.add(ln);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        if (ComRuntime.isModuleEnabled("scoreboard")) {
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "a(F)V", at = @At("HEAD"), remap = false)
+    private void comCaptureTitlesHead(float partialTicks, CallbackInfo ci) {
+        if (!ComRuntime.isModuleEnabled("titles")) {
+            return;
+        }
+        try {
+            ensureReflect();
+            int timer = fTitleTimer.getInt(this);
+            if (timer > 0) {
+                int fadeIn = fTitleFadeIn.getInt(this);
+                int stay = fTitleStay.getInt(this);
+                int fadeOut = fTitleFadeOut.getInt(this);
+                float t = timer - partialTicks;
+                float alpha = 1.0f;
+                if (timer > fadeOut + stay) {
+                    alpha = 1.0f - (t - (fadeOut + stay)) / Math.max(1.0f, fadeIn);
+                } else if (timer <= fadeOut) {
+                    alpha = t / Math.max(1.0f, fadeOut);
+                }
+                ModuleSnapshots.activeTitleAlpha = Math.max(0.0f, Math.min(1.0f, alpha));
+                ModuleSnapshots.activeTitle = String.valueOf(fTitleText.get(this));
+                ModuleSnapshots.activeSubtitle = String.valueOf(fSubtitleText.get(this));
+                comSavedTitleTimer = timer;
+                comTitleTimerSuppressed = true;
+                fTitleTimer.setInt(this, 0);
+            } else {
+                ModuleSnapshots.activeTitleAlpha = 0.0f;
+                ModuleSnapshots.activeTitle = "";
+                ModuleSnapshots.activeSubtitle = "";
+                comTitleTimerSuppressed = false;
+            }
+        } catch (Throwable ignored) {
+            comTitleTimerSuppressed = false;
+        }
+    }
+
     @Inject(method = "a(F)V", at = @At("RETURN"), remap = false)
     private void comRenderHud(float partialTicks, CallbackInfo ci) {
+        if (comTitleTimerSuppressed) {
+            comTitleTimerSuppressed = false;
+            try {
+                fTitleTimer.setInt(this, comSavedTitleTimer);
+            } catch (Throwable ignored) {
+            }
+        }
         if (ComGuiState.isAnyOpen()) {
             return;
         }
@@ -392,6 +599,9 @@ public abstract class GuiIngameMixin {
             Object mc = fMc.get(this);
             if (mc == null) {
                 return;
+            }
+            if (ComRuntime.isModuleEnabled("titles")) {
+                ModuleSnapshots.activeTitleAlpha = Math.max(0.0f, ModuleSnapshots.activeTitleAlpha);
             }
             populateSnapshots(mc, partialTicks);
             Object gs = fGameSettings.get(mc);

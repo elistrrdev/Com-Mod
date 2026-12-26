@@ -43,10 +43,17 @@ public abstract class MinecraftMixin {
     private static Field fKeyRight;
     private static Field fKeyJump;
     private static Field fKeyAttack;
+    private static Field fKeyPlayerList;
+    private static Field fThirdPerson;
+    private static Field fSmoothCam;
+    private static Field fObjectMouseOver;
+    private static Field fMopType;
+    private static Object valMopBlock;
     private static Field fKeyCode;
     private static Field fKeyPressed;
     private static Field fIsSwingInProgress;
     private static Field fSwingProgressInt;
+    private static boolean comAttackWasDown = false;
     private static Method mSetKeyBindState;
     private static Method mDisplayGui;
     private static Method mResize;
@@ -88,6 +95,14 @@ public abstract class MinecraftMixin {
         fKeyRight = gsClass.getField("ab");
         fKeyJump = gsClass.getField("ac");
         fKeyAttack = gsClass.getField("ai");
+        fKeyPlayerList = gsClass.getField("al");
+        fThirdPerson = gsClass.getField("aB");
+        fSmoothCam = gsClass.getField("aG");
+        Class<?> mopClass = Class.forName("auh");
+        Class<?> mopTypeClass = Class.forName("auh$a");
+        fObjectMouseOver = mcClass.getField("s");
+        fMopType = mopClass.getField("a");
+        valMopBlock = mopTypeClass.getField("b").get(null);
         fKeyCode = kbClass.getDeclaredField("g");
         fKeyCode.setAccessible(true);
         fKeyPressed = kbClass.getDeclaredField("h");
@@ -232,6 +247,13 @@ public abstract class MinecraftMixin {
                 boolean fwdDown = isKeyBindDown(fKeyForward.get(gs));
                 ToggleSprintSneakController.updateKeys(inWorldNoGui, guiOpen, sprintDown, sneakDown, fwdDown);
 
+                ModuleSnapshots.thirdPersonView = fThirdPerson.getInt(gs);
+                ModuleSnapshots.tabListOpen = isKeyBindDown(fKeyPlayerList.get(gs));
+                boolean nextSmoothCam = ZoomController.applySmoothCameraState(fSmoothCam.getBoolean(gs));
+                if (nextSmoothCam != fSmoothCam.getBoolean(gs)) {
+                    fSmoothCam.setBoolean(gs, nextSmoothCam);
+                }
+
                 ModuleSnapshots.keyW = fwdDown;
                 ModuleSnapshots.keyA = isKeyBindDown(fKeyLeft.get(gs));
                 ModuleSnapshots.keyS = isKeyBindDown(fKeyBack.get(gs));
@@ -246,22 +268,32 @@ public abstract class MinecraftMixin {
                 ModuleSnapshots.updateMouseTracker(Mouse.getDX(), Mouse.getDY(), guiOpen);
                 ModuleSnapshots.updateKeyFades();
                 ModuleSnapshots.checkCopyCoordsKey(inWorldNoGui);
+                ModuleSnapshots.checkScoreboardToggleKey(inWorldNoGui);
 
-                if (inWorldNoGui && (Visuals17State.useItemWhileDigging() || Visuals17State.alwaysSwing())) {
+                boolean attackDown = isKeyBindDown(fKeyAttack.get(gs));
+                if (inWorldNoGui && attackDown && (Visuals17State.useItemWhileDigging() || Visuals17State.alwaysSwing())) {
                     Object player = fPlayer.get(this);
-                    if (player != null && isKeyBindDown(fKeyAttack.get(gs)) && Boolean.TRUE.equals(mIsUsingItem.invoke(player))) {
-                        if (Visuals17State.alwaysSwing()) {
-                            mSwingItem.invoke(player);
-                        } else {
-                            boolean swinging = fIsSwingInProgress.getBoolean(player);
-                            int swingInt = fSwingProgressInt.getInt(player);
-                            if (!swinging || swingInt >= 3 || swingInt < 0) {
+                    if (player != null && Boolean.TRUE.equals(mIsUsingItem.invoke(player))) {
+                        Object mop = fObjectMouseOver.get(this);
+                        boolean lookingAtBlock = mop != null && fMopType.get(mop) == valMopBlock;
+                        if (Visuals17State.useItemWhileDigging()) {
+                            if (!comAttackWasDown) {
                                 fIsSwingInProgress.setBoolean(player, true);
                                 fSwingProgressInt.setInt(player, -1);
+                            } else if (lookingAtBlock) {
+                                boolean swinging = fIsSwingInProgress.getBoolean(player);
+                                int swingInt = fSwingProgressInt.getInt(player);
+                                if (!swinging || swingInt >= 3 || swingInt < 0) {
+                                    fIsSwingInProgress.setBoolean(player, true);
+                                    fSwingProgressInt.setInt(player, -1);
+                                }
                             }
+                        } else if (Visuals17State.alwaysSwing()) {
+                            mSwingItem.invoke(player);
                         }
                     }
                 }
+                comAttackWasDown = attackDown;
             }
 
             String keyName = ComRuntime.getProfiles().getActiveProfile().settings.keyModMenu;

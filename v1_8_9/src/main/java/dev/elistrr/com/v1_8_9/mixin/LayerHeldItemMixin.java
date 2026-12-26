@@ -1,11 +1,13 @@
 package dev.elistrr.com.v1_8_9.mixin;
 
+import dev.elistrr.com.module.runtime.HitColorState;
 import dev.elistrr.com.module.runtime.Visuals17State;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.lang.reflect.Method;
 
@@ -60,6 +62,13 @@ public abstract class LayerHeldItemMixin {
                 mRotate.invoke(null, Float.valueOf(-60.0f), Float.valueOf(0.0f), Float.valueOf(0.0f), Float.valueOf(1.0f));
             }
         } catch (Throwable ignored) {
+        }
+    }
+
+    @Inject(method = "b()Z", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comHeldItemHitTint(CallbackInfoReturnable<Boolean> cir) {
+        if (HitColorState.shouldColorHeldItem()) {
+            cir.setReturnValue(Boolean.TRUE);
         }
     }
 }

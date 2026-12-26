@@ -37,6 +37,32 @@ public class HudLayoutManager {
         elements.add(new HudElement("action_bar", "Action Bar", new String[]{"Action Bar"}, 0.40f, 0.80f, 82.0f, 14.0f));
     }
 
+    public void loadPositionsFromProfile() {
+        java.util.Map<String, dev.elistrr.com.config.ProfileData.HudPos> saved = ComRuntime.getProfiles().getActiveProfile().hudPositions;
+        if (saved == null) {
+            return;
+        }
+        for (HudElement el : elements) {
+            dev.elistrr.com.config.ProfileData.HudPos pos = saved.get(el.getModuleId());
+            if (pos != null) {
+                el.setNormalizedPos(pos.nx, pos.ny);
+                el.setScale(pos.scale);
+                el.clearRenderedBounds();
+            }
+        }
+    }
+
+    public void savePositionsToProfile() {
+        dev.elistrr.com.config.ProfileData prof = ComRuntime.getProfiles().getActiveProfile();
+        if (prof.hudPositions == null) {
+            prof.hudPositions = new java.util.LinkedHashMap<String, dev.elistrr.com.config.ProfileData.HudPos>();
+        }
+        for (HudElement el : elements) {
+            prof.hudPositions.put(el.getModuleId(), new dev.elistrr.com.config.ProfileData.HudPos(el.getNx(), el.getNy(), el.getScale()));
+        }
+        ComRuntime.getProfiles().saveDefaultStore();
+    }
+
     public List<HudElement> getAll() {
         return Collections.unmodifiableList(elements);
     }
@@ -48,6 +74,9 @@ public class HudLayoutManager {
                 continue;
             }
             if ("toggle_sneak_sprint".equals(el.getModuleId()) && !ComRuntime.getModuleConfigs().toggleSprintSneak.hudEnabled) {
+                continue;
+            }
+            if ("titles".equals(el.getModuleId()) && !ComRuntime.getModuleConfigs().titles.showInHudEditor) {
                 continue;
             }
             visible.add(el);
@@ -70,8 +99,8 @@ public class HudLayoutManager {
 
     public void moveWithSnap(HudElement target, float rawX, float rawY, int scaledW, int scaledH) {
         clearSnapLines();
-        float w = target.getWidth();
-        float h = target.getHeight();
+        float w = target.getRenderW();
+        float h = target.getRenderH();
         float outX = rawX;
         float outY = rawY;
 

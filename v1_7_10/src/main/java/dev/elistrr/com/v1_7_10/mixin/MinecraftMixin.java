@@ -42,6 +42,9 @@ public abstract class MinecraftMixin {
     private static Field fKeyBack;
     private static Field fKeyRight;
     private static Field fKeyJump;
+    private static Field fKeyPlayerList;
+    private static Field fThirdPerson;
+    private static Field fSmoothCam;
     private static Field fKeyCode;
     private static Field fKeyPressed;
     private static Method mSetKeyBindState;
@@ -80,6 +83,9 @@ public abstract class MinecraftMixin {
         fKeyBack = gsClass.getField("W");
         fKeyRight = gsClass.getField("X");
         fKeyJump = gsClass.getField("Y");
+        fKeyPlayerList = gsClass.getField("ah");
+        fThirdPerson = gsClass.getField("aw");
+        fSmoothCam = gsClass.getField("aB");
         fKeyCode = kbClass.getDeclaredField("g");
         fKeyCode.setAccessible(true);
         fKeyPressed = kbClass.getDeclaredField("h");
@@ -224,6 +230,13 @@ public abstract class MinecraftMixin {
                 boolean fwdDown = isKeyBindDown(fKeyForward.get(gs));
                 ToggleSprintSneakController.updateKeys(inWorldNoGui, guiOpen, sprintDown, sneakDown, fwdDown);
 
+                ModuleSnapshots.thirdPersonView = fThirdPerson.getInt(gs);
+                ModuleSnapshots.tabListOpen = isKeyBindDown(fKeyPlayerList.get(gs));
+                boolean nextSmoothCam = ZoomController.applySmoothCameraState(fSmoothCam.getBoolean(gs));
+                if (nextSmoothCam != fSmoothCam.getBoolean(gs)) {
+                    fSmoothCam.setBoolean(gs, nextSmoothCam);
+                }
+
                 ModuleSnapshots.keyW = fwdDown;
                 ModuleSnapshots.keyA = isKeyBindDown(fKeyLeft.get(gs));
                 ModuleSnapshots.keyS = isKeyBindDown(fKeyBack.get(gs));
@@ -238,6 +251,7 @@ public abstract class MinecraftMixin {
                 ModuleSnapshots.updateMouseTracker(Mouse.getDX(), Mouse.getDY(), guiOpen);
                 ModuleSnapshots.updateKeyFades();
                 ModuleSnapshots.checkCopyCoordsKey(inWorldNoGui);
+                ModuleSnapshots.checkScoreboardToggleKey(inWorldNoGui);
             }
 
             String keyName = ComRuntime.getProfiles().getActiveProfile().settings.keyModMenu;

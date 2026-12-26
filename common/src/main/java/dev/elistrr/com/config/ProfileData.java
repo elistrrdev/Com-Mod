@@ -10,6 +10,22 @@ public class ProfileData {
     public boolean compactView = false;
     public List<String> favorites = new ArrayList<String>();
     public Map<String, Boolean> moduleEnabled = new LinkedHashMap<String, Boolean>();
+    public Map<String, HudPos> hudPositions = new LinkedHashMap<String, HudPos>();
     public ComSettings settings = new ComSettings();
     public ModuleConfigs moduleConfigs = new ModuleConfigs();
+
+    public static class HudPos {
+        public float nx;
+        public float ny;
+        public float scale = 1.0f;
+
+        public HudPos() {
+        }
+
+        public HudPos(float nx, float ny, float scale) {
+            this.nx = nx;
+            this.ny = ny;
+            this.scale = scale;
+        }
+    }
 }

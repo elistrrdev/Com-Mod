@@ -8,6 +8,7 @@ public final class ToggleSprintSneakController {
     private static boolean sprintToggled = false;
     private static boolean sneakToggled = false;
     private static boolean flyBoostToggled = false;
+    private static boolean stateLoaded = false;
 
     private static boolean sprintKeyWasDown = false;
     private static boolean sneakKeyWasDown = false;
@@ -37,6 +38,22 @@ public final class ToggleSprintSneakController {
         return lastFlyBoostActive;
     }
 
+    public static void loadFromProfile() {
+        ModuleConfigs.ToggleSprintSneakConfig cfg = ComRuntime.getModuleConfigs().toggleSprintSneak;
+        sprintToggled = cfg.toggleSprint && cfg.savedSprintToggled;
+        sneakToggled = cfg.toggleSneak && cfg.savedSneakToggled;
+        flyBoostToggled = cfg.toggleFlyBoost && cfg.savedFlyBoostToggled;
+        stateLoaded = true;
+    }
+
+    private static void saveStateToProfile() {
+        ModuleConfigs.ToggleSprintSneakConfig cfg = ComRuntime.getModuleConfigs().toggleSprintSneak;
+        cfg.savedSprintToggled = sprintToggled;
+        cfg.savedSneakToggled = sneakToggled;
+        cfg.savedFlyBoostToggled = flyBoostToggled;
+        ComRuntime.getProfiles().saveDefaultStore();
+    }
+
     public static void updateKeys(
         boolean inWorldNoGui,
         boolean guiOpen,
@@ -44,11 +61,15 @@ public final class ToggleSprintSneakController {
         boolean vanillaSneakDown,
         boolean forwardDown
     ) {
+        if (!stateLoaded) {
+            loadFromProfile();
+        }
         if (!ComRuntime.isModuleEnabled("toggle_sneak_sprint")) {
             if (sprintToggled || sneakToggled || flyBoostToggled) {
                 sprintToggled = false;
                 sneakToggled = false;
                 flyBoostToggled = false;
+                saveStateToProfile();
                 ComDebug.log("toggle_sprint_sneak disabled -> reset states");
             }
             sprintKeyWasDown = false;
@@ -70,47 +91,62 @@ public final class ToggleSprintSneakController {
             ? ZoomController.isKeyDownByName(cfg.flyBoostKey)
             : sprintKeyDown;
 
+        boolean stateChanged = false;
         if (cfg.alwaysSprint) {
             sprintToggled = true;
         } else if (cfg.toggleSprint && inWorldNoGui) {
             if (sprintKeyDown && !sprintKeyWasDown) {
                 sprintToggled = !sprintToggled;
+                stateChanged = true;
                 ComDebug.log("toggle_sprint -> " + sprintToggled);
             }
             if (cfg.doubleTap && forwardDown && !forwardWasDown) {
                 long now = System.currentTimeMillis();
                 if (now - lastForwardTapMs <= 280L) {
-                    sprintToggled = true;
+                    if (!sprintToggled) {
+                        sprintToggled = true;
+                        stateChanged = true;
+                    }
                     lastForwardTapMs = 0L;
                     ComDebug.log("toggle_sprint double_tap -> true");
                 } else {
                     lastForwardTapMs = now;
                 }
             }
-        } else if (!cfg.toggleSprint) {
+        } else if (!cfg.toggleSprint && sprintToggled) {
             sprintToggled = false;
+            stateChanged = true;
         }
 
         if (cfg.toggleSneak) {
             if (inWorldNoGui && sneakKeyDown && !sneakKeyWasDown) {
                 sneakToggled = !sneakToggled;
+                stateChanged = true;
                 ComDebug.log("toggle_sneak -> " + sneakToggled);
             }
             if (guiOpen && !cfg.toggleSneakInContainer && sneakToggled) {
                 sneakToggled = false;
+                stateChanged = true;
                 ComDebug.log("toggle_sneak cleared on container open");
             }
-        } else {
+        } else if (sneakToggled) {
             sneakToggled = false;
+            stateChanged = true;
         }
 
         if (cfg.flyBoost && cfg.toggleFlyBoost && inWorldNoGui) {
             if (flyKeyDown && !flyBoostKeyWasDown) {
                 flyBoostToggled = !flyBoostToggled;
+                stateChanged = true;
                 ComDebug.log("toggle_fly_boost -> " + flyBoostToggled);
             }
-        } else if (!cfg.toggleFlyBoost) {
+        } else if (!cfg.toggleFlyBoost && flyBoostToggled) {
             flyBoostToggled = false;
+            stateChanged = true;
+        }
+
+        if (stateChanged) {
+            saveStateToProfile();
         }
 
         sprintKeyWasDown = sprintKeyDown;

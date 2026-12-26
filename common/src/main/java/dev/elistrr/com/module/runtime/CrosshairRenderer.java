@@ -29,6 +29,9 @@ public final class CrosshairRenderer {
         if (!ComRuntime.isModuleEnabled("crosshair")) {
             return;
         }
+        if (ModuleSnapshots.liveCrosshairUpdater != null) {
+            ModuleSnapshots.liveCrosshairUpdater.update();
+        }
         ModuleConfigs.CrosshairConfig cfg = ComRuntime.getModuleConfigs().crosshair;
         if (ModuleSnapshots.thirdPersonView > 0 && !cfg.showInThirdPerson) {
             return;
@@ -73,7 +76,7 @@ public final class CrosshairRenderer {
         float dynGap = 0.0f;
         if (liveDynamics) {
             if (st.dynamicBow && ModuleSnapshots.bowPull > 0.0f) {
-                dynGap += (1.0f - ModuleSnapshots.bowPull) * 6.0f;
+                dynGap += (1.0f - ModuleSnapshots.bowPull) * 8.0f;
             }
             if (st.dynamicAttack && ModuleSnapshots.swingProgress > 0.0f) {
                 dynGap += (float) Math.sin(ModuleSnapshots.swingProgress * Math.PI) * 3.5f;
@@ -91,9 +94,11 @@ public final class CrosshairRenderer {
 
         try {
             if (st.tab == 1) {
-                renderPreset(st.presetIndex, cx, cy, sc, mainColor, st.outline, st.outlineThickness * sc, HudRenderer.parseArgb(st.outlineColor, 0xFF000000));
+                float dynScale = sc * (1.0f + dynGap * 0.08f);
+                renderPreset(st.presetIndex, cx, cy, dynScale, mainColor, st.outline, st.outlineThickness * sc, HudRenderer.parseArgb(st.outlineColor, 0xFF000000));
             } else if (st.tab == 2) {
-                renderCustomGrid(st.customGrid, cx, cy, sc, mainColor, st.outline, st.outlineThickness * sc, HudRenderer.parseArgb(st.outlineColor, 0xFF000000));
+                float dynScale = sc * (1.0f + dynGap * 0.08f);
+                renderCustomGrid(st.customGrid, cx, cy, dynScale, mainColor, st.outline, st.outlineThickness * sc, HudRenderer.parseArgb(st.outlineColor, 0xFF000000));
             } else {
                 renderSimple(st, cx, cy, sc, dynGap, mainColor);
             }

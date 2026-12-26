@@ -39,6 +39,7 @@ public final class ComGuiState {
     }
 
     public static void setView(View nextView) {
+        ComColorPicker.close();
         if (view == View.MODULE_SETTINGS && nextView != View.MODULE_SETTINGS) {
             dev.elistrr.com.ComRuntime.getModuleConfigs().collapseAllExpanded();
         }
@@ -54,6 +55,7 @@ public final class ComGuiState {
     }
 
     public static void openModuleSettings(String moduleId) {
+        ComColorPicker.close();
         dev.elistrr.com.ComRuntime.getModuleConfigs().collapseAllExpanded();
         selectedModuleId = moduleId;
         view = View.MODULE_SETTINGS;
@@ -78,6 +80,7 @@ public final class ComGuiState {
     }
 
     public static void close() {
+        ComColorPicker.close();
         dev.elistrr.com.ComRuntime.getModuleConfigs().collapseAllExpanded();
         activeScreen = null;
         view = View.NONE;

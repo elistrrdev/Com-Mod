@@ -4,6 +4,7 @@ import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
+import org.lwjgl.opengl.GL14;
 
 import javax.imageio.ImageIO;
 import java.awt.BasicStroke;
@@ -46,6 +47,11 @@ public final class ComGL {
     private static int iconCoordsTex = -1;
     private static int iconDayCounterTex = -1;
     private static int iconCrosshairTex = -1;
+    private static int iconPotionTex = -1;
+    private static int iconDirectionTex = -1;
+    private static int iconHitColorTex = -1;
+    private static int iconScoreboardTex = -1;
+    private static int iconTitlesTex = -1;
 
     private ComGL() {
     }
@@ -100,7 +106,11 @@ public final class ComGL {
         GL11.glDisable(GL11.GL_CULL_FACE);
         GL11.glDisable(GL11.GL_ALPHA_TEST);
         GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        try {
+            GL14.glBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        } catch (Throwable ignored) {
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        }
         GL11.glShadeModel(GL11.GL_SMOOTH);
         GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_MODE, GL11.GL_MODULATE);
     }
@@ -767,7 +777,144 @@ public final class ComGL {
             drawIconTex(iconCrosshairTex, cx, cy, size, argb);
             return;
         }
+        if ("potion_effects".equals(moduleId)) {
+            if (iconPotionTex <= 0) {
+                iconPotionTex = bakePotionTexture();
+            }
+            drawIconTex(iconPotionTex, cx, cy, size, argb);
+            return;
+        }
+        if ("direction_hud".equals(moduleId)) {
+            if (iconDirectionTex <= 0) {
+                iconDirectionTex = bakeDirectionTexture();
+            }
+            drawIconTex(iconDirectionTex, cx, cy, size, argb);
+            return;
+        }
+        if ("hit_color".equals(moduleId)) {
+            if (iconHitColorTex <= 0) {
+                iconHitColorTex = bakeHitColorTexture();
+            }
+            drawIconTex(iconHitColorTex, cx, cy, size, argb);
+            return;
+        }
+        if ("scoreboard".equals(moduleId)) {
+            if (iconScoreboardTex <= 0) {
+                iconScoreboardTex = bakeScoreboardTexture();
+            }
+            drawIconTex(iconScoreboardTex, cx, cy, size, argb);
+            return;
+        }
+        if ("titles".equals(moduleId)) {
+            if (iconTitlesTex <= 0) {
+                iconTitlesTex = bakeTitlesTexture();
+            }
+            drawIconTex(iconTitlesTex, cx, cy, size, argb);
+            return;
+        }
         drawModuleBadgeIcon(cx, cy, size * 0.42f, argb);
+    }
+
+    private static int bakePotionTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(5.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawRoundRect(37, 14, 22, 10, 4, 4);
+        Path2D.Double flask = new Path2D.Double();
+        flask.moveTo(41, 24);
+        flask.lineTo(41, 40);
+        flask.lineTo(22, 70);
+        flask.quadTo(18, 80, 29, 80);
+        flask.lineTo(67, 80);
+        flask.quadTo(78, 80, 74, 70);
+        flask.lineTo(55, 40);
+        flask.lineTo(55, 24);
+        g.draw(flask);
+        Path2D.Double liq = new Path2D.Double();
+        liq.moveTo(30, 58);
+        liq.lineTo(66, 58);
+        liq.lineTo(73, 72);
+        liq.quadTo(75, 78, 67, 78);
+        liq.lineTo(29, 78);
+        liq.quadTo(21, 78, 23, 72);
+        liq.closePath();
+        g.fill(liq);
+        g.fill(new Ellipse2D.Double(46, 36, 8, 8));
+        g.fill(new Ellipse2D.Double(37, 46, 6, 6));
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeDirectionTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(5.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(new Ellipse2D.Double(14, 14, 68, 68));
+        Path2D.Double n = new Path2D.Double();
+        n.moveTo(48, 24);
+        n.lineTo(57, 48);
+        n.lineTo(39, 48);
+        n.closePath();
+        g.fill(n);
+        Path2D.Double so = new Path2D.Double();
+        so.moveTo(48, 72);
+        so.lineTo(57, 48);
+        so.lineTo(39, 48);
+        so.closePath();
+        g.setStroke(new BasicStroke(4.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(so);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeHitColorTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        Path2D.Double star = new Path2D.Double();
+        int spikes = 8;
+        for (int i = 0; i < spikes * 2; i++) {
+            double ang = i * Math.PI / spikes - Math.PI * 0.5;
+            double rad = (i % 2 == 0) ? 36.0 : 17.0;
+            double px = 48.0 + Math.cos(ang) * rad;
+            double py = 48.0 + Math.sin(ang) * rad;
+            if (i == 0) star.moveTo(px, py);
+            else star.lineTo(px, py);
+        }
+        star.closePath();
+        g.fill(star);
+        g.setComposite(java.awt.AlphaComposite.Clear);
+        g.fill(new Ellipse2D.Double(39, 39, 18, 18));
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeScoreboardTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(5.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawRoundRect(16, 16, 64, 64, 10, 10);
+        g.fillRoundRect(26, 28, 44, 7, 3, 3);
+        g.fillRoundRect(26, 44, 28, 6, 3, 3);
+        g.fillRoundRect(62, 44, 8, 6, 2, 2);
+        g.fillRoundRect(26, 58, 22, 6, 3, 3);
+        g.fillRoundRect(62, 58, 8, 6, 2, 2);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeTitlesTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.fillRoundRect(18, 22, 60, 12, 5, 5);
+        g.fillRoundRect(42, 22, 12, 54, 5, 5);
+        g.fillRoundRect(26, 70, 44, 7, 3, 3);
+        g.dispose();
+        return uploadRgbaImage(img, true);
     }
 
     private static int bake17VisualsTexture() {

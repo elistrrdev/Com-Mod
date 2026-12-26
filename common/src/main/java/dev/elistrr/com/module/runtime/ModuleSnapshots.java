@@ -7,6 +7,8 @@ import org.lwjgl.input.Keyboard;
 
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
+import java.util.ArrayList;
+import java.util.List;
 
 public final class ModuleSnapshots {
     public interface ItemIconDrawer {
@@ -15,6 +17,26 @@ public final class ModuleSnapshots {
 
     public interface SoundPlayer {
         void play(String soundName, float volume);
+    }
+
+    public interface LiveCrosshairUpdater {
+        void update();
+    }
+
+    public static final class PotionEntry {
+        public int id;
+        public String name = "";
+        public int amplifier;
+        public int durationTicks;
+        public int maxDurationTicks;
+        public int liquidColor = 0xFFFFFFFF;
+        public boolean isBad;
+        public boolean permanent;
+    }
+
+    public static final class ScoreboardLine {
+        public String text = "";
+        public int score;
     }
 
     public static final class ItemSlot {
@@ -82,6 +104,21 @@ public final class ModuleSnapshots {
 
     public static ItemIconDrawer itemIconDrawer = null;
     public static SoundPlayer soundPlayer = null;
+    public static LiveCrosshairUpdater liveCrosshairUpdater = null;
+
+    public static final List<PotionEntry> ACTIVE_POTIONS = new ArrayList<PotionEntry>();
+    public static final java.util.Map<Integer, Integer> POTION_MAX_DURATIONS = new java.util.HashMap<Integer, Integer>();
+    public static final List<ScoreboardLine> SCOREBOARD_LINES = new ArrayList<ScoreboardLine>();
+    public static String scoreboardTitle = "";
+    public static boolean scoreboardHiddenByKey = false;
+    private static boolean scoreboardToggleWasDown = false;
+    public static long scoreboardNoticeUntilMs = 0L;
+    public static String scoreboardNoticeText = "";
+
+    public static String activeTitle = "";
+    public static String activeSubtitle = "";
+    public static float activeTitleAlpha = 0.0f;
+    public static boolean tabListOpen = false;
 
     private static boolean copyKeyWasDown = false;
     private static final boolean[] lowAlertSent = new boolean[5];
@@ -193,6 +230,30 @@ public final class ModuleSnapshots {
             }
         }
         copyKeyWasDown = down;
+    }
+
+    public static void checkScoreboardToggleKey(boolean inWorldNoGui) {
+        if (!ComRuntime.isModuleEnabled("scoreboard")) {
+            scoreboardToggleWasDown = false;
+            return;
+        }
+        ModuleConfigs.ScoreboardConfig cfg = ComRuntime.getModuleConfigs().scoreboard;
+        String keyName = cfg.toggleKey;
+        if (keyName == null || keyName.trim().isEmpty() || "NONE".equalsIgnoreCase(keyName.trim())) {
+            scoreboardToggleWasDown = false;
+            return;
+        }
+        int code = Keyboard.getKeyIndex(keyName.trim().toUpperCase());
+        boolean down = inWorldNoGui && code > 0 && Keyboard.isKeyDown(code);
+        if (down && !scoreboardToggleWasDown) {
+            scoreboardHiddenByKey = !scoreboardHiddenByKey;
+            ComDebug.log("scoreboard toggle key -> hidden=" + scoreboardHiddenByKey);
+            if (cfg.displayToggleMessage) {
+                scoreboardNoticeText = scoreboardHiddenByKey ? "Scoreboard Hidden" : "Scoreboard Shown";
+                scoreboardNoticeUntilMs = System.currentTimeMillis() + 1800L;
+            }
+        }
+        scoreboardToggleWasDown = down;
     }
 
     public static void checkBreakAlerts() {
