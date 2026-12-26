@@ -914,10 +914,10 @@ public final class ComSettingsRenderer {
             ));
             r.add(SettingRow.togglePair(
                 "Reduced Debug Info Warning", new BoolGetter() { public boolean get() { return s.reducedDebugInfoWarning; } }, new BoolSetter() { public void set(boolean v) { s.reducedDebugInfoWarning = v; } },
-                "Full Bright Lighting Warning", new BoolGetter() { public boolean get() { return s.fullBrightLightingWarning; } }, new BoolSetter() { public void set(boolean v) { s.fullBrightLightingWarning = v; } }
+                "Fullbright Warning", new BoolGetter() { public boolean get() { return s.fullBrightLightingWarning; } }, new BoolSetter() { public void set(boolean v) { s.fullBrightLightingWarning = v; } }
             ));
             r.add(SettingRow.toggleSingle(
-                "Lighting Mod Auto-Disable Notice", new BoolGetter() { public boolean get() { return s.lightingModAutoDisableNotice; } }, new BoolSetter() { public void set(boolean v) { s.lightingModAutoDisableNotice = v; } }
+                "Fullbright Mod Auto-Disable Notice", new BoolGetter() { public boolean get() { return s.lightingModAutoDisableNotice; } }, new BoolSetter() { public void set(boolean v) { s.lightingModAutoDisableNotice = v; } }
             ));
 
             r.add(SettingRow.section("RESOURCE PACK OPTIONS"));

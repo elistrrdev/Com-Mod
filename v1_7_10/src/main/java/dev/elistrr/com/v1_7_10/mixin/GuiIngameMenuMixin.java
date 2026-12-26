@@ -106,8 +106,23 @@ public abstract class GuiIngameMenuMixin {
             Object mc = fMc.get(this);
             List<?> buttons = (List<?>) fButtons.get(this);
             if (buttons != null) {
+                boolean armed = dev.elistrr.com.module.runtime.ComNotifications.isSmartDisconnectArmed();
                 for (Object btn : buttons) {
                     mDrawButton.invoke(btn, mc, mouseX, mouseY);
+                    if (armed && fBtnId.getInt(btn) == 1) {
+                        Class<?> bcb = Class.forName("bcb");
+                        int bx = bcb.getField("h").getInt(btn);
+                        int by = bcb.getField("i").getInt(btn);
+                        int bw = bcb.getField("f").getInt(btn);
+                        int bh = bcb.getField("g").getInt(btn);
+                        dev.elistrr.com.render.ComGL.beginOverlay(sw, sh);
+                        try {
+                            dev.elistrr.com.render.ComGL.drawRect(bx, by, bw, bh, 0x88CC2233);
+                            dev.elistrr.com.render.ComGL.drawRoundedOutline(bx, by, bw, bh, 0.0f, 1.0f, 0xFFFF4455);
+                        } finally {
+                            dev.elistrr.com.render.ComGL.endOverlay();
+                        }
+                    }
                 }
             }
             ci.cancel();

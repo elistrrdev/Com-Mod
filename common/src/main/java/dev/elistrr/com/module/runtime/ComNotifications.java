@@ -53,18 +53,28 @@ public final class ComNotifications {
         show(name, enabled ? "Enabled" : "Disabled", enabled ? 0xFF39C16C : 0xFFCF3A55, 2200L);
     }
 
+    public static boolean isSmartDisconnectArmed() {
+        if (lastDisconnectClickMs == 0L) {
+            return false;
+        }
+        if (System.currentTimeMillis() - lastDisconnectClickMs <= 3000L) {
+            return true;
+        }
+        lastDisconnectClickMs = 0L;
+        return false;
+    }
+
     public static boolean checkSmartDisconnectConfirm() {
         ComSettings s = ComRuntime.getProfiles().getActiveProfile().settings;
         if (!s.smartDisconnect) {
-            return true;
-        }
-        long now = System.currentTimeMillis();
-        if (now - lastDisconnectClickMs <= 3000L) {
             lastDisconnectClickMs = 0L;
             return true;
         }
-        lastDisconnectClickMs = now;
-        show("Smart Disconnect", "Click again to disconnect", 0xFFFFAA00, 3000L);
+        if (isSmartDisconnectArmed()) {
+            lastDisconnectClickMs = 0L;
+            return true;
+        }
+        lastDisconnectClickMs = System.currentTimeMillis();
         return false;
     }
 

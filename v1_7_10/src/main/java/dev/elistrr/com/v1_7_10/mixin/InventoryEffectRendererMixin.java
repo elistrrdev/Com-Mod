@@ -21,10 +21,22 @@ public abstract class InventoryEffectRendererMixin {
 
     @Inject(method = "b()V", at = @At("RETURN"), remap = false)
     private void comHidePotionShift(CallbackInfo ci) {
-        boolean hideShift = (ComRuntime.isModuleEnabled("potion_effects") && ComRuntime.getModuleConfigs().potionEffects.hidePotionStatus)
-            || ComRuntime.getProfiles().getActiveProfile().settings.keepInventoryCentered;
-        if (hideShift) {
+        if (ComRuntime.isModuleEnabled("potion_effects") && ComRuntime.getModuleConfigs().potionEffects.hidePotionStatus) {
             this.u = false;
+            return;
+        }
+        if (ComRuntime.getProfiles().getActiveProfile().settings.keepInventoryCentered) {
+            try {
+                Class<?> bex = Class.forName("bex");
+                Class<?> bdw = Class.forName("bdw");
+                int sw = bdw.getField("l").getInt(this);
+                Field fXSize = bex.getDeclaredField("f");
+                Field fGuiLeft = bex.getDeclaredField("i");
+                fXSize.setAccessible(true);
+                fGuiLeft.setAccessible(true);
+                fGuiLeft.setInt(this, (sw - fXSize.getInt(this)) / 2);
+            } catch (Throwable ignored) {
+            }
         }
     }
 
