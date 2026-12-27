@@ -711,7 +711,11 @@ public final class ComSettingsRenderer {
             mc.itemCounter.style,
             mc.potionCounter.style,
             mc.clock.style,
-            mc.memoryUsage.style
+            mc.memoryUsage.style,
+            mc.comboCounter.style,
+            mc.reachDisplay.style,
+            mc.serverAddress.style,
+            mc.saturation.style
         };
         for (dev.elistrr.com.config.ModuleConfigs.HudStyleConfig st : styles) {
             if ("globalTextColor".equals(id)) {

@@ -125,6 +125,25 @@ public abstract class GuiIngameMixin {
     private static Method mFrDraw;
     private static Field fFrHeight;
     private static Method mGetHeldItem;
+    private static Field fUpdateCounter;
+    private static Method mGetTexMgr;
+    private static Method mBindResource;
+    private static Object valIconsRes;
+    private static Method mGetFoodStats;
+    private static Field fFoodLevel;
+    private static Field fSatLevel;
+    private static Field fCapabilities;
+    private static Field fCreative;
+    private static Field fRiding;
+    private static Class<?> cLivingBase;
+    private static Class<?> cItemFood;
+    private static Method mFoodHeal;
+    private static Method mFoodSat;
+    private static Field fBossName;
+    private static Field fBossHealth;
+    private static Field fBossTimer;
+    private static Object valGlintRes;
+    private static Method mPotionColor;
     private static float lastPartialTicks = 0.0f;
     private static int comSavedTitleTimer = 0;
     private static boolean comTitleTimerSuppressed = false;
@@ -295,6 +314,43 @@ public abstract class GuiIngameMixin {
         mFrDraw = frClass.getMethod("a", String.class, float.class, float.class, int.class, boolean.class);
         fFrHeight = frClass.getField("a");
         mGetHeldItem = livingClass.getMethod("bA");
+        fUpdateCounter = ingame.getDeclaredField("n");
+        fUpdateCounter.setAccessible(true);
+        mGetTexMgr = mcClass.getMethod("P");
+        mBindResource = Class.forName("bmj").getMethod("a", Class.forName("jy"));
+        valIconsRes = Class.forName("avp").getField("d").get(null);
+        mGetFoodStats = playerClass.getMethod("cl");
+        Class<?> fsClass = Class.forName("xg");
+        fFoodLevel = fsClass.getDeclaredField("a");
+        fFoodLevel.setAccessible(true);
+        fSatLevel = fsClass.getDeclaredField("b");
+        fSatLevel.setAccessible(true);
+        fCapabilities = playerClass.getField("bA");
+        fCreative = Class.forName("wl").getField("d");
+        fRiding = entityClass.getField("m");
+        cLivingBase = livingClass;
+        cItemFood = Class.forName("zs");
+        mFoodHeal = cItemFood.getMethod("h", stackClass);
+        mFoodSat = cItemFood.getMethod("i", stackClass);
+        Class<?> bsClass = Class.forName("bfc");
+        fBossName = bsClass.getField("c");
+        fBossHealth = bsClass.getField("a");
+        fBossTimer = bsClass.getField("b");
+        valGlintRes = Class.forName("jy").getConstructor(String.class).newInstance("textures/misc/enchanted_item_glint.png");
+        mPotionColor = cItemPotion.getMethod("a", stackClass, int.class);
+        dev.elistrr.com.module.runtime.SaturationState.bindIconsTexture = new Runnable() {
+            @Override
+            public void run() {
+                if (cachedMc == null) return;
+                try {
+                    Object tm = mGetTexMgr.invoke(cachedMc);
+                    if (tm != null && valIconsRes != null) {
+                        mBindResource.invoke(tm, valIconsRes);
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        };
 
         ModuleSnapshots.itemIconDrawer = new ModuleSnapshots.ItemIconDrawer() {
             @Override
@@ -587,6 +643,29 @@ public abstract class GuiIngameMixin {
         }
 
         lastPartialTicks = partialTicks;
+        try {
+            Object fs = mGetFoodStats.invoke(player);
+            if (fs != null) {
+                dev.elistrr.com.module.runtime.SaturationState.foodLevel = fFoodLevel.getInt(fs);
+                dev.elistrr.com.module.runtime.SaturationState.saturationLevel = fSatLevel.getFloat(fs);
+            }
+            Object caps = fCapabilities.get(player);
+            boolean creative = caps != null && fCreative.getBoolean(caps);
+            boolean spec = ModuleSnapshots.isSpectator;
+            Object riding = fRiding.get(player);
+            dev.elistrr.com.module.runtime.SaturationState.showFoodBar = !creative && !spec && !(riding != null && cLivingBase.isInstance(riding));
+            Object invObj = fInventory.get(player);
+            Object heldFood = invObj == null ? null : mGetCurrentItem.invoke(invObj);
+            if (heldFood != null && cItemFood.isInstance(mGetStackItem.invoke(heldFood))) {
+                Object it = mGetStackItem.invoke(heldFood);
+                dev.elistrr.com.module.runtime.SaturationState.heldFoodValue = ((Integer) mFoodHeal.invoke(it, heldFood)).intValue();
+                dev.elistrr.com.module.runtime.SaturationState.heldFoodSatMod = ((Float) mFoodSat.invoke(it, heldFood)).floatValue();
+            } else {
+                dev.elistrr.com.module.runtime.SaturationState.heldFoodValue = 0;
+                dev.elistrr.com.module.runtime.SaturationState.heldFoodSatMod = 0.0f;
+            }
+        } catch (Throwable ignored) {
+        }
         ModuleSnapshots.checkBreakAlerts();
         ModuleSnapshots.ACTIVE_POTIONS.clear();
         java.util.Collection<?> pots = (java.util.Collection<?>) mGetActivePotions.invoke(player);
@@ -880,9 +959,54 @@ public abstract class GuiIngameMixin {
             int sh = ((Integer) mGetScaledH.invoke(sr)).intValue();
             int dw = fDisplayW.getInt(mc);
             int dh = fDisplayH.getInt(mc);
+            dev.elistrr.com.module.runtime.SaturationState.updateCounter = fUpdateCounter.getInt(this);
+            dev.elistrr.com.module.runtime.SaturationState.renderHungerOverlay(sw, sh, hideGui);
+            if (!hideGui && dev.elistrr.com.module.runtime.ShinyPotsState.isEnabled() && dev.elistrr.com.module.runtime.ShinyPotsState.cfg().renderGlintOverEntireSlot) {
+                Object pl = fPlayer.get(mc);
+                Object invObj = pl == null ? null : fInventory.get(pl);
+                Object[] mainArr = invObj == null ? null : (Object[]) fMainInv.get(invObj);
+                final Object tmObj = mGetTexMgr.invoke(mc);
+                if (mainArr != null && tmObj != null) {
+                    int hxBase = sw / 2 - 90;
+                    int hyBase = sh - 19;
+                    for (int hi = 0; hi < 9 && hi < mainArr.length; hi++) {
+                        Object st = mainArr[hi];
+                        if (st != null && cItemPotion.isInstance(mGetStackItem.invoke(st))) {
+                            int pCol = ((Integer) mPotionColor.invoke(mGetStackItem.invoke(st), st, Integer.valueOf(0))).intValue();
+                            dev.elistrr.com.module.runtime.ShinyPotsState.drawSlotGlint(hxBase + hi * 20, hyBase, 16.0f, 16.0f, pCol, new Runnable() {
+                                @Override
+                                public void run() {
+                                    try { mBindResource.invoke(tmObj, valGlintRes); } catch (Throwable ignored) {}
+                                }
+                            });
+                        }
+                    }
+                }
+            }
+            syncBflForGui();
             HudRenderer.renderIngame(sw, sh, dw, dh, hideGui, debugOpen);
         } catch (Throwable ex) {
             ComDebug.log("1.8.9 GuiIngame HUD error: " + ex);
+        }
+    }
+
+    @Inject(method = "j()V", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comBossBar(CallbackInfo ci) {
+        try {
+            ensureReflect();
+            String bn = (String) fBossName.get(null);
+            int bt = fBossTimer.getInt(null);
+            if (bn != null && bt > 0) {
+                float bh = fBossHealth.getFloat(null);
+                dev.elistrr.com.module.runtime.BossBarState.update(bn, bh, true);
+                if (dev.elistrr.com.module.runtime.BossBarState.isEnabled()) {
+                    fBossTimer.setInt(null, bt - 1);
+                    ci.cancel();
+                }
+            } else {
+                dev.elistrr.com.module.runtime.BossBarState.update("", 0.0f, false);
+            }
+        } catch (Throwable ignored) {
         }
     }
 }

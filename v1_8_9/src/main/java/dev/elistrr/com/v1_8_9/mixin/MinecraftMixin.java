@@ -57,6 +57,15 @@ public abstract class MinecraftMixin {
     private static Field fActionTimer;
     private static Method mGetServerData;
     private static Field fServerIp;
+    private static Method mGetServerIcon;
+    private static Field fHurtTime;
+    private static Field fMopEntity;
+    private static Field fMopHitVec;
+    private static Method mGetEyePos;
+    private static Method mVecDist;
+    private static Method mGetAabb;
+    private static Class<?> cPlayerEnt;
+    private static Field fMinX, fMinY, fMinZ, fMaxX, fMaxY, fMaxZ;
     private static Method mIsSingleplayer;
     private static Method mGetIntegratedServer;
     private static Method mGetWorldName;
@@ -130,6 +139,23 @@ public abstract class MinecraftMixin {
         fActionTimer.setAccessible(true);
         mGetServerData = mcClass.getMethod("D");
         fServerIp = Class.forName("bde").getField("b");
+        mGetServerIcon = Class.forName("bde").getMethod("c");
+        fHurtTime = livingClass.getField("ax");
+        cPlayerEnt = Class.forName("wn");
+        fMopEntity = mopClass.getField("d");
+        fMopHitVec = mopClass.getField("c");
+        Class<?> entClass = Class.forName("pk");
+        Class<?> vecClass = Class.forName("aui");
+        Class<?> aabbClass = Class.forName("aug");
+        mGetEyePos = entClass.getMethod("e", float.class);
+        mVecDist = vecClass.getMethod("f", vecClass);
+        mGetAabb = entClass.getMethod("aR");
+        fMinX = aabbClass.getField("a");
+        fMinY = aabbClass.getField("b");
+        fMinZ = aabbClass.getField("c");
+        fMaxX = aabbClass.getField("d");
+        fMaxY = aabbClass.getField("e");
+        fMaxZ = aabbClass.getField("f");
         mIsSingleplayer = mcClass.getMethod("E");
         mGetIntegratedServer = mcClass.getMethod("G");
         mGetWorldName = Class.forName("net.minecraft.server.MinecraftServer").getMethod("U");
@@ -313,16 +339,38 @@ public abstract class MinecraftMixin {
                 Object sd = mGetServerData.invoke(this);
                 if (sd != null) {
                     Object ip = fServerIp.get(sd);
-                    WaypointManager.currentWorldKey = ip == null ? "server" : ip.toString().toLowerCase();
+                    String ipStr = ip == null ? "server" : ip.toString();
+                    WaypointManager.currentWorldKey = ipStr.toLowerCase();
+                    Object iconObj = mGetServerIcon.invoke(sd);
+                    dev.elistrr.com.module.runtime.ServerAddressState.update(ipStr, iconObj == null ? null : iconObj.toString());
                 } else if (Boolean.TRUE.equals(mIsSingleplayer.invoke(this))) {
                     Object srv = mGetIntegratedServer.invoke(this);
                     String wn = srv == null ? "world" : String.valueOf(mGetWorldName.invoke(srv));
                     WaypointManager.currentWorldKey = "sp:" + wn;
+                    dev.elistrr.com.module.runtime.ServerAddressState.update("Singleplayer", null);
                 }
                 Object pl = fPlayer.get(this);
                 if (pl != null) {
                     float hp = ((Float) mGetHealth.invoke(pl)).floatValue();
                     WaypointManager.checkDeathWaypoint(hp, true);
+                    dev.elistrr.com.module.runtime.ComboReachState.updateHurtTime(fHurtTime.getInt(pl));
+                    Object mop = fObjectMouseOver.get(this);
+                    Object entHit = mop == null ? null : fMopEntity.get(mop);
+                    if (entHit != null && entHit != pl && cPlayerEnt.isInstance(entHit) && fMopHitVec.get(mop) != null) {
+                        Object eye = mGetEyePos.invoke(pl, Float.valueOf(1.0f));
+                        double d = ((Double) mVecDist.invoke(eye, fMopHitVec.get(mop))).doubleValue();
+                        if (d <= 3.05) {
+                            Object bb = mGetAabb.invoke(entHit);
+                            dev.elistrr.com.module.runtime.ComboReachState.setHighlightBox(
+                                fMinX.getDouble(bb), fMinY.getDouble(bb), fMinZ.getDouble(bb),
+                                fMaxX.getDouble(bb), fMaxY.getDouble(bb), fMaxZ.getDouble(bb)
+                            );
+                        } else {
+                            dev.elistrr.com.module.runtime.ComboReachState.clearHighlight();
+                        }
+                    } else {
+                        dev.elistrr.com.module.runtime.ComboReachState.clearHighlight();
+                    }
                     Object nh = fSendQueue.get(pl);
                     java.util.UUID uid = (java.util.UUID) mGetUniqueId.invoke(pl);
                     Object info = (nh != null && uid != null) ? mGetPlayerInfo.invoke(nh, uid) : null;
@@ -332,7 +380,10 @@ public abstract class MinecraftMixin {
             } else {
                 cachedWorldForWp = null;
                 WaypointManager.checkDeathWaypoint(20.0f, false);
+                dev.elistrr.com.module.runtime.ServerAddressState.update("", null);
+                dev.elistrr.com.module.runtime.ComboReachState.clearHighlight();
             }
+            dev.elistrr.com.module.runtime.TimeChangerState.updateKeys(inWorldNoGui);
 
             int wpAction = WaypointManager.checkKeys(inWorldNoGui);
             if (wpAction == 1 || wpAction == 2) {

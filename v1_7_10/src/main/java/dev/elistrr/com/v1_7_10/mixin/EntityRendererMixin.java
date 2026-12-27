@@ -1,11 +1,14 @@
 package dev.elistrr.com.v1_7_10.mixin;
 
 import dev.elistrr.com.ComRuntime;
+import dev.elistrr.com.module.runtime.FreelookState;
 import dev.elistrr.com.module.runtime.WaypointRenderer;
 import dev.elistrr.com.module.runtime.ZoomController;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -26,6 +29,31 @@ public abstract class EntityRendererMixin {
     private static Field fRmPitch;
     private static boolean comZoomStateActive = false;
     private static float comSavedSens = 0.5f;
+    private static boolean comFlInit = false;
+    private static Field fCurrentScreen;
+    private static Field fPlayer;
+    private static Field fRenderView;
+    private static Field fYaw, fPitch, fPrevYaw, fPrevPitch;
+    private static java.lang.reflect.Method mSetAngles;
+    private static boolean comFlWasActive = false;
+    private static boolean comFlSwapped = false;
+    private static float comSaveYaw, comSavePitch, comSavePrevYaw, comSavePrevPitch;
+    private static Object comSaveEntity;
+
+    private static void ensureFlReflect() throws Exception {
+        if (comFlInit) return;
+        Class<?> mc = Class.forName("bao");
+        Class<?> ent = Class.forName("sa");
+        fCurrentScreen = mc.getField("n");
+        fPlayer = mc.getField("h");
+        fRenderView = mc.getField("i");
+        fYaw = ent.getField("y");
+        fPitch = ent.getField("z");
+        fPrevYaw = ent.getField("A");
+        fPrevPitch = ent.getField("B");
+        mSetAngles = ent.getMethod("c", float.class, float.class);
+        comFlInit = true;
+    }
 
     private static void ensureReflect() throws Exception {
         if (comErInit) {
@@ -62,6 +90,27 @@ public abstract class EntityRendererMixin {
 
     @Inject(method = "b(F)V", at = @At("HEAD"), remap = false)
     private void comBeforeUpdateCamera(float partialTicks, CallbackInfo ci) {
+        try {
+            ensureReflect();
+            ensureFlReflect();
+            Object mc = fMc.get(this);
+            Object gs = mc == null ? null : fGameSettings.get(mc);
+            Object pl = mc == null ? null : fPlayer.get(mc);
+            if (mc != null && gs != null && pl != null) {
+                boolean inWorldNoGui = fCurrentScreen.get(mc) == null;
+                boolean wasActive = FreelookState.isActive();
+                FreelookState.update(inWorldNoGui, fYaw.getFloat(pl), fPitch.getFloat(pl), fThirdPerson.getInt(gs), false);
+                boolean nowActive = FreelookState.isActive();
+                if (nowActive && !wasActive) {
+                    comFlWasActive = true;
+                    fThirdPerson.setInt(gs, FreelookState.getDesiredPerspective());
+                } else if (!nowActive && comFlWasActive) {
+                    comFlWasActive = false;
+                    fThirdPerson.setInt(gs, FreelookState.getSavedPerspective());
+                }
+            }
+        } catch (Throwable ignored) {
+        }
         if (!ZoomController.isZooming()) {
             return;
         }
@@ -103,6 +152,66 @@ public abstract class EntityRendererMixin {
         }
     }
 
+    @Redirect(
+        method = "b(F)V",
+        at = @At(value = "INVOKE", target = "Lbjk;c(FF)V"),
+        remap = false
+    )
+    private void comFreelookSetAngles(@Coerce Object player, float yawDelta, float pitchDelta) {
+        if (FreelookState.isActive()) {
+            FreelookState.handleMouseDelta(yawDelta, pitchDelta);
+            return;
+        }
+        try {
+            ensureFlReflect();
+            mSetAngles.invoke(player, Float.valueOf(yawDelta), Float.valueOf(pitchDelta));
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @Inject(method = "h(F)V", at = @At("HEAD"), remap = false)
+    private void comFreelookOrientHead(float partialTicks, CallbackInfo ci) {
+        comFlSwapped = false;
+        if (!FreelookState.isActive()) {
+            return;
+        }
+        try {
+            ensureReflect();
+            ensureFlReflect();
+            Object mc = fMc.get(this);
+            Object ent = mc == null ? null : fRenderView.get(mc);
+            if (ent == null) return;
+            comSaveEntity = ent;
+            comSaveYaw = fYaw.getFloat(ent);
+            comSavePitch = fPitch.getFloat(ent);
+            comSavePrevYaw = fPrevYaw.getFloat(ent);
+            comSavePrevPitch = fPrevPitch.getFloat(ent);
+            float cy = FreelookState.getCameraYaw();
+            float cp = FreelookState.getCameraPitch();
+            fYaw.setFloat(ent, cy);
+            fPrevYaw.setFloat(ent, cy);
+            fPitch.setFloat(ent, cp);
+            fPrevPitch.setFloat(ent, cp);
+            comFlSwapped = true;
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @Inject(method = "h(F)V", at = @At("RETURN"), remap = false)
+    private void comFreelookOrientReturn(float partialTicks, CallbackInfo ci) {
+        if (!comFlSwapped || comSaveEntity == null) {
+            return;
+        }
+        comFlSwapped = false;
+        try {
+            fYaw.setFloat(comSaveEntity, comSaveYaw);
+            fPitch.setFloat(comSaveEntity, comSavePitch);
+            fPrevYaw.setFloat(comSaveEntity, comSavePrevYaw);
+            fPrevPitch.setFloat(comSaveEntity, comSavePrevPitch);
+        } catch (Throwable ignored) {
+        }
+    }
+
     @Inject(
         method = "a(FJ)V",
         at = @At(value = "INVOKE", target = "Lblt;b(FI)V"),
@@ -116,10 +225,14 @@ public abstract class EntityRendererMixin {
             if (mc == null || rm == null) return;
             Object gs = fGameSettings.get(mc);
             int tp = gs == null ? 0 : fThirdPerson.getInt(gs);
+            double camX = fRmX.getDouble(null);
+            double camY = fRmY.getDouble(null);
+            double camZ = fRmZ.getDouble(null);
+            dev.elistrr.com.module.runtime.ComboReachState.renderHighlightWorld(camX, camY, camZ);
             WaypointRenderer.renderWorld(
-                fRmX.getDouble(null),
-                fRmY.getDouble(null),
-                fRmZ.getDouble(null),
+                camX,
+                camY,
+                camZ,
                 fRmYaw.getFloat(rm),
                 fRmPitch.getFloat(rm),
                 tp

@@ -28,6 +28,16 @@ public class ModuleConfigs {
     public NickHiderConfig nickHider = new NickHiderConfig();
     public ClockConfig clock = new ClockConfig();
     public MemoryUsageConfig memoryUsage = new MemoryUsageConfig();
+    public ComboCounterConfig comboCounter = new ComboCounterConfig();
+    public ReachDisplayConfig reachDisplay = new ReachDisplayConfig();
+    public TimeChangerConfig timeChanger = new TimeChangerConfig();
+    public ServerAddressConfig serverAddress = new ServerAddressConfig();
+    public SaturationConfig saturation = new SaturationConfig();
+    public TntCountdownConfig tntCountdown = new TntCountdownConfig();
+    public ShinyPotsConfig shinyPots = new ShinyPotsConfig();
+    public BlockOutlineConfig blockOutline = new BlockOutlineConfig();
+    public BossBarConfig bossBar = new BossBarConfig();
+    public FreelookConfig freelook = new FreelookConfig();
 
     public void normalize() {
         if (visuals17 == null) {
@@ -137,6 +147,46 @@ public class ModuleConfigs {
             memoryUsage = new MemoryUsageConfig();
         }
         memoryUsage.normalize();
+        if (comboCounter == null) {
+            comboCounter = new ComboCounterConfig();
+        }
+        comboCounter.normalize();
+        if (reachDisplay == null) {
+            reachDisplay = new ReachDisplayConfig();
+        }
+        reachDisplay.normalize();
+        if (timeChanger == null) {
+            timeChanger = new TimeChangerConfig();
+        }
+        timeChanger.normalize();
+        if (serverAddress == null) {
+            serverAddress = new ServerAddressConfig();
+        }
+        serverAddress.normalize();
+        if (saturation == null) {
+            saturation = new SaturationConfig();
+        }
+        saturation.normalize();
+        if (tntCountdown == null) {
+            tntCountdown = new TntCountdownConfig();
+        }
+        tntCountdown.normalize();
+        if (shinyPots == null) {
+            shinyPots = new ShinyPotsConfig();
+        }
+        shinyPots.normalize();
+        if (blockOutline == null) {
+            blockOutline = new BlockOutlineConfig();
+        }
+        blockOutline.normalize();
+        if (bossBar == null) {
+            bossBar = new BossBarConfig();
+        }
+        bossBar.normalize();
+        if (freelook == null) {
+            freelook = new FreelookConfig();
+        }
+        freelook.normalize();
     }
 
     public void collapseAllExpanded() {
@@ -275,6 +325,35 @@ public class ModuleConfigs {
         }
         if (memoryUsage != null && memoryUsage.style != null) {
             memoryUsage.style.collapseExpanded();
+        }
+        if (comboCounter != null && comboCounter.style != null) {
+            comboCounter.style.collapseExpanded();
+        }
+        if (reachDisplay != null) {
+            reachDisplay.highlightExpanded = false;
+            if (reachDisplay.style != null) reachDisplay.style.collapseExpanded();
+        }
+        if (timeChanger != null) {
+            timeChanger.timePassageExpanded = false;
+        }
+        if (serverAddress != null && serverAddress.style != null) {
+            serverAddress.style.collapseExpanded();
+        }
+        if (saturation != null) {
+            saturation.saturationHudExpanded = false;
+            if (saturation.style != null) saturation.style.collapseExpanded();
+        }
+        if (tntCountdown != null) {
+            tntCountdown.staticColorExpanded = false;
+        }
+        if (blockOutline != null) {
+            blockOutline.outlineExpanded = false;
+            blockOutline.outlineTraversalExpanded = false;
+            blockOutline.overlayExpanded = false;
+            blockOutline.overlayTraversalExpanded = false;
+        }
+        if (bossBar != null) {
+            bossBar.customBarExpanded = false;
         }
     }
 
@@ -1495,6 +1574,186 @@ public class ModuleConfigs {
             if (lowMemColor == null || lowMemColor.isEmpty()) lowMemColor = "#ff55ff55";
             if (medMemColor == null || medMemColor.isEmpty()) medMemColor = "#ffffff55";
             if (highMemColor == null || highMemColor.isEmpty()) highMemColor = "#ffff5555";
+        }
+    }
+
+    public static class ComboCounterConfig {
+        public HudStyleConfig style = new HudStyleConfig(true, false);
+
+        public void normalize() {
+            if (style == null) style = new HudStyleConfig(true, false);
+            style.normalize();
+        }
+    }
+
+    public static class ReachDisplayConfig {
+        public boolean reverseOrder = false;
+        public boolean hideZeroBlocks = false;
+        public boolean highlightPlayersInRange = false;
+        public boolean highlightExpanded = false;
+        public String highlightColor = "#4d00ff00";
+        public HudStyleConfig style = new HudStyleConfig(true, false);
+
+        public void normalize() {
+            if (style == null) style = new HudStyleConfig(true, false);
+            style.normalize();
+            if (highlightColor == null || highlightColor.isEmpty()) highlightColor = "#4d00ff00";
+        }
+    }
+
+    public static class TimeChangerConfig {
+        public int time = 12000;
+        public String overworldSky = "DEFAULT";
+        public int horizonYLevel = 63;
+        public boolean useRealCurrentTime = false;
+        public String increaseTimeKey = "RBRACKET";
+        public String decreaseTimeKey = "LBRACKET";
+        public boolean timePassage = false;
+        public boolean timePassageExpanded = false;
+        public int timePassageSpeed = 1;
+
+        public void normalize() {
+            time = Math.max(0, Math.min(24000, time));
+            if (overworldSky == null || (!"DEFAULT".equalsIgnoreCase(overworldSky) && !"NETHER".equalsIgnoreCase(overworldSky) && !"END".equalsIgnoreCase(overworldSky))) {
+                overworldSky = "DEFAULT";
+            } else {
+                overworldSky = overworldSky.toUpperCase();
+            }
+            horizonYLevel = Math.max(0, Math.min(63, horizonYLevel));
+            if (increaseTimeKey == null || increaseTimeKey.trim().isEmpty()) increaseTimeKey = "RBRACKET";
+            if (decreaseTimeKey == null || decreaseTimeKey.trim().isEmpty()) decreaseTimeKey = "LBRACKET";
+            timePassageSpeed = Math.max(0, Math.min(20, timePassageSpeed));
+        }
+    }
+
+    public static class ServerAddressConfig {
+        public boolean displayServerIcon = true;
+        public HudStyleConfig style = new HudStyleConfig(true, false);
+
+        public void normalize() {
+            if (style == null) style = new HudStyleConfig(true, false);
+            style.normalize();
+        }
+    }
+
+    public static class SaturationConfig {
+        public boolean saturationHud = false;
+        public boolean saturationHudExpanded = false;
+        public HudStyleConfig style = new HudStyleConfig(true, false);
+        public boolean showSaturationOverlay = true;
+        public boolean showPotentialHunger = true;
+        public boolean showPotentialSaturation = true;
+        public boolean showTooltipInfo = true;
+        public boolean useInverseColor = false;
+        public String saturationColor = "#ffffc600";
+
+        public void normalize() {
+            if (style == null) style = new HudStyleConfig(true, false);
+            style.normalize();
+            if (saturationColor == null || saturationColor.isEmpty()) saturationColor = "#ffffc600";
+        }
+    }
+
+    public static class TntCountdownConfig {
+        public int adjustFuseTime = 0;
+        public boolean showBackground = true;
+        public String textPrefix = "";
+        public boolean textShadow = false;
+        public boolean staticColor = false;
+        public boolean staticColorExpanded = false;
+        public String color = "#ff00ff00";
+        public String prefixColor = "#ffffffff";
+
+        public void normalize() {
+            adjustFuseTime = Math.max(-40, Math.min(40, adjustFuseTime));
+            if (textPrefix == null) textPrefix = "";
+            if (color == null || color.isEmpty()) color = "#ff00ff00";
+            if (prefixColor == null || prefixColor.isEmpty()) prefixColor = "#ffffffff";
+        }
+    }
+
+    public static class ShinyPotsConfig {
+        public boolean showPotionColor = false;
+        public boolean renderGlintBehindPotion = false;
+        public boolean renderGlintOverEntireSlot = false;
+
+        public void normalize() {
+        }
+    }
+
+    public static class BlockOutlineConfig {
+        public boolean blockOutline = true;
+        public boolean outlineExpanded = false;
+        public float outlineWidth = 2.0f;
+        public String outlineMode = "Static";
+        public String outlineColor = "#66000000";
+        public String outlineColorEnd = "#66000000";
+        public boolean outlineInterpolateAlpha = false;
+        public boolean outlineTraversal = false;
+        public boolean outlineTraversalExpanded = false;
+        public int outlineTraversalSpeed = 3;
+
+        public boolean blockOverlay = false;
+        public boolean overlayExpanded = false;
+        public String overlayMode = "Static";
+        public String overlayColor = "#1a000000";
+        public String overlayColorEnd = "#1a000000";
+        public boolean overlayInterpolateAlpha = false;
+        public boolean overlayTraversal = false;
+        public boolean overlayTraversalExpanded = false;
+        public int overlayTraversalSpeed = 3;
+
+        public boolean side = false;
+        public boolean showHiddenFoliage = true;
+
+        public void normalize() {
+            outlineWidth = Math.max(0.5f, Math.min(10.0f, outlineWidth));
+            outlineTraversalSpeed = Math.max(1, Math.min(10, outlineTraversalSpeed));
+            overlayTraversalSpeed = Math.max(1, Math.min(10, overlayTraversalSpeed));
+            if (outlineMode == null || (!"Static".equalsIgnoreCase(outlineMode) && !"Rainbow".equalsIgnoreCase(outlineMode) && !"Blend".equalsIgnoreCase(outlineMode))) {
+                outlineMode = "Static";
+            }
+            if (overlayMode == null || (!"Static".equalsIgnoreCase(overlayMode) && !"Rainbow".equalsIgnoreCase(overlayMode) && !"Blend".equalsIgnoreCase(overlayMode) && !"Inverted".equalsIgnoreCase(overlayMode) && !"Darken".equalsIgnoreCase(overlayMode))) {
+                overlayMode = "Static";
+            }
+            if (outlineColor == null || outlineColor.isEmpty()) outlineColor = "#66000000";
+            if (outlineColorEnd == null || outlineColorEnd.isEmpty()) outlineColorEnd = "#66000000";
+            if (overlayColor == null || overlayColor.isEmpty()) overlayColor = "#1a000000";
+            if (overlayColorEnd == null || overlayColorEnd.isEmpty()) overlayColorEnd = "#1a000000";
+        }
+    }
+
+    public static class BossBarConfig {
+        public float scale = 1.0f;
+        public boolean renderHealth = true;
+        public boolean renderText = true;
+        public boolean useCustomBossBar = false;
+        public boolean customBarExpanded = false;
+        public String bossBarColor = "#fff249f2";
+        public boolean lockToVanillaPosition = false;
+        public boolean useMcGuiScale = true;
+
+        public void normalize() {
+            scale = Math.max(0.5f, Math.min(3.0f, scale));
+            if (bossBarColor == null || bossBarColor.isEmpty()) bossBarColor = "#fff249f2";
+        }
+    }
+
+    public static class FreelookConfig {
+        public String listMode = "THIRD";
+        public boolean invertPitch = false;
+        public boolean invertYaw = false;
+        public boolean toggleFreelook = false;
+        public boolean smoothCameraMovement = true;
+        public String freelookKey = "LALT";
+
+        public void normalize() {
+            if (listMode == null || (!"THIRD".equalsIgnoreCase(listMode) && !"FORWARD".equalsIgnoreCase(listMode) && !"FIRST".equalsIgnoreCase(listMode))) {
+                listMode = "THIRD";
+            } else {
+                listMode = listMode.toUpperCase();
+            }
+            if (freelookKey == null || freelookKey.trim().isEmpty()) freelookKey = "LALT";
         }
     }
 }

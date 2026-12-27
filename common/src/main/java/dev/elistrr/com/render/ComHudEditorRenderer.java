@@ -192,6 +192,8 @@ public final class ComHudEditorRenderer {
                 ComRuntime.getModuleConfigs().scoreboard.lockToVanillaPosition = false;
             } else if ("titles".equals(id)) {
                 ComRuntime.getModuleConfigs().titles.lockToVanillaPosition = false;
+            } else if ("boss_bar".equals(id)) {
+                ComRuntime.getModuleConfigs().bossBar.lockToVanillaPosition = false;
             }
             ComRuntime.getHud().moveWithSnap(draggingElement, mouseX - dragOffsetX, mouseY - dragOffsetY, scaledW, scaledH);
         }
@@ -246,6 +248,16 @@ public final class ComHudEditorRenderer {
             ComRuntime.getModuleConfigs().clock.style.scale = sc;
         } else if ("memory_usage".equals(id)) {
             ComRuntime.getModuleConfigs().memoryUsage.style.scale = sc;
+        } else if ("combo_counter".equals(id)) {
+            ComRuntime.getModuleConfigs().comboCounter.style.scale = sc;
+        } else if ("reach_display".equals(id)) {
+            ComRuntime.getModuleConfigs().reachDisplay.style.scale = sc;
+        } else if ("server_address".equals(id)) {
+            ComRuntime.getModuleConfigs().serverAddress.style.scale = sc;
+        } else if ("saturation".equals(id)) {
+            ComRuntime.getModuleConfigs().saturation.style.scale = sc;
+        } else if ("boss_bar".equals(id)) {
+            ComRuntime.getModuleConfigs().bossBar.scale = sc;
         }
     }
 

@@ -22,8 +22,9 @@ public class HudLayoutManager {
         elements.add(new HudElement("potion_effects", "Potion Effects", new String[]{"Speed IV 1:00", "Strength IV 0:01"}, 0.01f, 0.44f, 88.0f, 36.0f));
         elements.add(new HudElement("item_counter", "Item Counter", new String[]{"Items: 64"}, 0.01f, 0.62f, 58.0f, 14.0f));
         elements.add(new HudElement("potion_counter", "Potion Counter", new String[]{"Pots: 12"}, 0.01f, 0.70f, 56.0f, 14.0f));
-        elements.add(new HudElement("combo_counter", "Combo Counter", new String[]{"3 Combo"}, 0.01f, 0.78f, 56.0f, 14.0f));
+        elements.add(new HudElement("combo_counter", "Combo Counter", new String[]{"3 hits"}, 0.01f, 0.78f, 56.0f, 14.0f));
         elements.add(new HudElement("reach_display", "Reach Display", new String[]{"2.94 blocks"}, 0.01f, 0.86f, 68.0f, 14.0f));
+        elements.add(new HudElement("saturation", "Saturation", new String[]{"Saturation: 5.0"}, 0.01f, 0.90f, 76.0f, 14.0f));
         elements.add(new HudElement("coordinates", "Coordinates", new String[]{"(X: 500, Y: 62, Z: 250) N"}, 0.01f, 0.94f, 146.0f, 14.0f));
         elements.add(new HudElement("armor_status", "Armor Status", new String[]{"Diamond Chest", "Diamond Boots"}, 0.85f, 0.72f, 80.0f, 36.0f));
         elements.add(new HudElement("scoreboard", "Scoreboard", new String[]{"Com Client", "Player   0"}, 0.84f, 0.40f, 86.0f, 52.0f));
@@ -79,6 +80,9 @@ public class HudLayoutManager {
                 continue;
             }
             if ("titles".equals(el.getModuleId()) && !ComRuntime.getModuleConfigs().titles.showInHudEditor) {
+                continue;
+            }
+            if ("saturation".equals(el.getModuleId()) && !ComRuntime.getModuleConfigs().saturation.saturationHud) {
                 continue;
             }
             visible.add(el);

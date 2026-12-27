@@ -21,6 +21,13 @@ public abstract class GuiScreenMixin {
     private static Field fDisplayW;
     private static Field fDisplayH;
     private static Method mDisplayGui;
+    private static boolean comTtInit;
+    private static Method mStackGetItem;
+    private static Class<?> cItemFood;
+    private static Method mFoodHeal;
+    private static Method mFoodSat;
+    private static int comPendingFoodVal;
+    private static float comPendingFoodSat;
 
     private static void ensureReflect() throws Exception {
         if (comScreenInit) {
@@ -158,5 +165,43 @@ public abstract class GuiScreenMixin {
         if (ComGuiState.isActive(this)) {
             cir.setReturnValue(Boolean.TRUE);
         }
+    }
+
+    @Inject(method = "a(Lzx;II)V", at = @At("HEAD"), remap = false)
+    private void comCaptureFoodTooltip(@org.spongepowered.asm.mixin.injection.Coerce Object stack, int x, int y, CallbackInfo ci) {
+        comPendingFoodVal = 0;
+        comPendingFoodSat = 0.0f;
+        if (!dev.elistrr.com.module.runtime.SaturationState.isEnabled() || !dev.elistrr.com.module.runtime.SaturationState.cfg().showTooltipInfo || stack == null) {
+            return;
+        }
+        try {
+            if (!comTtInit) {
+                Class<?> sc = Class.forName("zx");
+                cItemFood = Class.forName("zs");
+                mStackGetItem = sc.getMethod("b");
+                mFoodHeal = cItemFood.getMethod("h", sc);
+                mFoodSat = cItemFood.getMethod("i", sc);
+                comTtInit = true;
+            }
+            Object item = mStackGetItem.invoke(stack);
+            if (cItemFood.isInstance(item)) {
+                comPendingFoodVal = ((Integer) mFoodHeal.invoke(item, stack)).intValue();
+                comPendingFoodSat = ((Float) mFoodSat.invoke(item, stack)).floatValue();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @org.spongepowered.asm.mixin.injection.ModifyArg(
+        method = "a(Lzx;II)V",
+        at = @At(value = "INVOKE", target = "Laxu;a(Ljava/util/List;II)V"),
+        index = 0,
+        remap = false
+    )
+    private java.util.List<String> comAppendFoodTooltip(java.util.List<String> lines) {
+        if (comPendingFoodVal > 0 && lines != null) {
+            dev.elistrr.com.module.runtime.SaturationState.appendFoodTooltip(lines, comPendingFoodVal, comPendingFoodSat);
+        }
+        return lines;
     }
 }

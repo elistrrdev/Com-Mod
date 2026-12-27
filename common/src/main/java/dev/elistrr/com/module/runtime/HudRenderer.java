@@ -43,6 +43,11 @@ public final class HudRenderer {
         boolean drawPotionCounter = ComRuntime.isModuleEnabled("potion_counter");
         boolean drawClock = ComRuntime.isModuleEnabled("clock");
         boolean drawMemory = ComRuntime.isModuleEnabled("memory_usage");
+        boolean drawCombo = ComRuntime.isModuleEnabled("combo_counter");
+        boolean drawReach = ComRuntime.isModuleEnabled("reach_display") && !ComboReachState.shouldHideReach(false);
+        boolean drawServerAddr = ComRuntime.isModuleEnabled("server_address");
+        boolean drawSaturationHud = ComRuntime.isModuleEnabled("saturation") && ComRuntime.getModuleConfigs().saturation.saturationHud;
+        boolean drawBossBar = BossBarState.isEnabled() && BossBarState.active;
         boolean drawTitles = ComRuntime.isModuleEnabled("titles")
             && ModuleSnapshots.activeTitleAlpha > 0.02f
             && ((!ModuleSnapshots.activeTitle.isEmpty() && ComRuntime.getModuleConfigs().titles.showTitle)
@@ -55,7 +60,8 @@ public final class HudRenderer {
         boolean drawNotifs = ComNotifications.hasActive();
         if (!drawFps && !drawCps && !drawTss && !drawArmor && !drawKeys && !drawCoords && !drawDay
             && !drawPotions && !drawDir && !drawScoreboard && !drawPing && !drawItemCounter && !drawPotionCounter
-            && !drawClock && !drawMemory && !drawTitles && !drawBreak && !drawSbNotice && !drawWpErr && !drawChatExtras && !drawNotifs) {
+            && !drawClock && !drawMemory && !drawCombo && !drawReach && !drawServerAddr && !drawSaturationHud && !drawBossBar
+            && !drawTitles && !drawBreak && !drawSbNotice && !drawWpErr && !drawChatExtras && !drawNotifs) {
             return;
         }
 
@@ -124,6 +130,26 @@ public final class HudRenderer {
             if (drawMemory) {
                 HudElement el = findElement("memory_usage");
                 if (el != null) renderMemoryUsage(el, scaledW, scaledH, false);
+            }
+            if (drawCombo) {
+                HudElement el = findElement("combo_counter");
+                if (el != null) renderComboCounter(el, scaledW, scaledH, false);
+            }
+            if (drawReach) {
+                HudElement el = findElement("reach_display");
+                if (el != null) renderReachDisplay(el, scaledW, scaledH, false);
+            }
+            if (drawServerAddr) {
+                HudElement el = findElement("server_address");
+                if (el != null) renderServerAddress(el, scaledW, scaledH, false);
+            }
+            if (drawSaturationHud) {
+                HudElement el = findElement("saturation");
+                if (el != null) renderSaturationHud(el, scaledW, scaledH, false);
+            }
+            if (drawBossBar) {
+                HudElement el = findElement("boss_bar");
+                if (el != null) renderBossBar(el, scaledW, scaledH, false);
             }
             if (drawChatExtras) {
                 ChatExtras.renderOverlays(scaledW, scaledH, ModuleSnapshots.chatOpen);
@@ -229,6 +255,26 @@ public final class HudRenderer {
         }
         if ("memory_usage".equals(id)) {
             renderMemoryUsage(el, scaledW, scaledH, true);
+            return true;
+        }
+        if ("combo_counter".equals(id)) {
+            renderComboCounter(el, scaledW, scaledH, true);
+            return true;
+        }
+        if ("reach_display".equals(id)) {
+            renderReachDisplay(el, scaledW, scaledH, true);
+            return true;
+        }
+        if ("server_address".equals(id)) {
+            renderServerAddress(el, scaledW, scaledH, true);
+            return true;
+        }
+        if ("saturation".equals(id)) {
+            renderSaturationHud(el, scaledW, scaledH, true);
+            return true;
+        }
+        if ("boss_bar".equals(id)) {
+            renderBossBar(el, scaledW, scaledH, true);
             return true;
         }
         return false;
@@ -1781,6 +1827,112 @@ public final class HudRenderer {
             drawStyledTextBox(el, st, text, null, null, null, scaledW, scaledH, false);
         } finally {
             st.textColor = prevColor;
+        }
+    }
+
+    private static void renderComboCounter(HudElement el, int scaledW, int scaledH, boolean preview) {
+        ModuleConfigs.ComboCounterConfig cfg = ComRuntime.getModuleConfigs().comboCounter;
+        ModuleConfigs.HudStyleConfig st = cfg.style;
+        el.setScale(st.scale);
+        drawStyledTextBox(el, st, ComboReachState.getComboText(preview), null, null, null, scaledW, scaledH, false);
+    }
+
+    private static void renderReachDisplay(HudElement el, int scaledW, int scaledH, boolean preview) {
+        ModuleConfigs.ReachDisplayConfig cfg = ComRuntime.getModuleConfigs().reachDisplay;
+        ModuleConfigs.HudStyleConfig st = cfg.style;
+        el.setScale(st.scale);
+        drawStyledTextBox(el, st, ComboReachState.getReachText(preview), null, null, null, scaledW, scaledH, false);
+    }
+
+    private static void renderServerAddress(HudElement el, int scaledW, int scaledH, boolean preview) {
+        ModuleConfigs.ServerAddressConfig cfg = ComRuntime.getModuleConfigs().serverAddress;
+        ModuleConfigs.HudStyleConfig st = cfg.style;
+        el.setScale(st.scale);
+        String text = ServerAddressState.getDisplayAddress(preview);
+        int iconTex = cfg.displayServerIcon ? ServerAddressState.getIconTextureId() : -1;
+        boolean drawPlaceholderIcon = cfg.displayServerIcon && iconTex <= 0 && preview;
+        if (iconTex <= 0 && !drawPlaceholderIcon) {
+            drawStyledTextBox(el, st, text, null, null, null, scaledW, scaledH, false);
+            return;
+        }
+        float s = st.scale;
+        float lineH = VanillaFont.getLineHeight(s);
+        float iconSize = Math.max(8.0f * s, lineH + 1.0f * s);
+        float gap = 3.0f * s;
+        float textW = VanillaFont.getWidth(text, s);
+        float padX = st.showBackground ? 4.0f * s : 1.0f * s;
+        float padY = st.showBackground ? 3.0f * s : 1.0f * s;
+        float contentW = iconSize + gap + textW;
+        float boxW = st.showBackground && st.staticWidth ? Math.max(contentW + padX * 2.0f, st.bgWidth * s) : (contentW + padX * 2.0f);
+        float boxH = st.showBackground && st.staticHeight ? Math.max(iconSize + padY * 2.0f, st.bgHeight * s) : (Math.max(iconSize, lineH) + padY * 2.0f);
+        float x = el.getX(scaledW);
+        float y = el.getY(scaledH);
+        if (x + boxW > scaledW) x = Math.max(0.0f, scaledW - boxW);
+        if (y + boxH > scaledH) y = Math.max(0.0f, scaledH - boxH);
+        el.setRenderedBounds(x, y, boxW, boxH);
+        drawBgAndBorder(x, y, boxW, boxH, st);
+        float ix = x + (boxW - contentW) * 0.5f;
+        float iy = y + (boxH - iconSize) * 0.5f;
+        if (iconTex > 0) {
+            org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL11.GL_TEXTURE_2D);
+            org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, iconTex);
+            org.lwjgl.opengl.GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+            org.lwjgl.opengl.GL11.glBegin(org.lwjgl.opengl.GL11.GL_QUADS);
+            org.lwjgl.opengl.GL11.glTexCoord2f(0.0f, 0.0f); org.lwjgl.opengl.GL11.glVertex2f(ix, iy);
+            org.lwjgl.opengl.GL11.glTexCoord2f(0.0f, 1.0f); org.lwjgl.opengl.GL11.glVertex2f(ix, iy + iconSize);
+            org.lwjgl.opengl.GL11.glTexCoord2f(1.0f, 1.0f); org.lwjgl.opengl.GL11.glVertex2f(ix + iconSize, iy + iconSize);
+            org.lwjgl.opengl.GL11.glTexCoord2f(1.0f, 0.0f); org.lwjgl.opengl.GL11.glVertex2f(ix + iconSize, iy);
+            org.lwjgl.opengl.GL11.glEnd();
+            org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL11.GL_TEXTURE_2D);
+        } else {
+            ComGL.drawModuleIcon("server_address", ix + iconSize * 0.5f, iy + iconSize * 0.5f, iconSize, parseArgb(st.textColor, 0xFFFFFFFF));
+        }
+        drawText(text, ix + iconSize + gap, y + (boxH - lineH) * 0.5f, s, parseArgb(st.textColor, 0xFFFFFFFF), st.textShadow);
+    }
+
+    private static void renderSaturationHud(HudElement el, int scaledW, int scaledH, boolean preview) {
+        ModuleConfigs.SaturationConfig cfg = ComRuntime.getModuleConfigs().saturation;
+        ModuleConfigs.HudStyleConfig st = cfg.style;
+        el.setScale(st.scale);
+        float satVal = preview ? 5.0f : SaturationState.saturationLevel;
+        String text = String.format(java.util.Locale.US, "Saturation: %.1f", Float.valueOf(satVal));
+        drawStyledTextBox(el, st, text, null, null, null, scaledW, scaledH, false);
+    }
+
+    private static void renderBossBar(HudElement el, int scaledW, int scaledH, boolean preview) {
+        ModuleConfigs.BossBarConfig cfg = ComRuntime.getModuleConfigs().bossBar;
+        float s = cfg.useMcGuiScale ? 1.0f : cfg.scale;
+        el.setScale(s);
+        String name = preview && !BossBarState.active ? "Ender Dragon" : BossBarState.bossName;
+        float pct = preview && !BossBarState.active ? 1.0f : BossBarState.healthScale;
+        if (!cfg.renderHealth && !cfg.renderText) {
+            return;
+        }
+        float barW = 182.0f * s;
+        float barH = 5.0f * s;
+        float textH = cfg.renderText ? (VanillaFont.getLineHeight(s) + 1.0f * s) : 0.0f;
+        float totalH = textH + (cfg.renderHealth ? barH : 0.0f);
+        float x = cfg.lockToVanillaPosition ? (scaledW - barW) * 0.5f : el.getX(scaledW);
+        float y = cfg.lockToVanillaPosition ? 3.0f : el.getY(scaledH);
+        if (x + barW > scaledW) x = Math.max(0.0f, scaledW - barW);
+        if (y + totalH > scaledH) y = Math.max(0.0f, scaledH - totalH);
+        el.setRenderedBounds(x, y, barW, Math.max(8.0f * s, totalH));
+        if (cfg.renderText) {
+            float tw = VanillaFont.getWidth(name, s);
+            drawText(name, x + (barW - tw) * 0.5f, y, s, 0xFFFFFFFF, true);
+        }
+        if (cfg.renderHealth) {
+            float by = y + textH;
+            int fillCol = cfg.useCustomBossBar ? parseArgb(cfg.bossBarColor, 0xFFF249F2) : 0xFFE846E8;
+            int bgCol = 0xFF281828;
+            int rimCol = 0xFF000000;
+            ComGL.drawRect(x - 0.5f * s, by - 0.5f * s, barW + 1.0f * s, barH + 1.0f * s, rimCol);
+            ComGL.drawRect(x, by, barW, barH, bgCol);
+            float fw = barW * Math.max(0.0f, Math.min(1.0f, pct));
+            if (fw > 0.0f) {
+                ComGL.drawRect(x, by, fw, barH, fillCol);
+                ComGL.drawRect(x, by, fw, Math.max(1.0f, barH * 0.35f), 0x44FFFFFF);
+            }
         }
     }
 }

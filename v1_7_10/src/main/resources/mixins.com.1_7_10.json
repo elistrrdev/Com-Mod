@@ -26,7 +26,11 @@
     "EffectRendererMixin",
     "RenderMixin",
     "EntityPlayerMixin",
-    "InventoryPlayerMixin"
+    "InventoryPlayerMixin",
+    "WorldMixin",
+    "RenderGlobalSkyMixin",
+    "RenderTNTPrimedMixin",
+    "GuiContainerMixin"
   ],
   "server": []
 }
