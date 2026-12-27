@@ -1,5 +1,6 @@
 package dev.elistrr.com.v1_7_10.mixin;
 
+import dev.elistrr.com.ComDebug;
 import dev.elistrr.com.module.runtime.ShinyPotsState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -13,6 +14,7 @@ import java.lang.reflect.Method;
 @Mixin(targets = "bex", remap = false)
 public abstract class GuiContainerMixin {
     private static boolean comSpInit;
+    private static boolean comSpErrLogged;
     private static Field fMc;
     private static Method mGetTexMgr;
     private static Method mBindRes;
@@ -44,8 +46,8 @@ public abstract class GuiContainerMixin {
         comSpInit = true;
     }
 
-    private void drawGlintForSlot(Object slot, boolean behind) {
-        if (!ShinyPotsState.isEnabled() || slot == null) {
+    private void drawGlintForStack(Object stack, int sx, int sy, boolean behind) {
+        if (!ShinyPotsState.isEnabled() || stack == null) {
             return;
         }
         if (ShinyPotsState.cfg().renderGlintBehindPotion != behind) {
@@ -56,13 +58,9 @@ public abstract class GuiContainerMixin {
         }
         try {
             ensureInit();
-            Object stack = mSlotStack.invoke(slot);
-            if (stack == null) return;
             Object item = mStackItem.invoke(stack);
             if (!cPotion.isInstance(item)) return;
             int col = ((Integer) mPotionColor.invoke(item, stack, Integer.valueOf(0))).intValue();
-            int sx = fSlotX.getInt(slot);
-            int sy = fSlotY.getInt(slot);
             final Object tm = mGetTexMgr.invoke(fMc.get(this));
             ShinyPotsState.drawSlotGlint(sx, sy, 16.0f, 16.0f, col, new Runnable() {
                 @Override
@@ -73,7 +71,28 @@ public abstract class GuiContainerMixin {
                     }
                 }
             });
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            if (!comSpErrLogged) {
+                comSpErrLogged = true;
+                ComDebug.log("1.7.10 ShinyPots error: " + t);
+            }
+        }
+    }
+
+    private void drawGlintForSlot(Object slot, boolean behind) {
+        if (!ShinyPotsState.isEnabled() || slot == null) {
+            return;
+        }
+        try {
+            ensureInit();
+            Object stack = mSlotStack.invoke(slot);
+            if (stack == null) return;
+            drawGlintForStack(stack, fSlotX.getInt(slot), fSlotY.getInt(slot), behind);
+        } catch (Throwable t) {
+            if (!comSpErrLogged) {
+                comSpErrLogged = true;
+                ComDebug.log("1.7.10 ShinyPots slot error: " + t);
+            }
         }
     }
 
@@ -85,5 +104,15 @@ public abstract class GuiContainerMixin {
     @Inject(method = "a(Laay;)V", at = @At("RETURN"), remap = false)
     private void comDrawSlotGlintOver(@Coerce Object slot, CallbackInfo ci) {
         drawGlintForSlot(slot, false);
+    }
+
+    @Inject(method = "a(Ladd;IILjava/lang/String;)V", at = @At("HEAD"), remap = false)
+    private void comDrawDraggedGlintBehind(@Coerce Object stack, int x, int y, String altText, CallbackInfo ci) {
+        drawGlintForStack(stack, x, y, true);
+    }
+
+    @Inject(method = "a(Ladd;IILjava/lang/String;)V", at = @At("RETURN"), remap = false)
+    private void comDrawDraggedGlintOver(@Coerce Object stack, int x, int y, String altText, CallbackInfo ci) {
+        drawGlintForStack(stack, x, y, false);
     }
 }

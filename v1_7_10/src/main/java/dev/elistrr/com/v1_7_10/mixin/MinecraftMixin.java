@@ -368,6 +368,29 @@ public abstract class MinecraftMixin {
                 dev.elistrr.com.module.runtime.ComboReachState.clearHighlight();
             }
             dev.elistrr.com.module.runtime.TimeChangerState.updateKeys(inWorldNoGui);
+            dev.elistrr.com.module.runtime.FullbrightState.updateKeys(inWorldNoGui);
+            dev.elistrr.com.module.runtime.ChunkBordersState.updateKeys(inWorldNoGui);
+            if (inWorld && dev.elistrr.com.module.runtime.WeatherChangerState.shouldSpawnClientLightning()) {
+                try {
+                    Object wObj = fWorld.get(this);
+                    Object pObj = fPlayer.get(this);
+                    if (wObj != null && pObj != null) {
+                        Class<?> ec = Class.forName("sa");
+                        double rad = dev.elistrr.com.module.runtime.WeatherChangerState.cfg().lightningRadius;
+                        double yOff = dev.elistrr.com.module.runtime.WeatherChangerState.cfg().lightningYOffset;
+                        double lx = ec.getField("s").getDouble(pObj) + (Math.random() * 2.0 - 1.0) * rad;
+                        double ly = ec.getField("t").getDouble(pObj) + yOff;
+                        double lz = ec.getField("u").getDouble(pObj) + (Math.random() * 2.0 - 1.0) * rad;
+                        Object bolt = Class.forName("xh").getConstructor(Class.forName("ahb"), double.class, double.class, double.class)
+                            .newInstance(wObj, Double.valueOf(lx), Double.valueOf(ly), Double.valueOf(lz));
+                        Class.forName("ahb").getMethod("c", ec).invoke(wObj, bolt);
+                        if (dev.elistrr.com.module.runtime.WeatherChangerState.cfg().playThunderSounds) {
+                            ec.getMethod("a", String.class, float.class, float.class).invoke(pObj, "ambient.weather.thunder", Float.valueOf(0.55f), Float.valueOf(0.85f));
+                        }
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
 
             int wpAction = WaypointManager.checkKeys(inWorldNoGui);
             if (wpAction == 1 || wpAction == 2) {

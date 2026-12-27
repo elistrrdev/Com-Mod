@@ -10,6 +10,7 @@ public final class ComRuntime {
     private static volatile boolean fullscreenRefreshPending = false;
     private static volatile int currentFps = 0;
     private static volatile String mcVersion = "unknown";
+    private static volatile long visualChangeVersion = 0L;
 
     static {
         HUD.loadPositionsFromProfile();
@@ -58,11 +59,20 @@ public final class ComRuntime {
         return stored != null && stored.booleanValue();
     }
 
+    public static void notifyVisualChange() {
+        visualChangeVersion++;
+    }
+
+    public static long getVisualChangeVersion() {
+        return visualChangeVersion;
+    }
+
     public static void setModuleEnabled(String id, boolean enabled) {
         Boolean prev = PROFILES.getActiveProfile().moduleEnabled.get(id);
         boolean changed = prev == null || prev.booleanValue() != enabled;
         PROFILES.getActiveProfile().moduleEnabled.put(id, Boolean.valueOf(enabled));
         if (changed) {
+            visualChangeVersion++;
             ComDebug.log("module " + id + " -> " + (enabled ? "ENABLED" : "DISABLED"));
             dev.elistrr.com.module.runtime.ComNotifications.notifyModuleToggle(id, enabled);
             PROFILES.saveDefaultStore();

@@ -100,6 +100,18 @@ public final class ComGuiState {
         if (view == View.HUD_EDITOR) {
             ComHudEditorRenderer.render(scaledW, scaledH, mouseX, mouseY);
         } else if (view == View.MODS || view == View.SETTINGS || view == View.WAYPOINTS || view == View.MODULE_SETTINGS) {
+            if (dev.elistrr.com.module.runtime.MenuBlurState.shouldBlur(false, true)) {
+                ComGL.beginOverlayF(scaledW, scaledH, displayW, displayH);
+                try {
+                    ComGL.blurCurrentFramebufferF(displayW, displayH, scaledW, scaledH);
+                    int bg = dev.elistrr.com.module.runtime.MenuBlurState.getBgColorFor(false, true);
+                    if (((bg >>> 24) & 0xFF) > 0) {
+                        ComGL.drawRect(0.0f, 0.0f, scaledW, scaledH, bg);
+                    }
+                } finally {
+                    ComGL.endOverlay();
+                }
+            }
             ComModGuiRenderer.render(scaledW, scaledH, displayW, displayH, mouseX, mouseY);
         }
     }

@@ -5,6 +5,9 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL14;
+import org.lwjgl.opengl.GL20;
+import org.lwjgl.opengl.GL30;
+import org.lwjgl.opengl.GLContext;
 
 import javax.imageio.ImageIO;
 import java.awt.BasicStroke;
@@ -29,6 +32,21 @@ public final class ComGL {
     private static int blurTextureId = -1;
     private static int blurTexW = 0;
     private static int blurTexH = 0;
+    private static int kawaseDownProg = -1;
+    private static int kawaseUpProg = -1;
+    private static boolean kawaseInitAttempted = false;
+    private static boolean kawaseSupported = false;
+    private static int kawaseDownTexLoc = -1;
+    private static int kawaseDownHalfPxLoc = -1;
+    private static int kawaseDownOffsetLoc = -1;
+    private static int kawaseUpTexLoc = -1;
+    private static int kawaseUpHalfPxLoc = -1;
+    private static int kawaseUpOffsetLoc = -1;
+    private static final int KAWASE_MAX_LEVELS = 5;
+    private static final int[] kawaseFbos = new int[KAWASE_MAX_LEVELS];
+    private static final int[] kawaseTexs = new int[KAWASE_MAX_LEVELS];
+    private static final int[] kawaseW = new int[KAWASE_MAX_LEVELS];
+    private static final int[] kawaseH = new int[KAWASE_MAX_LEVELS];
     private static float currentPixelScale = 2.0f;
     private static int gearIconTex = -1;
     private static int starOutlineTex = -1;
@@ -74,6 +92,16 @@ public final class ComGL {
     private static int iconBlockOutlineTex = -1;
     private static int iconBossBarTex = -1;
     private static int iconFreelookTex = -1;
+    private static int iconMenuBlurTex = -1;
+    private static int iconHitboxTex = -1;
+    private static int iconFullbrightTex = -1;
+    private static int iconWeatherChangerTex = -1;
+    private static int iconChunkBordersTex = -1;
+    private static int iconHurtCamTex = -1;
+    private static int iconDamageTintTex = -1;
+    private static int iconOverlayTex = -1;
+    private static int iconActionBarTex = -1;
+    private static int iconF3DisplayTex = -1;
     private static int backArrowTex = -1;
     private static int chevronRightTex = -1;
     private static int chevronLeftTex = -1;
@@ -165,9 +193,255 @@ public final class ComGL {
     }
 
     public static void blurCurrentFramebufferF(int displayWidth, int displayHeight, float scaledWidth, float scaledHeight) {
+        int strength = dev.elistrr.com.module.runtime.MenuBlurState.isEnabled() ? dev.elistrr.com.module.runtime.MenuBlurState.cfg().blurStrength : 4;
+        blurCurrentFramebufferStrength(displayWidth, displayHeight, scaledWidth, scaledHeight, strength);
+    }
+
+    private static void ensureKawaseShaders() {
+        if (kawaseInitAttempted) {
+            return;
+        }
+        kawaseInitAttempted = true;
+        try {
+            if (!GLContext.getCapabilities().OpenGL20 || !GLContext.getCapabilities().OpenGL30) {
+                dev.elistrr.com.ComDebug.log("MenuBlur Dual Kawase unavailable (no GL20/GL30), using mipmap fallback");
+                return;
+            }
+            String vertSrc = "#version 120\n"
+                + "void main() {\n"
+                + "    gl_TexCoord[0] = gl_MultiTexCoord0;\n"
+                + "    gl_Position = gl_ModelViewProjectionMatrix * gl_Vertex;\n"
+                + "}";
+            String downFragSrc = "#version 120\n"
+                + "uniform sampler2D u_tex;\n"
+                + "uniform vec2 u_halfpixel;\n"
+                + "uniform float u_offset;\n"
+                + "void main() {\n"
+                + "    vec2 uv = gl_TexCoord[0].xy;\n"
+                + "    vec2 hp = u_halfpixel * u_offset;\n"
+                + "    vec4 sum = texture2D(u_tex, uv) * 4.0;\n"
+                + "    sum += texture2D(u_tex, uv - hp);\n"
+                + "    sum += texture2D(u_tex, uv + hp);\n"
+                + "    sum += texture2D(u_tex, uv + vec2(hp.x, -hp.y));\n"
+                + "    sum += texture2D(u_tex, uv - vec2(hp.x, -hp.y));\n"
+                + "    gl_FragColor = vec4(sum.rgb * 0.125, 1.0);\n"
+                + "}";
+            String upFragSrc = "#version 120\n"
+                + "uniform sampler2D u_tex;\n"
+                + "uniform vec2 u_halfpixel;\n"
+                + "uniform float u_offset;\n"
+                + "void main() {\n"
+                + "    vec2 uv = gl_TexCoord[0].xy;\n"
+                + "    vec2 hp = u_halfpixel * u_offset;\n"
+                + "    vec4 sum = texture2D(u_tex, uv + vec2(-hp.x * 2.0, 0.0));\n"
+                + "    sum += texture2D(u_tex, uv + vec2(-hp.x, hp.y)) * 2.0;\n"
+                + "    sum += texture2D(u_tex, uv + vec2(0.0, hp.y * 2.0));\n"
+                + "    sum += texture2D(u_tex, uv + vec2(hp.x, hp.y)) * 2.0;\n"
+                + "    sum += texture2D(u_tex, uv + vec2(hp.x * 2.0, 0.0));\n"
+                + "    sum += texture2D(u_tex, uv + vec2(hp.x, -hp.y)) * 2.0;\n"
+                + "    sum += texture2D(u_tex, uv + vec2(0.0, -hp.y * 2.0));\n"
+                + "    sum += texture2D(u_tex, uv + vec2(-hp.x, -hp.y)) * 2.0;\n"
+                + "    gl_FragColor = vec4(sum.rgb * (1.0 / 12.0), 1.0);\n"
+                + "}";
+            kawaseDownProg = linkShaderProgram(vertSrc, downFragSrc);
+            kawaseUpProg = linkShaderProgram(vertSrc, upFragSrc);
+            if (kawaseDownProg > 0 && kawaseUpProg > 0) {
+                kawaseDownTexLoc = GL20.glGetUniformLocation(kawaseDownProg, "u_tex");
+                kawaseDownHalfPxLoc = GL20.glGetUniformLocation(kawaseDownProg, "u_halfpixel");
+                kawaseDownOffsetLoc = GL20.glGetUniformLocation(kawaseDownProg, "u_offset");
+                kawaseUpTexLoc = GL20.glGetUniformLocation(kawaseUpProg, "u_tex");
+                kawaseUpHalfPxLoc = GL20.glGetUniformLocation(kawaseUpProg, "u_halfpixel");
+                kawaseUpOffsetLoc = GL20.glGetUniformLocation(kawaseUpProg, "u_offset");
+                kawaseSupported = true;
+                dev.elistrr.com.ComDebug.log("MenuBlur Dual Kawase shaders compiled OK");
+            } else {
+                dev.elistrr.com.ComDebug.log("MenuBlur Dual Kawase shader link failed, using mipmap fallback");
+            }
+        } catch (Throwable t) {
+            dev.elistrr.com.ComDebug.log("MenuBlur Dual Kawase init error: " + t.getMessage());
+            kawaseSupported = false;
+        }
+    }
+
+    private static int linkShaderProgram(String vertSrc, String fragSrc) {
+        int vs = GL20.glCreateShader(GL20.GL_VERTEX_SHADER);
+        GL20.glShaderSource(vs, vertSrc);
+        GL20.glCompileShader(vs);
+        if (GL20.glGetShaderi(vs, GL20.GL_COMPILE_STATUS) == GL11.GL_FALSE) {
+            dev.elistrr.com.ComDebug.log("Kawase VS error: " + GL20.glGetShaderInfoLog(vs, 512));
+            GL20.glDeleteShader(vs);
+            return -1;
+        }
+        int fs = GL20.glCreateShader(GL20.GL_FRAGMENT_SHADER);
+        GL20.glShaderSource(fs, fragSrc);
+        GL20.glCompileShader(fs);
+        if (GL20.glGetShaderi(fs, GL20.GL_COMPILE_STATUS) == GL11.GL_FALSE) {
+            dev.elistrr.com.ComDebug.log("Kawase FS error: " + GL20.glGetShaderInfoLog(fs, 512));
+            GL20.glDeleteShader(vs);
+            GL20.glDeleteShader(fs);
+            return -1;
+        }
+        int prog = GL20.glCreateProgram();
+        GL20.glAttachShader(prog, vs);
+        GL20.glAttachShader(prog, fs);
+        GL20.glLinkProgram(prog);
+        GL20.glDeleteShader(vs);
+        GL20.glDeleteShader(fs);
+        if (GL20.glGetProgrami(prog, GL20.GL_LINK_STATUS) == GL11.GL_FALSE) {
+            dev.elistrr.com.ComDebug.log("Kawase link error: " + GL20.glGetProgramInfoLog(prog, 512));
+            GL20.glDeleteProgram(prog);
+            return -1;
+        }
+        return prog;
+    }
+
+    private static void ensureKawaseTargets(int displayWidth, int displayHeight) {
+        if (blurTextureId <= 0 || blurTexW != displayWidth || blurTexH != displayHeight) {
+            if (blurTextureId > 0) {
+                GL11.glDeleteTextures(blurTextureId);
+            }
+            blurTextureId = GL11.glGenTextures();
+            blurTexW = displayWidth;
+            blurTexH = displayHeight;
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, blurTextureId);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, displayWidth, displayHeight, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
+            int w = displayWidth;
+            int h = displayHeight;
+            for (int i = 0; i < KAWASE_MAX_LEVELS; i++) {
+                w = Math.max(1, w >> 1);
+                h = Math.max(1, h >> 1);
+                kawaseW[i] = w;
+                kawaseH[i] = h;
+                if (kawaseTexs[i] > 0) {
+                    GL11.glDeleteTextures(kawaseTexs[i]);
+                }
+                if (kawaseFbos[i] > 0) {
+                    GL30.glDeleteFramebuffers(kawaseFbos[i]);
+                }
+                int tex = GL11.glGenTextures();
+                GL11.glBindTexture(GL11.GL_TEXTURE_2D, tex);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+                GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, w, h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
+                int fbo = GL30.glGenFramebuffers();
+                GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
+                GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, tex, 0);
+                kawaseTexs[i] = tex;
+                kawaseFbos[i] = fbo;
+            }
+        }
+    }
+
+    private static void drawUnitQuad() {
+        GL11.glBegin(GL11.GL_QUADS);
+        GL11.glTexCoord2f(0.0f, 0.0f);
+        GL11.glVertex2f(0.0f, 0.0f);
+        GL11.glTexCoord2f(1.0f, 0.0f);
+        GL11.glVertex2f(1.0f, 0.0f);
+        GL11.glTexCoord2f(1.0f, 1.0f);
+        GL11.glVertex2f(1.0f, 1.0f);
+        GL11.glTexCoord2f(0.0f, 1.0f);
+        GL11.glVertex2f(0.0f, 1.0f);
+        GL11.glEnd();
+    }
+
+    public static void blurCurrentFramebufferStrength(int displayWidth, int displayHeight, float scaledWidth, float scaledHeight, int strength) {
         if (displayWidth <= 0 || displayHeight <= 0 || scaledWidth <= 0.0f || scaledHeight <= 0.0f) {
             return;
         }
+        int clamped = Math.max(1, Math.min(10, strength));
+        ensureKawaseShaders();
+        if (kawaseSupported) {
+            int prevFbo = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
+            int prevProg = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
+            int prevTex = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+            java.nio.IntBuffer vp = BufferUtils.createIntBuffer(16);
+            GL11.glGetInteger(GL11.GL_VIEWPORT, vp);
+            try {
+                ensureKawaseTargets(displayWidth, displayHeight);
+                GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, prevFbo);
+                GL11.glBindTexture(GL11.GL_TEXTURE_2D, blurTextureId);
+                GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, displayWidth, displayHeight);
+
+                GL11.glDisable(GL11.GL_BLEND);
+                GL11.glDisable(GL11.GL_DEPTH_TEST);
+                GL11.glDisable(GL11.GL_ALPHA_TEST);
+                GL11.glDisable(GL11.GL_CULL_FACE);
+                GL11.glEnable(GL11.GL_TEXTURE_2D);
+                GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+
+                GL11.glMatrixMode(GL11.GL_PROJECTION);
+                GL11.glPushMatrix();
+                GL11.glLoadIdentity();
+                GL11.glOrtho(0.0, 1.0, 0.0, 1.0, -1.0, 1.0);
+                GL11.glMatrixMode(GL11.GL_MODELVIEW);
+                GL11.glPushMatrix();
+                GL11.glLoadIdentity();
+
+                int passes = Math.max(2, Math.min(KAWASE_MAX_LEVELS, 1 + (clamped + 1) / 2));
+                float offset = 0.85f + clamped * 0.28f;
+
+                GL20.glUseProgram(kawaseDownProg);
+                GL20.glUniform1i(kawaseDownTexLoc, 0);
+                GL20.glUniform1f(kawaseDownOffsetLoc, offset);
+
+                int srcTex = blurTextureId;
+                int srcW = displayWidth;
+                int srcH = displayHeight;
+                for (int i = 0; i < passes; i++) {
+                    GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, kawaseFbos[i]);
+                    GL11.glViewport(0, 0, kawaseW[i], kawaseH[i]);
+                    GL11.glBindTexture(GL11.GL_TEXTURE_2D, srcTex);
+                    GL20.glUniform2f(kawaseDownHalfPxLoc, 0.5f / srcW, 0.5f / srcH);
+                    drawUnitQuad();
+                    srcTex = kawaseTexs[i];
+                    srcW = kawaseW[i];
+                    srcH = kawaseH[i];
+                }
+
+                GL20.glUseProgram(kawaseUpProg);
+                GL20.glUniform1i(kawaseUpTexLoc, 0);
+                GL20.glUniform1f(kawaseUpOffsetLoc, offset);
+
+                for (int i = passes - 2; i >= 0; i--) {
+                    GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, kawaseFbos[i]);
+                    GL11.glViewport(0, 0, kawaseW[i], kawaseH[i]);
+                    GL11.glBindTexture(GL11.GL_TEXTURE_2D, srcTex);
+                    GL20.glUniform2f(kawaseUpHalfPxLoc, 0.5f / srcW, 0.5f / srcH);
+                    drawUnitQuad();
+                    srcTex = kawaseTexs[i];
+                    srcW = kawaseW[i];
+                    srcH = kawaseH[i];
+                }
+
+                GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, prevFbo);
+                GL11.glViewport(vp.get(0), vp.get(1), vp.get(2), vp.get(3));
+                GL11.glBindTexture(GL11.GL_TEXTURE_2D, srcTex);
+                GL20.glUniform2f(kawaseUpHalfPxLoc, 0.5f / srcW, 0.5f / srcH);
+                drawUnitQuad();
+
+                GL11.glMatrixMode(GL11.GL_PROJECTION);
+                GL11.glPopMatrix();
+                GL11.glMatrixMode(GL11.GL_MODELVIEW);
+                GL11.glPopMatrix();
+            } finally {
+                GL20.glUseProgram(prevProg);
+                GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, prevFbo);
+                GL11.glViewport(vp.get(0), vp.get(1), vp.get(2), vp.get(3));
+                GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex);
+                GL11.glEnable(GL11.GL_BLEND);
+                GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                GL11.glDisable(GL11.GL_TEXTURE_2D);
+            }
+            return;
+        }
+        int baseLevel = Math.max(1, Math.min(5, 1 + clamped / 2));
         if (blurTextureId <= 0 || blurTexW != displayWidth || blurTexH != displayHeight) {
             if (blurTextureId > 0) {
                 GL11.glDeleteTextures(blurTextureId);
@@ -185,37 +459,22 @@ public final class ComGL {
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, 6);
             GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, displayWidth, displayHeight, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
         }
-
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, blurTextureId);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_BASE_LEVEL, 0);
         GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, displayWidth, displayHeight);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_BASE_LEVEL, 4);
-
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_BASE_LEVEL, baseLevel);
         GL11.glEnable(GL11.GL_TEXTURE_2D);
-        float du = 0.012f;
-        float dv = 0.018f;
-        float[][] taps = {
-            {0.0f, 0.0f, 1.0f},
-            {-du, 0.0f, 0.30f},
-            {du, 0.0f, 0.28f},
-            {0.0f, -dv, 0.26f},
-            {0.0f, dv, 0.24f}
-        };
-        for (int i = 0; i < taps.length; i++) {
-            float ox = taps[i][0];
-            float oy = taps[i][1];
-            GL11.glColor4f(1.0f, 1.0f, 1.0f, taps[i][2]);
-            GL11.glBegin(GL11.GL_QUADS);
-            GL11.glTexCoord2f(ox, 1.0f + oy);
-            GL11.glVertex2f(0.0f, 0.0f);
-            GL11.glTexCoord2f(ox, oy);
-            GL11.glVertex2f(0.0f, scaledHeight);
-            GL11.glTexCoord2f(1.0f + ox, oy);
-            GL11.glVertex2f(scaledWidth, scaledHeight);
-            GL11.glTexCoord2f(1.0f + ox, 1.0f + oy);
-            GL11.glVertex2f(scaledWidth, 0.0f);
-            GL11.glEnd();
-        }
+        GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+        GL11.glBegin(GL11.GL_QUADS);
+        GL11.glTexCoord2f(0.0f, 1.0f);
+        GL11.glVertex2f(0.0f, 0.0f);
+        GL11.glTexCoord2f(0.0f, 0.0f);
+        GL11.glVertex2f(0.0f, scaledHeight);
+        GL11.glTexCoord2f(1.0f, 0.0f);
+        GL11.glVertex2f(scaledWidth, scaledHeight);
+        GL11.glTexCoord2f(1.0f, 1.0f);
+        GL11.glVertex2f(scaledWidth, 0.0f);
+        GL11.glEnd();
         GL11.glDisable(GL11.GL_TEXTURE_2D);
     }
 
@@ -1031,6 +1290,76 @@ public final class ComGL {
             drawIconTex(iconFreelookTex, cx, cy, size, argb);
             return;
         }
+        if ("menu_blur".equals(moduleId)) {
+            if (iconMenuBlurTex <= 0) {
+                iconMenuBlurTex = bakeMenuBlurTexture();
+            }
+            drawIconTex(iconMenuBlurTex, cx, cy, size, argb);
+            return;
+        }
+        if ("hitbox".equals(moduleId)) {
+            if (iconHitboxTex <= 0) {
+                iconHitboxTex = bakeHitboxTexture();
+            }
+            drawIconTex(iconHitboxTex, cx, cy, size, argb);
+            return;
+        }
+        if ("lighting".equals(moduleId)) {
+            if (iconFullbrightTex <= 0) {
+                iconFullbrightTex = bakeFullbrightTexture();
+            }
+            drawIconTex(iconFullbrightTex, cx, cy, size, argb);
+            return;
+        }
+        if ("weather_changer".equals(moduleId)) {
+            if (iconWeatherChangerTex <= 0) {
+                iconWeatherChangerTex = bakeWeatherChangerTexture();
+            }
+            drawIconTex(iconWeatherChangerTex, cx, cy, size, argb);
+            return;
+        }
+        if ("chunk_borders".equals(moduleId)) {
+            if (iconChunkBordersTex <= 0) {
+                iconChunkBordersTex = bakeChunkBordersTexture();
+            }
+            drawIconTex(iconChunkBordersTex, cx, cy, size, argb);
+            return;
+        }
+        if ("hurt_cam".equals(moduleId)) {
+            if (iconHurtCamTex <= 0) {
+                iconHurtCamTex = bakeHurtCamTexture();
+            }
+            drawIconTex(iconHurtCamTex, cx, cy, size, argb);
+            return;
+        }
+        if ("damage_tint".equals(moduleId)) {
+            if (iconDamageTintTex <= 0) {
+                iconDamageTintTex = bakeDamageTintTexture();
+            }
+            drawIconTex(iconDamageTintTex, cx, cy, size, argb);
+            return;
+        }
+        if ("overlay".equals(moduleId)) {
+            if (iconOverlayTex <= 0) {
+                iconOverlayTex = bakeOverlayTexture();
+            }
+            drawIconTex(iconOverlayTex, cx, cy, size, argb);
+            return;
+        }
+        if ("action_bar".equals(moduleId)) {
+            if (iconActionBarTex <= 0) {
+                iconActionBarTex = bakeActionBarTexture();
+            }
+            drawIconTex(iconActionBarTex, cx, cy, size, argb);
+            return;
+        }
+        if ("f3_display".equals(moduleId)) {
+            if (iconF3DisplayTex <= 0) {
+                iconF3DisplayTex = bakeF3DisplayTexture();
+            }
+            drawIconTex(iconF3DisplayTex, cx, cy, size, argb);
+            return;
+        }
         drawModuleBadgeIcon(cx, cy, size * 0.42f, argb);
     }
 
@@ -1443,13 +1772,38 @@ public final class ComGL {
         BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = createIconGraphics(img);
         g.setStroke(new BasicStroke(5.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.drawRoundRect(36, 14, 24, 10, 4, 4);
-        g.drawOval(22, 34, 52, 48);
-        g.fillOval(32, 48, 32, 26);
-        g.fillOval(68, 16, 12, 12);
-        g.fillOval(14, 24, 10, 10);
+        g.drawRoundRect(34, 12, 22, 10, 4, 4);
+        Path2D.Double flask = new Path2D.Double();
+        flask.moveTo(39, 22);
+        flask.lineTo(39, 36);
+        flask.quadTo(18, 46, 18, 64);
+        flask.quadTo(18, 84, 45, 84);
+        flask.quadTo(72, 84, 72, 64);
+        flask.quadTo(72, 46, 51, 36);
+        flask.lineTo(51, 22);
+        g.draw(flask);
+        Path2D.Double liq = new Path2D.Double();
+        liq.moveTo(27, 60);
+        liq.quadTo(27, 76, 45, 76);
+        liq.quadTo(63, 76, 63, 60);
+        liq.closePath();
+        g.fill(liq);
+        drawFourPointStar(g, 76, 22, 11.0, 3.2);
+        drawFourPointStar(g, 20, 28, 7.5, 2.2);
         g.dispose();
         return uploadRgbaImage(img, true);
+    }
+
+    private static void drawFourPointStar(Graphics2D g, double cx, double cy, double outer, double inner) {
+        Path2D.Double p = new Path2D.Double();
+        for (int i = 0; i < 8; i++) {
+            double r = (i % 2 == 0) ? outer : inner;
+            double a = Math.toRadians(i * 45.0 - 90.0);
+            if (i == 0) p.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+            else p.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+        }
+        p.closePath();
+        g.fill(p);
     }
 
     private static int bakeBlockOutlineTexture() {
@@ -1482,11 +1836,174 @@ public final class ComGL {
         int s = 96;
         BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = createIconGraphics(img);
+        double cx = 48.0, cy = 48.0, r = 34.0;
+        g.setStroke(new BasicStroke(5.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(new Arc2D.Double(cx - r, cy - r, r * 2.0, r * 2.0, 62, 260, Arc2D.OPEN));
+        drawArrowHead(g, cx, cy, r, Math.toRadians(62), 1.0);
+        Path2D.Double eye = new Path2D.Double();
+        eye.moveTo(cx - 19.0, cy);
+        eye.quadTo(cx, cy - 15.0, cx + 19.0, cy);
+        eye.quadTo(cx, cy + 15.0, cx - 19.0, cy);
+        eye.closePath();
+        g.draw(eye);
+        g.fillOval((int) (cx - 6.5), (int) (cy - 6.5), 13, 13);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeMenuBlurTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(5.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawRoundRect(16, 18, 64, 60, 10, 10);
+        g.setColor(new Color(255, 255, 255, 160));
+        g.fillRoundRect(26, 30, 44, 10, 4, 4);
+        g.setColor(new Color(255, 255, 255, 100));
+        g.fillRoundRect(26, 46, 44, 10, 4, 4);
+        g.setColor(new Color(255, 255, 255, 55));
+        g.fillRoundRect(26, 62, 44, 10, 4, 4);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeHitboxTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(5.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawRect(18, 28, 44, 44);
+        g.drawRect(34, 14, 44, 44);
+        g.drawLine(18, 28, 34, 14);
+        g.drawLine(62, 28, 78, 14);
+        g.drawLine(18, 72, 34, 58);
+        g.drawLine(62, 72, 78, 58);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeFullbrightTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(5.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.fillOval(30, 30, 36, 36);
+        for (int i = 0; i < 8; i++) {
+            double a = i * Math.PI / 4.0;
+            int x1 = (int) Math.round(48 + Math.cos(a) * 26);
+            int y1 = (int) Math.round(48 + Math.sin(a) * 26);
+            int x2 = (int) Math.round(48 + Math.cos(a) * 37);
+            int y2 = (int) Math.round(48 + Math.sin(a) * 37);
+            g.drawLine(x1, y1, x2, y2);
+        }
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeWeatherChangerTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
         g.setStroke(new BasicStroke(5.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.draw(new Arc2D.Double(14, 14, 68, 68, 30, 300, Arc2D.OPEN));
-        g.fillOval(38, 38, 20, 20);
-        g.drawLine(72, 22, 82, 32);
-        g.drawLine(72, 22, 62, 30);
+        g.fillOval(22, 30, 28, 28);
+        g.fillOval(38, 20, 32, 32);
+        g.fillRoundRect(20, 42, 54, 18, 9, 9);
+        g.drawLine(32, 68, 26, 80);
+        g.drawLine(48, 68, 42, 80);
+        g.drawLine(64, 68, 58, 80);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeChunkBordersTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(5.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawRect(18, 18, 60, 60);
+        g.drawLine(38, 18, 38, 78);
+        g.drawLine(58, 18, 58, 78);
+        g.drawLine(18, 38, 78, 38);
+        g.drawLine(18, 58, 78, 58);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeHurtCamTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(5.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawRoundRect(20, 28, 56, 42, 10, 10);
+        g.drawOval(36, 37, 24, 24);
+        g.drawLine(12, 34, 16, 48);
+        g.drawLine(84, 34, 80, 48);
+        g.drawLine(36, 16, 48, 22);
+        g.drawLine(60, 16, 48, 22);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeDamageTintTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(5.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawRoundRect(16, 20, 64, 56, 10, 10);
+        g.setColor(new Color(255, 255, 255, 95));
+        g.setStroke(new BasicStroke(10.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawRoundRect(22, 26, 52, 44, 6, 6);
+        g.setColor(Color.WHITE);
+        Path2D.Double heart = new Path2D.Double();
+        heart.moveTo(48, 61);
+        heart.curveTo(33, 50, 32, 36, 41, 36);
+        heart.curveTo(45, 36, 48, 40, 48, 42);
+        heart.curveTo(48, 40, 51, 36, 55, 36);
+        heart.curveTo(64, 36, 63, 50, 48, 61);
+        heart.closePath();
+        g.fill(heart);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeOverlayTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(5.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawRoundRect(16, 18, 46, 42, 8, 8);
+        g.setColor(new Color(255, 255, 255, 165));
+        g.fillRoundRect(34, 36, 46, 42, 8, 8);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeActionBarTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(5.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawRoundRect(14, 52, 68, 22, 8, 8);
+        g.fillRoundRect(24, 30, 48, 12, 6, 6);
+        g.fillRect(22, 60, 12, 6);
+        g.fillRect(42, 60, 12, 6);
+        g.fillRect(62, 60, 12, 6);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeF3DisplayTexture() {
+        int s = 96;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(5.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawRoundRect(14, 18, 68, 60, 8, 8);
+        g.setFont(new java.awt.Font("SansSerif", java.awt.Font.BOLD, 34));
+        java.awt.FontMetrics fm = g.getFontMetrics();
+        String txt = "F3";
+        int tx = (s - fm.stringWidth(txt)) / 2;
+        int ty = (s + fm.getAscent() - fm.getDescent()) / 2 + 1;
+        g.drawString(txt, tx, ty);
         g.dispose();
         return uploadRgbaImage(img, true);
     }

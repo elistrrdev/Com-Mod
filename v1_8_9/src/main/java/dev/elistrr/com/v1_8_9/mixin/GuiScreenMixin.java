@@ -192,6 +192,46 @@ public abstract class GuiScreenMixin {
         }
     }
 
+    @Inject(method = "b_(I)V", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comMenuBlurWorldBg(int tint, CallbackInfo ci) {
+        if (ComGuiState.isActive(this) || !dev.elistrr.com.module.runtime.MenuBlurState.isEnabled()) {
+            return;
+        }
+        String cn = this.getClass().getName();
+        boolean isPause = "axp".equals(cn);
+        boolean isInv = false;
+        try {
+            isInv = Class.forName("ayl").isInstance(this);
+        } catch (Throwable ignored) {
+        }
+        if (!isPause && !isInv) {
+            return;
+        }
+        if (!dev.elistrr.com.module.runtime.MenuBlurState.shouldBlur(isPause, false)) {
+            return;
+        }
+        try {
+            ensureReflect();
+            Object mc = fMc.get(this);
+            int sw = fWidth.getInt(this);
+            int sh = fHeight.getInt(this);
+            int dw = fDisplayW.getInt(mc);
+            int dh = fDisplayH.getInt(mc);
+            dev.elistrr.com.render.ComGL.beginOverlayF(sw, sh, dw, dh);
+            try {
+                dev.elistrr.com.render.ComGL.blurCurrentFramebufferF(dw, dh, sw, sh);
+                int bg = dev.elistrr.com.module.runtime.MenuBlurState.getBgColorFor(isPause, false);
+                if (((bg >>> 24) & 0xFF) > 0) {
+                    dev.elistrr.com.render.ComGL.drawRect(0.0f, 0.0f, sw, sh, bg);
+                }
+            } finally {
+                dev.elistrr.com.render.ComGL.endOverlay();
+            }
+            ci.cancel();
+        } catch (Throwable ignored) {
+        }
+    }
+
     @org.spongepowered.asm.mixin.injection.ModifyArg(
         method = "a(Lzx;II)V",
         at = @At(value = "INVOKE", target = "Laxu;a(Ljava/util/List;II)V"),

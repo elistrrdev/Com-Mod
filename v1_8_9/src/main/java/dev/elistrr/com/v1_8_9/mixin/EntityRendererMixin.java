@@ -1,8 +1,14 @@
 package dev.elistrr.com.v1_8_9.mixin;
 
 import dev.elistrr.com.ComRuntime;
+import dev.elistrr.com.module.runtime.ChunkBordersState;
 import dev.elistrr.com.module.runtime.FreelookState;
+import dev.elistrr.com.module.runtime.FullbrightState;
+import dev.elistrr.com.module.runtime.HudRenderer;
+import dev.elistrr.com.module.runtime.HurtCamState;
+import dev.elistrr.com.module.runtime.OverlayState;
 import dev.elistrr.com.module.runtime.Visuals17State;
+import dev.elistrr.com.module.runtime.WeatherChangerState;
 import dev.elistrr.com.module.runtime.WaypointRenderer;
 import dev.elistrr.com.module.runtime.ZoomController;
 import org.spongepowered.asm.mixin.Mixin;
@@ -42,6 +48,13 @@ public abstract class EntityRendererMixin {
     private static boolean comFlSwapped = false;
     private static float comSaveYaw, comSavePitch, comSavePrevYaw, comSavePrevPitch;
     private static Object comSaveEntity;
+    private static Field fGamma;
+    private static Field fLightmapDirty;
+    private static boolean comFbSwapped = false;
+    private static float comSaveGamma = 0.0f;
+    private static boolean comFbLastEnabled = false;
+    private static float comFbLastBoost = Float.NaN;
+    private static long comFbLastVer = -1L;
 
     private static void ensureFlReflect() throws Exception {
         if (comFlInit) return;
@@ -104,7 +117,7 @@ public abstract class EntityRendererMixin {
             if (mc != null && gs != null && pl != null) {
                 boolean inWorldNoGui = fCurrentScreen.get(mc) == null;
                 boolean wasActive = FreelookState.isActive();
-                FreelookState.update(inWorldNoGui, fYaw.getFloat(pl), fPitch.getFloat(pl), fThirdPerson.getInt(gs), false);
+                FreelookState.update(inWorldNoGui, fYaw.getFloat(pl), fPitch.getFloat(pl), fThirdPerson.getInt(gs));
                 boolean nowActive = FreelookState.isActive();
                 if (nowActive && !wasActive) {
                     comFlWasActive = true;
@@ -174,8 +187,8 @@ public abstract class EntityRendererMixin {
         }
     }
 
-    @Inject(method = "f(F)V", at = @At("HEAD"), remap = false)
-    private void comFreelookOrientHead(float partialTicks, CallbackInfo ci) {
+    @Inject(method = "a(IFJ)V", at = @At("HEAD"), remap = false)
+    private void comFreelookWorldHead(int pass, float partialTicks, long finishTimeNano, CallbackInfo ci) {
         comFlSwapped = false;
         if (!FreelookState.isActive()) {
             return;
@@ -202,8 +215,8 @@ public abstract class EntityRendererMixin {
         }
     }
 
-    @Inject(method = "f(F)V", at = @At("RETURN"), remap = false)
-    private void comFreelookOrientReturn(float partialTicks, CallbackInfo ci) {
+    @Inject(method = "a(IFJ)V", at = @At("RETURN"), remap = false)
+    private void comFreelookWorldReturn(int pass, float partialTicks, long finishTimeNano, CallbackInfo ci) {
         if (!comFlSwapped || comSaveEntity == null) {
             return;
         }
@@ -217,9 +230,83 @@ public abstract class EntityRendererMixin {
         }
     }
 
+    @Inject(method = "g(F)V", at = @At("HEAD"), remap = false)
+    private void comFullbrightHead(float partialTicks, CallbackInfo ci) {
+        comFbSwapped = false;
+        boolean enabled = FullbrightState.isEnabled();
+        float boost = FullbrightState.cfg().boostFactor;
+        long ver = ComRuntime.getVisualChangeVersion();
+        if (enabled != comFbLastEnabled || boost != comFbLastBoost || ver != comFbLastVer) {
+            comFbLastEnabled = enabled;
+            comFbLastBoost = boost;
+            comFbLastVer = ver;
+            try {
+                if (fLightmapDirty == null) {
+                    fLightmapDirty = Class.forName("bfk").getDeclaredField("J");
+                    fLightmapDirty.setAccessible(true);
+                }
+                fLightmapDirty.setBoolean(this, true);
+            } catch (Throwable ignored) {
+            }
+        }
+        if (!enabled) {
+            return;
+        }
+        try {
+            ensureReflect();
+            if (fGamma == null) {
+                fGamma = Class.forName("avh").getField("aJ");
+            }
+            Object mc = fMc.get(this);
+            Object gs = mc == null ? null : fGameSettings.get(mc);
+            if (gs == null) return;
+            comSaveGamma = fGamma.getFloat(gs);
+            fGamma.setFloat(gs, FullbrightState.getEffectiveGamma(comSaveGamma));
+            comFbSwapped = true;
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @Inject(method = "g(F)V", at = @At("RETURN"), remap = false)
+    private void comFullbrightReturn(float partialTicks, CallbackInfo ci) {
+        if (!comFbSwapped) {
+            return;
+        }
+        comFbSwapped = false;
+        try {
+            Object mc = fMc.get(this);
+            Object gs = mc == null ? null : fGameSettings.get(mc);
+            if (gs != null && fGamma != null) {
+                fGamma.setFloat(gs, comSaveGamma);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @Inject(method = "c(F)V", at = @At("HEAD"), remap = false)
+    private void comWeatherTintHead(float partialTicks, CallbackInfo ci) {
+        if (!WeatherChangerState.isEnabled()) {
+            return;
+        }
+        int col = HudRenderer.parseArgb(WeatherChangerState.cfg().rainSnowColor, 0xFFFFFFFF);
+        org.lwjgl.opengl.GL11.glColor4f(
+            ((col >>> 16) & 0xFF) / 255.0f,
+            ((col >>> 8) & 0xFF) / 255.0f,
+            (col & 0xFF) / 255.0f,
+            ((col >>> 24) & 0xFF) / 255.0f
+        );
+    }
+
     @Inject(method = "d(F)V", at = @At("HEAD"), cancellable = true, remap = false)
     private void comOldHurtCam(float partialTicks, CallbackInfo ci) {
-        if (Visuals17State.oldHurtCam()) {
+        if (HurtCamState.shouldDisableShake()) {
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "e(F)V", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comOverlayViewBobbing(float partialTicks, CallbackInfo ci) {
+        if (OverlayState.minimalViewBobbing()) {
             ci.cancel();
         }
     }
@@ -257,6 +344,7 @@ public abstract class EntityRendererMixin {
             double camY = fRmY.getDouble(rm);
             double camZ = fRmZ.getDouble(rm);
             dev.elistrr.com.module.runtime.ComboReachState.renderHighlightWorld(camX, camY, camZ);
+            ChunkBordersState.renderWorld(camX, camY, camZ);
             WaypointRenderer.renderWorld(
                 camX,
                 camY,

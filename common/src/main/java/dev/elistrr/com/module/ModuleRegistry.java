@@ -45,16 +45,16 @@ public final class ModuleRegistry {
         addImpl("block_outline", "Block Outline", "Allows you to customize the outline or add an overlay to the block you are pointing at.", ModuleCategory.MECHANIC);
         addImpl("boss_bar", "Boss Bar", "Allows you to hide, move or customize the Minecraft boss bar.", ModuleCategory.HUD);
         addImpl("freelook", "Freelook", "When activated, allows you to change your camera perspective without rotating your player.", ModuleCategory.MECHANIC);
-        add("menu_blur", "Menu Blur", "Blur the background behind menus.", ModuleCategory.MECHANIC);
-        add("hitbox", "Hitbox", "Customize entity hitbox rendering.", ModuleCategory.MECHANIC);
-        add("lighting", "Fullbright", "Adjust client brightness.", ModuleCategory.MECHANIC);
-        add("weather_changer", "Weather Changer", "Override client weather.", ModuleCategory.MECHANIC);
-        add("chunk_borders", "Chunk Borders", "Show chunk boundaries.", ModuleCategory.MECHANIC);
-        add("hurt_cam", "Hurt Cam", "Adjust camera shake on hit.", ModuleCategory.MECHANIC);
-        add("damage_tint", "Damage Tint", "Low health screen vignette.", ModuleCategory.MECHANIC);
-        add("overlay", "Overlay", "Customize screen overlays.", ModuleCategory.SERVER);
-        add("action_bar", "Action Bar", "Move and scale the action bar.", ModuleCategory.HUD);
-        add("f3_display", "F3 Display", "Customize debug overlay.", ModuleCategory.HUD);
+        addImpl("menu_blur", "Menu Blur", "Blurs the background behind menus.", ModuleCategory.MECHANIC);
+        addImpl("hitbox", "Hitbox", "Customize the hitbox displayed in F3+B", ModuleCategory.MECHANIC);
+        addImpl("lighting", "Fullbright", "Adjust client brightness.", ModuleCategory.MECHANIC);
+        addImpl("weather_changer", "Weather Changer", "Customize the current weather.", ModuleCategory.MECHANIC);
+        addImpl("chunk_borders", "Chunk Borders", "View the border of the current chunk", ModuleCategory.MECHANIC);
+        addImpl("hurt_cam", "Hurt Cam", "Manage the hurt camera shaking animation.", ModuleCategory.MECHANIC);
+        addImpl("damage_tint", "Damage Tint", "Adds a tint to the screen when you are low on health.", ModuleCategory.MECHANIC);
+        addImpl("overlay", "Overlay", "Configure various texture overlays, tweaks, and modifiers.", ModuleCategory.SERVER);
+        addImpl("action_bar", "Action Bar", "Allows you to move and scale Minecraft's action bar.", ModuleCategory.HUD);
+        addImpl("f3_display", "F3 Display", "Allows you to move and customize the F3 Debug Screen.", ModuleCategory.HUD);
     }
 
     private ModuleRegistry() {

@@ -125,4 +125,34 @@ public abstract class ItemRendererMixin {
         } catch (Throwable ignored) {
         }
     }
+
+    @Inject(method = "e(F)V", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comOverlayFireHeight(float partialTicks, CallbackInfo ci) {
+        if (dev.elistrr.com.module.runtime.OverlayState.hideFireOverlay()) {
+            ci.cancel();
+            return;
+        }
+        float h = dev.elistrr.com.module.runtime.OverlayState.fireOverlayHeight();
+        if (h <= 0.01f) {
+            ci.cancel();
+            return;
+        }
+        if (h < 0.999f) {
+            org.lwjgl.opengl.GL11.glPushMatrix();
+            org.lwjgl.opengl.GL11.glTranslatef(0.0f, (h - 1.0f) * 0.45f, 0.0f);
+            comFirePushed = true;
+        } else {
+            comFirePushed = false;
+        }
+    }
+
+    private static boolean comFirePushed = false;
+
+    @Inject(method = "e(F)V", at = @At("RETURN"), remap = false)
+    private void comOverlayFireHeightEnd(float partialTicks, CallbackInfo ci) {
+        if (comFirePushed) {
+            comFirePushed = false;
+            org.lwjgl.opengl.GL11.glPopMatrix();
+        }
+    }
 }

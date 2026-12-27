@@ -929,8 +929,45 @@ public abstract class GuiIngameMixin {
         }
     }
 
+    private static int comSavedAbTime = -1;
+
+    @Inject(method = "a(F)V", at = @At("HEAD"), remap = false)
+    private void comActionBarHead(float partialTicks, CallbackInfo ci) {
+        comSavedAbTime = -1;
+        if (!dev.elistrr.com.module.runtime.ActionBarState.isEnabled()) {
+            return;
+        }
+        try {
+            if (comAbText == null) {
+                comAbText = Class.forName("avo").getDeclaredField("o");
+                comAbText.setAccessible(true);
+                comAbTime = Class.forName("avo").getDeclaredField("p");
+                comAbTime.setAccessible(true);
+                comAbPlay = Class.forName("avo").getDeclaredField("q");
+                comAbPlay.setAccessible(true);
+            }
+            String abTxt = (String) comAbText.get(this);
+            int abT = comAbTime.getInt(this);
+            dev.elistrr.com.module.runtime.ActionBarState.currentText = abTxt == null ? "" : abTxt;
+            dev.elistrr.com.module.runtime.ActionBarState.timeLeft = abT;
+            dev.elistrr.com.module.runtime.ActionBarState.isPlaying = comAbPlay.getBoolean(this);
+            if (abT > 0) {
+                comSavedAbTime = abT;
+                comAbTime.setInt(this, 0);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     @Inject(method = "a(F)V", at = @At("RETURN"), remap = false)
     private void comRenderHud(float partialTicks, CallbackInfo ci) {
+        if (comSavedAbTime > 0 && comAbTime != null) {
+            try {
+                comAbTime.setInt(this, comSavedAbTime);
+            } catch (Throwable ignored) {
+            }
+            comSavedAbTime = -1;
+        }
         if (comTitleTimerSuppressed) {
             comTitleTimerSuppressed = false;
             try {
@@ -961,6 +998,25 @@ public abstract class GuiIngameMixin {
             int dh = fDisplayH.getInt(mc);
             dev.elistrr.com.module.runtime.SaturationState.updateCounter = fUpdateCounter.getInt(this);
             dev.elistrr.com.module.runtime.SaturationState.renderHungerOverlay(sw, sh, hideGui);
+            dev.elistrr.com.module.runtime.DamageTintState.renderVignette(sw, sh, hideGui);
+            dev.elistrr.com.module.runtime.F3DisplayState.debugScreenOpen = debugOpen;
+            if (!dev.elistrr.com.module.runtime.ActionBarState.isEnabled()) {
+                try {
+                    if (comAbText == null) {
+                        comAbText = Class.forName("avo").getDeclaredField("o");
+                        comAbText.setAccessible(true);
+                        comAbTime = Class.forName("avo").getDeclaredField("p");
+                        comAbTime.setAccessible(true);
+                        comAbPlay = Class.forName("avo").getDeclaredField("q");
+                        comAbPlay.setAccessible(true);
+                    }
+                    String abTxt = (String) comAbText.get(this);
+                    dev.elistrr.com.module.runtime.ActionBarState.currentText = abTxt == null ? "" : abTxt;
+                    dev.elistrr.com.module.runtime.ActionBarState.timeLeft = comAbTime.getInt(this);
+                    dev.elistrr.com.module.runtime.ActionBarState.isPlaying = comAbPlay.getBoolean(this);
+                } catch (Throwable ignored) {
+                }
+            }
             if (!hideGui && dev.elistrr.com.module.runtime.ShinyPotsState.isEnabled() && dev.elistrr.com.module.runtime.ShinyPotsState.cfg().renderGlintOverEntireSlot) {
                 Object pl = fPlayer.get(mc);
                 Object invObj = pl == null ? null : fInventory.get(pl);
@@ -973,10 +1029,16 @@ public abstract class GuiIngameMixin {
                         Object st = mainArr[hi];
                         if (st != null && cItemPotion.isInstance(mGetStackItem.invoke(st))) {
                             int pCol = ((Integer) mPotionColor.invoke(mGetStackItem.invoke(st), st, Integer.valueOf(0))).intValue();
+                            final int prevTex = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_TEXTURE_BINDING_2D);
                             dev.elistrr.com.module.runtime.ShinyPotsState.drawSlotGlint(hxBase + hi * 20, hyBase, 16.0f, 16.0f, pCol, new Runnable() {
                                 @Override
                                 public void run() {
                                     try { mBindResource.invoke(tmObj, valGlintRes); } catch (Throwable ignored) {}
+                                }
+                            }, new Runnable() {
+                                @Override
+                                public void run() {
+                                    org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, prevTex);
                                 }
                             });
                         }
@@ -988,6 +1050,17 @@ public abstract class GuiIngameMixin {
         } catch (Throwable ex) {
             ComDebug.log("1.8.9 GuiIngame HUD error: " + ex);
         }
+    }
+
+    private static Field comAbText;
+    private static Field comAbTime;
+    private static Field comAbPlay;
+
+    @Inject(method = "a(Ljava/lang/String;Z)V", at = @At("RETURN"), remap = false)
+    private void comCaptureActionBar(String msg, boolean animate, CallbackInfo ci) {
+        dev.elistrr.com.module.runtime.ActionBarState.currentText = msg == null ? "" : msg;
+        dev.elistrr.com.module.runtime.ActionBarState.timeLeft = 60;
+        dev.elistrr.com.module.runtime.ActionBarState.isPlaying = animate;
     }
 
     @Inject(method = "j()V", at = @At("HEAD"), cancellable = true, remap = false)

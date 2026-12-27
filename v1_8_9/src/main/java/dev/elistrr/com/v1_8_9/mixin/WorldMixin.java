@@ -1,6 +1,7 @@
 package dev.elistrr.com.v1_8_9.mixin;
 
 import dev.elistrr.com.module.runtime.TimeChangerState;
+import dev.elistrr.com.module.runtime.WeatherChangerState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -54,6 +55,20 @@ public abstract class WorldMixin {
     private void comOverrideHorizon(CallbackInfoReturnable<Double> cir) {
         if (TimeChangerState.isEnabled() && isClientWorld(this)) {
             cir.setReturnValue(Double.valueOf(TimeChangerState.getHorizonY(63.0)));
+        }
+    }
+
+    @Inject(method = "j(F)F", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comOverrideRain(float delta, CallbackInfoReturnable<Float> cir) {
+        if (WeatherChangerState.isEnabled() && isClientWorld(this) && !"Natural".equalsIgnoreCase(WeatherChangerState.cfg().weatherMode)) {
+            cir.setReturnValue(Float.valueOf(WeatherChangerState.getRainStrength(0.0f)));
+        }
+    }
+
+    @Inject(method = "h(F)F", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comOverrideThunder(float delta, CallbackInfoReturnable<Float> cir) {
+        if (WeatherChangerState.isEnabled() && isClientWorld(this) && (WeatherChangerState.cfg().thunder || !"Natural".equalsIgnoreCase(WeatherChangerState.cfg().weatherMode))) {
+            cir.setReturnValue(Float.valueOf(WeatherChangerState.getThunderStrength(0.0f)));
         }
     }
 }

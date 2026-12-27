@@ -50,6 +50,13 @@ public abstract class RenderItemMixin {
         comActivePotionGlint = 0;
     }
 
+    @Inject(method = "a(Lboq;)V", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comOverlayGlint(@Coerce Object model, CallbackInfo ci) {
+        if (comActivePotionGlint == 0 && !dev.elistrr.com.module.runtime.OverlayState.allowGlint(dev.elistrr.com.module.runtime.ModuleSnapshots.inventoryOpen)) {
+            ci.cancel();
+        }
+    }
+
     @ModifyArg(
         method = "a(Lboq;)V",
         at = @At(value = "INVOKE", target = "Lbjh;a(Lboq;I)V"),

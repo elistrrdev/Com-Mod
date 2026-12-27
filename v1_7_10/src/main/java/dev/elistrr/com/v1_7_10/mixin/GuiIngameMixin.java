@@ -796,8 +796,45 @@ public abstract class GuiIngameMixin {
         }
     }
 
+    private static int comSavedAbTime = -1;
+
+    @Inject(method = "a(FZII)V", at = @At("HEAD"), remap = false)
+    private void comActionBarHead(float partialTicks, boolean hasScreen, int mouseX, int mouseY, CallbackInfo ci) {
+        comSavedAbTime = -1;
+        if (!dev.elistrr.com.module.runtime.ActionBarState.isEnabled()) {
+            return;
+        }
+        try {
+            if (comAbText == null) {
+                comAbText = Class.forName("bbv").getDeclaredField("o");
+                comAbText.setAccessible(true);
+                comAbTime = Class.forName("bbv").getDeclaredField("p");
+                comAbTime.setAccessible(true);
+                comAbPlay = Class.forName("bbv").getDeclaredField("q");
+                comAbPlay.setAccessible(true);
+            }
+            String abTxt = (String) comAbText.get(this);
+            int abT = comAbTime.getInt(this);
+            dev.elistrr.com.module.runtime.ActionBarState.currentText = abTxt == null ? "" : abTxt;
+            dev.elistrr.com.module.runtime.ActionBarState.timeLeft = abT;
+            dev.elistrr.com.module.runtime.ActionBarState.isPlaying = comAbPlay.getBoolean(this);
+            if (abT > 0) {
+                comSavedAbTime = abT;
+                comAbTime.setInt(this, 0);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     @Inject(method = "a(FZII)V", at = @At("RETURN"), remap = false)
     private void comRenderHud(float partialTicks, boolean hasScreen, int mouseX, int mouseY, CallbackInfo ci) {
+        if (comSavedAbTime > 0 && comAbTime != null) {
+            try {
+                comAbTime.setInt(this, comSavedAbTime);
+            } catch (Throwable ignored) {
+            }
+            comSavedAbTime = -1;
+        }
         if (ComGuiState.isAnyOpen()) {
             return;
         }
@@ -818,6 +855,25 @@ public abstract class GuiIngameMixin {
             int sh = ((Integer) mGetScaledH.invoke(sr)).intValue();
             dev.elistrr.com.module.runtime.SaturationState.updateCounter = fUpdateCounter.getInt(this);
             dev.elistrr.com.module.runtime.SaturationState.renderHungerOverlay(sw, sh, hideGui);
+            dev.elistrr.com.module.runtime.DamageTintState.renderVignette(sw, sh, hideGui);
+            dev.elistrr.com.module.runtime.F3DisplayState.debugScreenOpen = debugOpen;
+            if (!dev.elistrr.com.module.runtime.ActionBarState.isEnabled()) {
+                try {
+                    if (comAbText == null) {
+                        comAbText = Class.forName("bbv").getDeclaredField("o");
+                        comAbText.setAccessible(true);
+                        comAbTime = Class.forName("bbv").getDeclaredField("p");
+                        comAbTime.setAccessible(true);
+                        comAbPlay = Class.forName("bbv").getDeclaredField("q");
+                        comAbPlay.setAccessible(true);
+                    }
+                    String abTxt = (String) comAbText.get(this);
+                    dev.elistrr.com.module.runtime.ActionBarState.currentText = abTxt == null ? "" : abTxt;
+                    dev.elistrr.com.module.runtime.ActionBarState.timeLeft = comAbTime.getInt(this);
+                    dev.elistrr.com.module.runtime.ActionBarState.isPlaying = comAbPlay.getBoolean(this);
+                } catch (Throwable ignored) {
+                }
+            }
             if (!hideGui && dev.elistrr.com.module.runtime.ShinyPotsState.isEnabled() && dev.elistrr.com.module.runtime.ShinyPotsState.cfg().renderGlintOverEntireSlot) {
                 Object pl = fPlayer.get(mc);
                 Object invObj = pl == null ? null : fInventory.get(pl);
@@ -847,6 +903,17 @@ public abstract class GuiIngameMixin {
         } catch (Throwable ex) {
             ComDebug.log("1.7.10 GuiIngame HUD error: " + ex + " at " + (ex.getStackTrace().length > 0 ? ex.getStackTrace()[0] : "none"));
         }
+    }
+
+    private static Field comAbText;
+    private static Field comAbTime;
+    private static Field comAbPlay;
+
+    @Inject(method = "a(Ljava/lang/String;Z)V", at = @At("RETURN"), remap = false)
+    private void comCaptureActionBar(String msg, boolean animate, CallbackInfo ci) {
+        dev.elistrr.com.module.runtime.ActionBarState.currentText = msg == null ? "" : msg;
+        dev.elistrr.com.module.runtime.ActionBarState.timeLeft = 60;
+        dev.elistrr.com.module.runtime.ActionBarState.isPlaying = animate;
     }
 
     @Inject(method = "d()V", at = @At("HEAD"), cancellable = true, remap = false)

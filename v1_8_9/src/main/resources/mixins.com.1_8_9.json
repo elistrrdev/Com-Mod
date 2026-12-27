@@ -35,7 +35,10 @@
     "WorldMixin",
     "RenderGlobalSkyMixin",
     "RenderTNTPrimedMixin",
-    "GuiContainerMixin"
+    "GuiContainerMixin",
+    "ItemPotionMixin",
+    "RenderManagerMixin",
+    "GuiOverlayDebugMixin"
   ],
   "server": []
 }

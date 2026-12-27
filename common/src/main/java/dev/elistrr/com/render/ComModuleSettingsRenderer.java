@@ -161,7 +161,17 @@ public final class ComModuleSettingsRenderer {
             || "shiny_pots".equals(id)
             || "block_outline".equals(id)
             || "boss_bar".equals(id)
-            || "freelook".equals(id);
+            || "freelook".equals(id)
+            || "menu_blur".equals(id)
+            || "hitbox".equals(id)
+            || "lighting".equals(id)
+            || "weather_changer".equals(id)
+            || "chunk_borders".equals(id)
+            || "hurt_cam".equals(id)
+            || "damage_tint".equals(id)
+            || "overlay".equals(id)
+            || "action_bar".equals(id)
+            || "f3_display".equals(id);
     }
 
     private static boolean itemPickerFocused = false;
@@ -209,7 +219,8 @@ public final class ComModuleSettingsRenderer {
             || "ping".equals(moduleId) || "item_counter".equals(moduleId) || "potion_counter".equals(moduleId) || "tab_editor".equals(moduleId)
             || "clock".equals(moduleId) || "memory_usage".equals(moduleId)
             || "combo_counter".equals(moduleId) || "reach_display".equals(moduleId)
-            || "server_address".equals(moduleId) || "saturation".equals(moduleId) || "boss_bar".equals(moduleId);
+            || "server_address".equals(moduleId) || "saturation".equals(moduleId) || "boss_bar".equals(moduleId)
+            || "action_bar".equals(moduleId) || "f3_display".equals(moduleId);
         if (hasHud) {
             hudBtnX = resetBtnX - 16.0f;
             boolean hoverMove = hit(mx, my, hudBtnX, py + 1.0f, 14.0f, 14.0f);
@@ -324,7 +335,8 @@ public final class ComModuleSettingsRenderer {
             || "ping".equals(moduleId) || "item_counter".equals(moduleId) || "potion_counter".equals(moduleId) || "tab_editor".equals(moduleId)
             || "clock".equals(moduleId) || "memory_usage".equals(moduleId)
             || "combo_counter".equals(moduleId) || "reach_display".equals(moduleId)
-            || "server_address".equals(moduleId) || "saturation".equals(moduleId) || "boss_bar".equals(moduleId);
+            || "server_address".equals(moduleId) || "saturation".equals(moduleId) || "boss_bar".equals(moduleId)
+            || "action_bar".equals(moduleId) || "f3_display".equals(moduleId);
         if (hasHud) {
             hudBtnX = resetBtnX - 16.0f;
             if (hit(mx, my, hudBtnX, py + 1.0f, 14.0f, 14.0f)) {
@@ -1204,6 +1216,26 @@ public final class ComModuleSettingsRenderer {
             syncScaleToHud("boss_bar", mc.bossBar.scale);
         } else if ("freelook".equals(moduleId)) {
             mc.freelook = new ModuleConfigs.FreelookConfig();
+        } else if ("menu_blur".equals(moduleId)) {
+            mc.menuBlur = new ModuleConfigs.MenuBlurConfig();
+        } else if ("hitbox".equals(moduleId)) {
+            mc.hitbox = new ModuleConfigs.HitboxConfig();
+        } else if ("lighting".equals(moduleId)) {
+            mc.fullbright = new ModuleConfigs.FullbrightConfig();
+        } else if ("weather_changer".equals(moduleId)) {
+            mc.weatherChanger = new ModuleConfigs.WeatherChangerConfig();
+        } else if ("chunk_borders".equals(moduleId)) {
+            mc.chunkBorders = new ModuleConfigs.ChunkBordersConfig();
+        } else if ("hurt_cam".equals(moduleId)) {
+            mc.hurtCam = new ModuleConfigs.HurtCamConfig();
+        } else if ("damage_tint".equals(moduleId)) {
+            mc.damageTint = new ModuleConfigs.DamageTintConfig();
+        } else if ("overlay".equals(moduleId)) {
+            mc.overlay = new ModuleConfigs.OverlayConfig();
+        } else if ("action_bar".equals(moduleId)) {
+            mc.actionBar = new ModuleConfigs.ActionBarConfig();
+        } else if ("f3_display".equals(moduleId)) {
+            mc.f3Display = new ModuleConfigs.F3DisplayConfig();
         }
     }
 
@@ -1320,6 +1352,26 @@ public final class ComModuleSettingsRenderer {
             buildBossBarRows(r, mc.bossBar);
         } else if ("freelook".equals(moduleId)) {
             buildFreelookRows(r, mc.freelook);
+        } else if ("menu_blur".equals(moduleId)) {
+            buildMenuBlurRows(r, mc.menuBlur);
+        } else if ("hitbox".equals(moduleId)) {
+            buildHitboxRows(r, mc.hitbox);
+        } else if ("lighting".equals(moduleId)) {
+            buildFullbrightRows(r, mc.fullbright);
+        } else if ("weather_changer".equals(moduleId)) {
+            buildWeatherChangerRows(r, mc.weatherChanger);
+        } else if ("chunk_borders".equals(moduleId)) {
+            buildChunkBordersRows(r, mc.chunkBorders);
+        } else if ("hurt_cam".equals(moduleId)) {
+            buildHurtCamRows(r, mc.hurtCam);
+        } else if ("damage_tint".equals(moduleId)) {
+            buildDamageTintRows(r, mc.damageTint);
+        } else if ("overlay".equals(moduleId)) {
+            buildOverlayRows(r, mc.overlay);
+        } else if ("action_bar".equals(moduleId)) {
+            buildActionBarRows(r, mc.actionBar);
+        } else if ("f3_display".equals(moduleId)) {
+            buildF3DisplayRows(r, mc.f3Display);
         }
         return r;
     }
@@ -3013,6 +3065,462 @@ public final class ComModuleSettingsRenderer {
         r.add(Row.keybind("fl_key", "Freelook",
             new StrGet() { public String get() { return c.freelookKey; } },
             new StrSet() { public void set(String v) { c.freelookKey = v; } }, 0));
+    }
+
+    private static void buildMenuBlurRows(List<Row> r, final ModuleConfigs.MenuBlurConfig c) {
+        r.add(Row.intSlider("mb_str", "Blur Strength", 1, 10, 4,
+            new IntGet() { public int get() { return c.blurStrength; } },
+            new IntSet() { public void set(int v) { c.blurStrength = v; } }, 0));
+        r.add(Row.toggleSingle("Show Com UI Blur", false,
+            new BoolGet() { public boolean get() { return c.showComUiBlur; } },
+            new BoolSet() { public void set(boolean v) { c.showComUiBlur = v; } }, 0));
+        r.add(Row.color("mb_comBg", "Com UI Background Color", "#00000000",
+            new StrGet() { public String get() { return c.comUiBgColor; } },
+            new StrSet() { public void set(String v) { c.comUiBgColor = v; } }, 0));
+        r.add(Row.toggleSingle("Show Inventory Blur", false,
+            new BoolGet() { public boolean get() { return c.showInventoryBlur; } },
+            new BoolSet() { public void set(boolean v) { c.showInventoryBlur = v; } }, 0));
+        r.add(Row.color("mb_invBg", "Inventory Background Color", "#6f000000",
+            new StrGet() { public String get() { return c.inventoryBgColor; } },
+            new StrSet() { public void set(String v) { c.inventoryBgColor = v; } }, 0));
+        r.add(Row.toggleSingle("Show Pause Screen Blur", false,
+            new BoolGet() { public boolean get() { return c.showPauseScreenBlur; } },
+            new BoolSet() { public void set(boolean v) { c.showPauseScreenBlur = v; } }, 0));
+        r.add(Row.color("mb_psBg", "Pause Screen Background Color", "#6f000000",
+            new StrGet() { public String get() { return c.pauseScreenBgColor; } },
+            new StrSet() { public void set(String v) { c.pauseScreenBgColor = v; } }, 0));
+    }
+
+    private static void buildHitboxRows(List<Row> r, final ModuleConfigs.HitboxConfig c) {
+        r.add(Row.selector("hb_pat", "Line Pattern", new String[]{"SOLID", "DASHED", "DOTTED"}, "SOLID",
+            new StrGet() { public String get() { return c.linePattern; } },
+            new StrSet() { public void set(String v) { c.linePattern = v; } }, 0));
+        r.add(Row.toggleSingleExp("Max Showable Distance", false,
+            new BoolGet() { public boolean get() { return c.maxDistanceEnabled; } },
+            new BoolSet() { public void set(boolean v) { c.maxDistanceEnabled = v; } },
+            false,
+            new BoolGet() { public boolean get() { return c.maxDistanceExpanded; } },
+            new BoolSet() { public void set(boolean v) { c.maxDistanceExpanded = v; } }, 0));
+        if (c.maxDistanceExpanded) {
+            r.add(Row.intSlider("hb_dist", "Distance", 8, 128, 64,
+                new IntGet() { public int get() { return c.maxDistance; } },
+                new IntSet() { public void set(int v) { c.maxDistance = v; } }, 1));
+        }
+        appendHitboxCat(r, "hb_pl", "Players", c.players, true);
+        appendHitboxCat(r, "hb_it", "Items", c.items, false);
+        appendHitboxCat(r, "hb_xp", "Exp Orbs", c.expOrbs, false);
+        appendHitboxCat(r, "hb_if", "Item Frames", c.itemFrames, false);
+        appendHitboxCat(r, "hb_fw", "Fireworks", c.fireworks, false);
+        appendHitboxCat(r, "hb_ws", "Wither Skulls", c.witherSkulls, false);
+        appendHitboxCat(r, "hb_sb", "Snowballs", c.snowballs, false);
+        appendHitboxCat(r, "hb_fb", "Fireballs", c.fireballs, false);
+        appendHitboxCat(r, "hb_ar", "Arrows", c.arrows, false);
+        appendHitboxCat(r, "hb_pr", "Projectiles", c.projectiles, false);
+        appendHitboxCat(r, "hb_mn", "Monsters", c.monsters, true);
+        appendHitboxCat(r, "hb_ps", "Passive", c.passive, true);
+        appendHitboxCat(r, "hb_ot", "Other Entities", c.other, false);
+    }
+
+    private static void appendHitboxCat(List<Row> r, String p, String label, final ModuleConfigs.HitboxEntry e, boolean living) {
+        r.add(Row.toggleSingleExp(label, false,
+            new BoolGet() { public boolean get() { return e.enabled; } },
+            new BoolSet() { public void set(boolean v) { e.enabled = v; } },
+            false,
+            new BoolGet() { public boolean get() { return e.expanded; } },
+            new BoolSet() { public void set(boolean v) { e.expanded = v; } }, 0));
+        if (!e.expanded) return;
+        r.add(Row.floatSlider(p + "_w", "Line Width", 0.5f, 6.0f, 1.0f,
+            new FloatGet() { public float get() { return e.lineWidth; } },
+            new FloatSet() { public void set(float v) { e.lineWidth = v; } }, 1));
+        r.add(Row.color(p + "_col", "Line Color", "#ffffffff",
+            new StrGet() { public String get() { return e.lineColor; } },
+            new StrSet() { public void set(String v) { e.lineColor = v; } }, 1));
+        if (living) {
+            r.add(Row.togglePairExp(
+                "Show Hittable Color", false, new BoolGet() { public boolean get() { return e.showHittableColor; } }, new BoolSet() { public void set(boolean v) { e.showHittableColor = v; } },
+                false, new BoolGet() { public boolean get() { return e.hittableExpanded; } }, new BoolSet() { public void set(boolean v) { e.hittableExpanded = v; } },
+                "Only Show When Hittable", false, new BoolGet() { public boolean get() { return e.onlyShowWhenHittable; } }, new BoolSet() { public void set(boolean v) { e.onlyShowWhenHittable = v; } },
+                false, null, null, 1
+            ));
+            if (e.hittableExpanded) {
+                r.add(Row.color(p + "_hcol", "Hittable Color", "#ff00ff00",
+                    new StrGet() { public String get() { return e.hittableColor; } },
+                    new StrSet() { public void set(String v) { e.hittableColor = v; } }, 2));
+            }
+            r.add(Row.togglePairExp(
+                "Show Damaged Color", false, new BoolGet() { public boolean get() { return e.showDamagedColor; } }, new BoolSet() { public void set(boolean v) { e.showDamagedColor = v; } },
+                false, new BoolGet() { public boolean get() { return e.damagedExpanded; } }, new BoolSet() { public void set(boolean v) { e.damagedExpanded = v; } },
+                "Show Look Vector", false, new BoolGet() { public boolean get() { return e.showLookVector; } }, new BoolSet() { public void set(boolean v) { e.showLookVector = v; } },
+                false, null, null, 1
+            ));
+            if (e.damagedExpanded) {
+                r.add(Row.color(p + "_dcol", "Damaged Color", "#ffff0000",
+                    new StrGet() { public String get() { return e.damagedColor; } },
+                    new StrSet() { public void set(String v) { e.damagedColor = v; } }, 2));
+            }
+        } else {
+            r.add(Row.toggleSingle("Show Look Vector", false,
+                new BoolGet() { public boolean get() { return e.showLookVector; } },
+                new BoolSet() { public void set(boolean v) { e.showLookVector = v; } }, 1));
+        }
+    }
+
+    private static void buildFullbrightRows(List<Row> r, final ModuleConfigs.FullbrightConfig c) {
+        r.add(Row.section("PERFORMANCE", 0));
+        r.add(Row.keybind("fb_key", "Full Bright Toggle",
+            new StrGet() { public String get() { return c.toggleKey; } },
+            new StrSet() { public void set(String v) { c.toggleKey = v; } }, 0));
+        r.add(Row.section("BRIGHTNESS BOOST (1.0 = VANILLA BRIGHT, 10.0 = 10X BRIGHT)", 0));
+        r.add(Row.floatSlider("fb_boost", "Boost Factor", 1.0f, 10.0f, 10.0f,
+            new FloatGet() { public float get() { return c.boostFactor; } },
+            new FloatSet() { public void set(float v) { c.boostFactor = v; } }, 0));
+    }
+
+    private static void buildWeatherChangerRows(List<Row> r, final ModuleConfigs.WeatherChangerConfig c) {
+        r.add(Row.selector("wc_mode", "Weather Mode", new String[]{"Clear", "Rain", "Snow", "Natural"}, "Clear",
+            new StrGet() { public String get() { return c.weatherMode; } },
+            new StrSet() { public void set(String v) { c.weatherMode = v; } }, 0));
+        if (!"Clear".equalsIgnoreCase(c.weatherMode)) {
+            r.add(Row.floatSlider("wc_str", "Rain/Snow Strength", 0.0f, 2.0f, 1.0f,
+                new FloatGet() { public float get() { return c.rainSnowStrength; } },
+                new FloatSet() { public void set(float v) { c.rainSnowStrength = v; } }, 0));
+            r.add(Row.color("wc_col", "Rain/Snow Color", "#ffffffff",
+                new StrGet() { public String get() { return c.rainSnowColor; } },
+                new StrSet() { public void set(String v) { c.rainSnowColor = v; } }, 0));
+        }
+        r.add(Row.toggleSingleExp("Thunder", false,
+            new BoolGet() { public boolean get() { return c.thunder; } },
+            new BoolSet() { public void set(boolean v) { c.thunder = v; } },
+            false,
+            new BoolGet() { public boolean get() { return c.thunderExpanded; } },
+            new BoolSet() { public void set(boolean v) { c.thunderExpanded = v; } }, 0));
+        if (c.thunderExpanded) {
+            r.add(Row.toggleSingle("Play Thunder Sounds", false,
+                new BoolGet() { public boolean get() { return c.playThunderSounds; } },
+                new BoolSet() { public void set(boolean v) { c.playThunderSounds = v; } }, 1));
+            r.add(Row.floatSlider("wc_lfreq", "Lightning Frequency", 0.1f, 5.0f, 1.0f,
+                new FloatGet() { public float get() { return c.lightningFrequency; } },
+                new FloatSet() { public void set(float v) { c.lightningFrequency = v; } }, 1));
+            r.add(Row.floatSlider("wc_lrad", "Lightning Radius", 16.0f, 256.0f, 128.0f,
+                new FloatGet() { public float get() { return c.lightningRadius; } },
+                new FloatSet() { public void set(float v) { c.lightningRadius = v; } }, 1));
+            r.add(Row.floatSlider("wc_ly", "Lightning Y Offset", -64.0f, 64.0f, 0.0f,
+                new FloatGet() { public float get() { return c.lightningYOffset; } },
+                new FloatSet() { public void set(float v) { c.lightningYOffset = v; } }, 1));
+        }
+    }
+
+    private static void buildChunkBordersRows(List<Row> r, final ModuleConfigs.ChunkBordersConfig c) {
+        r.add(Row.keybind("cb_key", "Toggle Chunk Borders",
+            new StrGet() { public String get() { return c.toggleKey; } },
+            new StrSet() { public void set(String v) { c.toggleKey = v; } }, 0));
+        r.add(Row.togglePairExp(
+            "Grid", false, new BoolGet() { public boolean get() { return c.grid; } }, new BoolSet() { public void set(boolean v) { c.grid = v; } },
+            false, new BoolGet() { public boolean get() { return c.gridExpanded; } }, new BoolSet() { public void set(boolean v) { c.gridExpanded = v; } },
+            "Inner Corners", false, new BoolGet() { public boolean get() { return c.innerCorners; } }, new BoolSet() { public void set(boolean v) { c.innerCorners = v; } },
+            false, new BoolGet() { public boolean get() { return c.innerExpanded; } }, new BoolSet() { public void set(boolean v) { c.innerExpanded = v; } }, 0
+        ));
+        if (c.gridExpanded) {
+            r.add(Row.intSlider("cb_gsz", "Grid Size", 1, 8, 1,
+                new IntGet() { public int get() { return c.gridSize; } },
+                new IntSet() { public void set(int v) { c.gridSize = v; } }, 1));
+            r.add(Row.intSlider("cb_gth", "Line Thickness", 1, 5, 1,
+                new IntGet() { public int get() { return c.gridThickness; } },
+                new IntSet() { public void set(int v) { c.gridThickness = v; } }, 1));
+            r.add(Row.color("cb_gcol", "Grid Color", "#ffffff00",
+                new StrGet() { public String get() { return c.gridColor; } },
+                new StrSet() { public void set(String v) { c.gridColor = v; } }, 1));
+        }
+        if (c.innerExpanded) {
+            r.add(Row.intSlider("cb_ith", "Line Thickness", 1, 5, 1,
+                new IntGet() { public int get() { return c.innerThickness; } },
+                new IntSet() { public void set(int v) { c.innerThickness = v; } }, 1));
+            r.add(Row.color("cb_icol", "Inner Chunk Corner Color", "#ff0000ff",
+                new StrGet() { public String get() { return c.innerColor; } },
+                new StrSet() { public void set(String v) { c.innerColor = v; } }, 1));
+        }
+        r.add(Row.toggleSingleExp("Outer Corners", false,
+            new BoolGet() { public boolean get() { return c.outerCorners; } },
+            new BoolSet() { public void set(boolean v) { c.outerCorners = v; } },
+            false,
+            new BoolGet() { public boolean get() { return c.outerExpanded; } },
+            new BoolSet() { public void set(boolean v) { c.outerExpanded = v; } }, 0));
+        if (c.outerExpanded) {
+            r.add(Row.intSlider("cb_oth", "Line Thickness", 1, 5, 1,
+                new IntGet() { public int get() { return c.outerThickness; } },
+                new IntSet() { public void set(int v) { c.outerThickness = v; } }, 1));
+            r.add(Row.color("cb_ocol", "Outer Chunk Corner Color", "#ffff0000",
+                new StrGet() { public String get() { return c.outerColor; } },
+                new StrSet() { public void set(String v) { c.outerColor = v; } }, 1));
+        }
+    }
+
+    private static void buildHurtCamRows(List<Row> r, final ModuleConfigs.HurtCamConfig c) {
+        r.add(Row.toggleSingle("Disable Hurt Shake", false,
+            new BoolGet() { public boolean get() { return c.disableHurtShake; } },
+            new BoolSet() { public void set(boolean v) { c.disableHurtShake = v; } }, 0));
+    }
+
+    private static void buildDamageTintRows(List<Row> r, final ModuleConfigs.DamageTintConfig c) {
+        r.add(Row.color("dt_col", "Tint Color", "#ffff0000",
+            new StrGet() { public String get() { return c.tintColor; } },
+            new StrSet() { public void set(String v) { c.tintColor = v; } }, 0));
+        r.add(Row.floatSlider("dt_int", "Intensity", 0.0f, 1.0f, 1.0f,
+            new FloatGet() { public float get() { return c.intensity; } },
+            new FloatSet() { public void set(float v) { c.intensity = v; } }, 0));
+        r.add(Row.intSlider("dt_hp", "Show Below % Health", 0, 100, 100,
+            new IntGet() { public int get() { return c.showBelowHealthPct; } },
+            new IntSet() { public void set(int v) { c.showBelowHealthPct = v; } }, 0));
+    }
+
+    private static void buildOverlayRows(List<Row> r, final ModuleConfigs.OverlayConfig c) {
+        r.add(Row.section("FIRST PERSON OPTIONS", 0));
+        r.add(Row.selector("ov_glint", "Show Enchantment Glint", new String[]{"All", "Inventory Only", "None"}, "All",
+            new StrGet() { public String get() { return c.enchantmentGlint; } },
+            new StrSet() { public void set(String v) { c.enchantmentGlint = v; } }, 0));
+        r.add(Row.togglePair(
+            "Minimal View Bobbing", false, new BoolGet() { public boolean get() { return c.minimalViewBobbing; } }, new BoolSet() { public void set(boolean v) { c.minimalViewBobbing = v; } },
+            "No Map Bobbing", false, new BoolGet() { public boolean get() { return c.noMapBobbing; } }, new BoolSet() { public void set(boolean v) { c.noMapBobbing = v; } }, 0
+        ));
+        r.add(Row.floatSlider("ov_fo", "Fire Height (Overlay)", 0.0f, 1.0f, 0.50f,
+            new FloatGet() { public float get() { return c.fireOverlayHeight; } },
+            new FloatSet() { public void set(float v) { c.fireOverlayHeight = v; } }, 0));
+        r.add(Row.floatSlider("ov_fb", "Fire Height (Block)", 0.0f, 1.5f, 1.00f,
+            new FloatGet() { public float get() { return c.fireBlockHeight; } },
+            new FloatSet() { public void set(float v) { c.fireBlockHeight = v; } }, 0));
+        r.add(Row.floatSlider("ov_pmk", "Pumpkin Overlay", 0.0f, 1.0f, 0.05f,
+            new FloatGet() { public float get() { return c.pumpkinOverlay; } },
+            new FloatSet() { public void set(float v) { c.pumpkinOverlay = v; } }, 0));
+
+        r.add(Row.section("WORLD OPTIONS", 0));
+        r.add(Row.togglePair(
+            "Hide Foliage", false, new BoolGet() { public boolean get() { return c.hideFoliage; } }, new BoolSet() { public void set(boolean v) { c.hideFoliage = v; } },
+            "Entity Shadows", false, new BoolGet() { public boolean get() { return c.entityShadows; } }, new BoolSet() { public void set(boolean v) { c.entityShadows = v; } }, 0
+        ));
+        r.add(Row.togglePair(
+            "Show Ground Arrows", false, new BoolGet() { public boolean get() { return c.showGroundArrows; } }, new BoolSet() { public void set(boolean v) { c.showGroundArrows = v; } },
+            "Show Stuck Arrows", false, new BoolGet() { public boolean get() { return c.showStuckArrows; } }, new BoolSet() { public void set(boolean v) { c.showStuckArrows = v; } }, 0
+        ));
+        r.add(Row.togglePair(
+            "Hide Placed Skulls", false, new BoolGet() { public boolean get() { return c.hidePlacedSkulls; } }, new BoolSet() { public void set(boolean v) { c.hidePlacedSkulls = v; } },
+            "Hide Spawner Mobs", false, new BoolGet() { public boolean get() { return c.hideSpawnerMobs; } }, new BoolSet() { public void set(boolean v) { c.hideSpawnerMobs = v; } }, 0
+        ));
+        r.add(Row.selector("ov_ep", "Hide Endportals", new String[]{"Never", "Always"}, "Never",
+            new StrGet() { public String get() { return c.hideEndportals; } },
+            new StrSet() { public void set(String v) { c.hideEndportals = v; } }, 0));
+
+        r.add(Row.section("TEXTURE OPTIONS", 0));
+        r.add(Row.togglePairExp(
+            "Clear Glass", false, new BoolGet() { public boolean get() { return c.clearGlass; } }, new BoolSet() { public void set(boolean v) { c.clearGlass = v; } },
+            false, new BoolGet() { public boolean get() { return c.clearGlassExpanded; } }, new BoolSet() { public void set(boolean v) { c.clearGlassExpanded = v; } },
+            "Ore Outlines", false, new BoolGet() { public boolean get() { return c.oreOutlines; } }, new BoolSet() { public void set(boolean v) { c.oreOutlines = v; } },
+            false, new BoolGet() { public boolean get() { return false; } }, new BoolSet() { public void set(boolean v) {} }, 0
+        ));
+        if (c.clearGlassExpanded) {
+            r.add(Row.floatSlider("ov_cgt", "Transparency", 0.0f, 1.0f, 0.0f,
+                new FloatGet() { public float get() { return c.clearGlassTransparency; } },
+                new FloatSet() { public void set(float v) { c.clearGlassTransparency = v; } }, 1));
+            r.add(Row.togglePair(
+                "Clear Colored Glass", false, new BoolGet() { public boolean get() { return c.clearColoredGlass; } }, new BoolSet() { public void set(boolean v) { c.clearColoredGlass = v; } },
+                "Clear Glass Outlines", false, new BoolGet() { public boolean get() { return c.clearGlassOutlines; } }, new BoolSet() { public void set(boolean v) { c.clearGlassOutlines = v; } }, 1
+            ));
+        }
+        r.add(Row.togglePairExp(
+            "Water Source Outline", false, new BoolGet() { public boolean get() { return c.waterSourceOutline; } }, new BoolSet() { public void set(boolean v) { c.waterSourceOutline = v; } },
+            false, new BoolGet() { public boolean get() { return c.waterOutlineExpanded; } }, new BoolSet() { public void set(boolean v) { c.waterOutlineExpanded = v; } },
+            "Lava Source Outline", false, new BoolGet() { public boolean get() { return c.lavaSourceOutline; } }, new BoolSet() { public void set(boolean v) { c.lavaSourceOutline = v; } },
+            false, new BoolGet() { public boolean get() { return c.lavaOutlineExpanded; } }, new BoolSet() { public void set(boolean v) { c.lavaOutlineExpanded = v; } }, 0
+        ));
+        if (c.waterOutlineExpanded) {
+            r.add(Row.intSlider("ov_wt", "Outline Thickness", 1, 5, 1,
+                new IntGet() { public int get() { return c.waterOutlineThickness; } },
+                new IntSet() { public void set(int v) { c.waterOutlineThickness = v; } }, 1));
+            r.add(Row.color("ov_wc", "Color", "#ff0000ff",
+                new StrGet() { public String get() { return c.waterOutlineColor; } },
+                new StrSet() { public void set(String v) { c.waterOutlineColor = v; } }, 1));
+        }
+        if (c.lavaOutlineExpanded) {
+            r.add(Row.intSlider("ov_lt", "Outline Thickness", 1, 5, 1,
+                new IntGet() { public int get() { return c.lavaOutlineThickness; } },
+                new IntSet() { public void set(int v) { c.lavaOutlineThickness = v; } }, 1));
+            r.add(Row.color("ov_lc", "Color", "#ffff5500",
+                new StrGet() { public String get() { return c.lavaOutlineColor; } },
+                new StrSet() { public void set(String v) { c.lavaOutlineColor = v; } }, 1));
+        }
+        r.add(Row.togglePair(
+            "Cobweb Outline", false, new BoolGet() { public boolean get() { return c.cobwebOutline; } }, new BoolSet() { public void set(boolean v) { c.cobwebOutline = v; } },
+            "Barrier Outlines", false, new BoolGet() { public boolean get() { return c.barrierOutlines; } }, new BoolSet() { public void set(boolean v) { c.barrierOutlines = v; } }, 0
+        ));
+        r.add(Row.togglePairExp(
+            "Colored String", false, new BoolGet() { public boolean get() { return c.coloredString; } }, new BoolSet() { public void set(boolean v) { c.coloredString = v; } },
+            false, new BoolGet() { public boolean get() { return c.coloredStringExpanded; } }, new BoolSet() { public void set(boolean v) { c.coloredStringExpanded = v; } },
+            "Custom XP Color", false, new BoolGet() { public boolean get() { return c.customXpColor; } }, new BoolSet() { public void set(boolean v) { c.customXpColor = v; } },
+            false, new BoolGet() { public boolean get() { return c.customXpExpanded; } }, new BoolSet() { public void set(boolean v) { c.customXpExpanded = v; } }, 0
+        ));
+        if (c.coloredStringExpanded) {
+            r.add(Row.toggleSingle("Bold String", false,
+                new BoolGet() { public boolean get() { return c.boldString; } },
+                new BoolSet() { public void set(boolean v) { c.boldString = v; } }, 1));
+            r.add(Row.color("ov_sc", "Color", "#ffff0000",
+                new StrGet() { public String get() { return c.stringColor; } },
+                new StrSet() { public void set(String v) { c.stringColor = v; } }, 1));
+        }
+        if (c.customXpExpanded) {
+            r.add(Row.color("ov_xo", "Orb Color", "#8080ff20",
+                new StrGet() { public String get() { return c.xpOrbColor; } },
+                new StrSet() { public void set(String v) { c.xpOrbColor = v; } }, 1));
+            r.add(Row.color("ov_xt", "Hotbar Text Color", "#ff80ff20",
+                new StrGet() { public String get() { return c.xpTextColor; } },
+                new StrSet() { public void set(String v) { c.xpTextColor = v; } }, 1));
+        }
+        r.add(Row.togglePair(
+            "Custom Fishing Line", false, new BoolGet() { public boolean get() { return c.customFishingLine; } }, new BoolSet() { public void set(boolean v) { c.customFishingLine = v; } },
+            "Custom GUI Colors", false, new BoolGet() { public boolean get() { return c.customGuiColors; } }, new BoolSet() { public void set(boolean v) { c.customGuiColors = v; } }, 0
+        ));
+        r.add(Row.togglePairExp(
+            "Custom Health Color", false, new BoolGet() { public boolean get() { return c.customHealthColor; } }, new BoolSet() { public void set(boolean v) { c.customHealthColor = v; } },
+            false, new BoolGet() { public boolean get() { return c.customHealthExpanded; } }, new BoolSet() { public void set(boolean v) { c.customHealthExpanded = v; } },
+            "Custom Hunger Color", false, new BoolGet() { public boolean get() { return c.customHungerColor; } }, new BoolSet() { public void set(boolean v) { c.customHungerColor = v; } },
+            false, new BoolGet() { public boolean get() { return false; } }, new BoolSet() { public void set(boolean v) {} }, 0
+        ));
+        if (c.customHealthExpanded) {
+            r.add(Row.color("ov_hc", "Health Color", "#ff3e3e3e",
+                new StrGet() { public String get() { return c.healthColor; } },
+                new StrSet() { public void set(String v) { c.healthColor = v; } }, 1));
+            r.add(Row.selector("ov_hm", "Color Mode", new String[]{"Recolor", "Replace"}, "Recolor",
+                new StrGet() { public String get() { return c.healthColorMode; } },
+                new StrSet() { public void set(String v) { c.healthColorMode = v; } }, 1));
+        }
+
+        r.add(Row.section("ENTITY RENDER OPTIONS", 0));
+        r.add(Row.togglePair(
+            "Headless Horse", false, new BoolGet() { public boolean get() { return c.headlessHorse; } }, new BoolSet() { public void set(boolean v) { c.headlessHorse = v; } },
+            "Disable Death Animation", false, new BoolGet() { public boolean get() { return c.disableDeathAnimation; } }, new BoolSet() { public void set(boolean v) { c.disableDeathAnimation = v; } }, 0
+        ));
+        r.add(Row.togglePair(
+            "Disable Damage Overlay", false, new BoolGet() { public boolean get() { return c.disableDamageOverlay; } }, new BoolSet() { public void set(boolean v) { c.disableDamageOverlay = v; } },
+            "Disable Fire Overlay", false, new BoolGet() { public boolean get() { return c.disableFireOverlay; } }, new BoolSet() { public void set(boolean v) { c.disableFireOverlay = v; } }, 0
+        ));
+
+        r.add(Row.section("ARMOR OPTIONS", 0));
+        r.add(Row.togglePair(
+            "Hide Helmet", false, new BoolGet() { public boolean get() { return c.hideHelmet; } }, new BoolSet() { public void set(boolean v) { c.hideHelmet = v; } },
+            "Hide Chestplate", false, new BoolGet() { public boolean get() { return c.hideChestplate; } }, new BoolSet() { public void set(boolean v) { c.hideChestplate = v; } }, 0
+        ));
+        r.add(Row.togglePair(
+            "Hide Leggings", false, new BoolGet() { public boolean get() { return c.hideLeggings; } }, new BoolSet() { public void set(boolean v) { c.hideLeggings = v; } },
+            "Hide Boots", false, new BoolGet() { public boolean get() { return c.hideBoots; } }, new BoolSet() { public void set(boolean v) { c.hideBoots = v; } }, 0
+        ));
+        r.add(Row.toggleSingle("Only Hide for Self", false,
+            new BoolGet() { public boolean get() { return c.onlyHideForSelf; } },
+            new BoolSet() { public void set(boolean v) { c.onlyHideForSelf = v; } }, 0));
+    }
+
+    private static void buildActionBarRows(List<Row> r, final ModuleConfigs.ActionBarConfig c) {
+        r.add(Row.floatSlider("ab_scale", "Scale", 0.50f, 3.00f, 1.00f,
+            new FloatGet() { public float get() { return c.scale; } },
+            new FloatSet() { public void set(float v) { c.scale = v; syncScaleToHud("action_bar", v); } }, 0));
+        r.add(Row.togglePair(
+            "Text Shadow", false, new BoolGet() { public boolean get() { return c.textShadow; } }, new BoolSet() { public void set(boolean v) { c.textShadow = v; } },
+            "Lock to Vanilla Position", false, new BoolGet() { public boolean get() { return c.lockToVanillaPosition; } }, new BoolSet() { public void set(boolean v) { c.lockToVanillaPosition = v; } }, 0
+        ));
+        if (!c.lockToVanillaPosition) {
+            r.add(Row.toggleSingle("Use Minecraft GUI Scale", false,
+                new BoolGet() { public boolean get() { return c.useMinecraftGuiScale; } },
+                new BoolSet() { public void set(boolean v) { c.useMinecraftGuiScale = v; } }, 0));
+        }
+    }
+
+    private static void buildF3DisplayRows(List<Row> r, final ModuleConfigs.F3DisplayConfig c) {
+        r.add(Row.floatSlider("f3_in", "Enter Animation", 0.0f, 1.0f, 0.25f,
+            new FloatGet() { public float get() { return c.enterAnimation; } },
+            new FloatSet() { public void set(float v) { c.enterAnimation = v; } }, 0));
+        r.add(Row.floatSlider("f3_out", "Exit Animation", 0.0f, 1.0f, 0.05f,
+            new FloatGet() { public float get() { return c.exitAnimation; } },
+            new FloatSet() { public void set(float v) { c.exitAnimation = v; } }, 0));
+        r.add(Row.toggleSingle("F3 Only HUD Configuration", false,
+            new BoolGet() { public boolean get() { return c.f3OnlyHudConfig; } },
+            new BoolSet() { public void set(boolean v) { c.f3OnlyHudConfig = v; } }, 0));
+        r.add(Row.section("GLOBAL DISPLAY OPTIONS", 0));
+        r.add(Row.floatSlider("f3_scale", "Scale", 0.50f, 2.00f, 1.00f,
+            new FloatGet() { public float get() { return c.scale; } },
+            new FloatSet() { public void set(float v) { c.scale = v; syncScaleToHud("f3_display", v); } }, 0));
+        r.add(Row.togglePair(
+            "Text Shadow", false, new BoolGet() { public boolean get() { return c.textShadow; } }, new BoolSet() { public void set(boolean v) { c.textShadow = v; } },
+            "Show Background", false, new BoolGet() { public boolean get() { return c.showBackground; } }, new BoolSet() { public void set(boolean v) { c.showBackground = v; } }, 0
+        ));
+        r.add(Row.color("f3_lc", "Label Color", "#ffffffff",
+            new StrGet() { public String get() { return c.labelColor; } },
+            new StrSet() { public void set(String v) { c.labelColor = v; } }, 0));
+        r.add(Row.color("f3_vc", "Value Color", "#ffffffff",
+            new StrGet() { public String get() { return c.valueColor; } },
+            new StrSet() { public void set(String v) { c.valueColor = v; } }, 0));
+        r.add(Row.section("MODULES", 0));
+        r.add(Row.togglePairExp(
+            "Game Info", false, new BoolGet() { public boolean get() { return c.gameInfo; } }, new BoolSet() { public void set(boolean v) { c.gameInfo = v; } },
+            false, new BoolGet() { public boolean get() { return c.gameInfoExpanded; } }, new BoolSet() { public void set(boolean v) { c.gameInfoExpanded = v; } },
+            "Player Info", false, new BoolGet() { public boolean get() { return c.playerInfo; } }, new BoolSet() { public void set(boolean v) { c.playerInfo = v; } },
+            false, new BoolGet() { public boolean get() { return c.playerInfoExpanded; } }, new BoolSet() { public void set(boolean v) { c.playerInfoExpanded = v; } }, 0
+        ));
+        if (c.gameInfoExpanded) {
+            r.add(Row.togglePair(
+                "FPS", false, new BoolGet() { public boolean get() { return c.showFps; } }, new BoolSet() { public void set(boolean v) { c.showFps = v; } },
+                "Minecraft Version", false, new BoolGet() { public boolean get() { return c.showMcVersion; } }, new BoolSet() { public void set(boolean v) { c.showMcVersion = v; } }, 1
+            ));
+            r.add(Row.togglePair(
+                "Show Client Brand", false, new BoolGet() { public boolean get() { return c.showClientBrand; } }, new BoolSet() { public void set(boolean v) { c.showClientBrand = v; } },
+                "Server Info", false, new BoolGet() { public boolean get() { return c.showServerInfo; } }, new BoolSet() { public void set(boolean v) { c.showServerInfo = v; } }, 1
+            ));
+        }
+        if (c.playerInfoExpanded) {
+            r.add(Row.togglePair(
+                "Coordinates", false, new BoolGet() { public boolean get() { return c.showCoords; } }, new BoolSet() { public void set(boolean v) { c.showCoords = v; } },
+                "Facing", false, new BoolGet() { public boolean get() { return c.showFacing; } }, new BoolSet() { public void set(boolean v) { c.showFacing = v; } }, 1
+            ));
+            r.add(Row.toggleSingle("Light Level", false,
+                new BoolGet() { public boolean get() { return c.showLight; } },
+                new BoolSet() { public void set(boolean v) { c.showLight = v; } }, 1));
+        }
+        r.add(Row.togglePairExp(
+            "World Info", false, new BoolGet() { public boolean get() { return c.worldInfo; } }, new BoolSet() { public void set(boolean v) { c.worldInfo = v; } },
+            false, new BoolGet() { public boolean get() { return c.worldInfoExpanded; } }, new BoolSet() { public void set(boolean v) { c.worldInfoExpanded = v; } },
+            "System Specs", false, new BoolGet() { public boolean get() { return c.systemSpecs; } }, new BoolSet() { public void set(boolean v) { c.systemSpecs = v; } },
+            false, new BoolGet() { public boolean get() { return c.systemSpecsExpanded; } }, new BoolSet() { public void set(boolean v) { c.systemSpecsExpanded = v; } }, 0
+        ));
+        if (c.worldInfoExpanded) {
+            r.add(Row.togglePair(
+                "Chunk", false, new BoolGet() { public boolean get() { return c.showChunk; } }, new BoolSet() { public void set(boolean v) { c.showChunk = v; } },
+                "Biome", false, new BoolGet() { public boolean get() { return c.showBiome; } }, new BoolSet() { public void set(boolean v) { c.showBiome = v; } }, 1
+            ));
+            r.add(Row.togglePair(
+                "Day", false, new BoolGet() { public boolean get() { return c.showDay; } }, new BoolSet() { public void set(boolean v) { c.showDay = v; } },
+                "Entities", false, new BoolGet() { public boolean get() { return c.showEntities; } }, new BoolSet() { public void set(boolean v) { c.showEntities = v; } }, 1
+            ));
+        }
+        if (c.systemSpecsExpanded) {
+            r.add(Row.togglePair(
+                "Java", false, new BoolGet() { public boolean get() { return c.showJava; } }, new BoolSet() { public void set(boolean v) { c.showJava = v; } },
+                "Memory", false, new BoolGet() { public boolean get() { return c.showMemory; } }, new BoolSet() { public void set(boolean v) { c.showMemory = v; } }, 1
+            ));
+            r.add(Row.toggleSingle("Display", false,
+                new BoolGet() { public boolean get() { return c.showDisplay; } },
+                new BoolSet() { public void set(boolean v) { c.showDisplay = v; } }, 1));
+        }
+        r.add(Row.togglePairExp(
+            "Target Info", false, new BoolGet() { public boolean get() { return c.targetInfo; } }, new BoolSet() { public void set(boolean v) { c.targetInfo = v; } },
+            false, new BoolGet() { public boolean get() { return c.targetInfoExpanded; } }, new BoolSet() { public void set(boolean v) { c.targetInfoExpanded = v; } },
+            "Pie Chart", false, new BoolGet() { public boolean get() { return c.pieChart; } }, new BoolSet() { public void set(boolean v) { c.pieChart = v; } },
+            false, new BoolGet() { public boolean get() { return c.pieChartExpanded; } }, new BoolSet() { public void set(boolean v) { c.pieChartExpanded = v; } }, 0
+        ));
+        if (c.pieChartExpanded) {
+            r.add(Row.floatSlider("f3_ps", "Scale", 0.25f, 1.50f, 0.50f,
+                new FloatGet() { public float get() { return c.pieChartScale; } },
+                new FloatSet() { public void set(float v) { c.pieChartScale = v; } }, 1));
+            r.add(Row.togglePair(
+                "Show Global %", false, new BoolGet() { public boolean get() { return c.showGlobalPct; } }, new BoolSet() { public void set(boolean v) { c.showGlobalPct = v; } },
+                "Use Label Color", false, new BoolGet() { public boolean get() { return c.pieUseLabelColor; } }, new BoolSet() { public void set(boolean v) { c.pieUseLabelColor = v; } }, 1
+            ));
+        }
     }
 
     private static void cycleSelector(String[] options, StrGet get, StrSet set, int delta, String moduleId, String label) {

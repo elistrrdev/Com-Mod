@@ -8,9 +8,11 @@ public final class FreelookState {
     private static boolean active = false;
     private static boolean keyWasDown = false;
     private static int savedPerspective = 0;
-    private static boolean savedSmoothCam = false;
     private static float cameraYaw = 0.0f;
     private static float cameraPitch = 0.0f;
+    private static float smoothYaw = 0.0f;
+    private static float smoothPitch = 0.0f;
+    private static long lastSmoothNanos = 0L;
 
     private FreelookState() {
     }
@@ -28,11 +30,31 @@ public final class FreelookState {
     }
 
     public static float getCameraYaw() {
-        return cameraYaw;
+        updateSmooth();
+        return cfg().smoothCameraMovement ? smoothYaw : cameraYaw;
     }
 
     public static float getCameraPitch() {
-        return cameraPitch;
+        updateSmooth();
+        return cfg().smoothCameraMovement ? smoothPitch : cameraPitch;
+    }
+
+    private static void updateSmooth() {
+        long now = System.nanoTime();
+        if (lastSmoothNanos == 0L) {
+            lastSmoothNanos = now;
+            return;
+        }
+        float dt = Math.min(0.1f, Math.max(0.0005f, (now - lastSmoothNanos) / 1_000_000_000.0f));
+        lastSmoothNanos = now;
+        if (cfg().smoothCameraMovement) {
+            float k = 1.0f - (float) Math.exp(-18.0f * dt);
+            smoothYaw += (cameraYaw - smoothYaw) * k;
+            smoothPitch += (cameraPitch - smoothPitch) * k;
+        } else {
+            smoothYaw = cameraYaw;
+            smoothPitch = cameraPitch;
+        }
     }
 
     public static int getDesiredPerspective() {
@@ -46,7 +68,7 @@ public final class FreelookState {
         return 1;
     }
 
-    public static void update(boolean inWorldNoGui, float playerYaw, float playerPitch, int currentPerspective, boolean currentSmoothCam) {
+    public static void update(boolean inWorldNoGui, float playerYaw, float playerPitch, int currentPerspective) {
         if (!isEnabled() || !inWorldNoGui) {
             if (active && !isEnabled()) {
                 active = false;
@@ -64,14 +86,14 @@ public final class FreelookState {
         if (c.toggleFreelook) {
             if (down && !keyWasDown) {
                 if (!active) {
-                    activate(playerYaw, playerPitch, currentPerspective, currentSmoothCam);
+                    activate(playerYaw, playerPitch, currentPerspective);
                 } else {
                     active = false;
                 }
             }
         } else {
             if (down && !active) {
-                activate(playerYaw, playerPitch, currentPerspective, currentSmoothCam);
+                activate(playerYaw, playerPitch, currentPerspective);
             } else if (!down && active) {
                 active = false;
             }
@@ -79,24 +101,18 @@ public final class FreelookState {
         keyWasDown = down;
     }
 
-    private static void activate(float playerYaw, float playerPitch, int currentPerspective, boolean currentSmoothCam) {
+    private static void activate(float playerYaw, float playerPitch, int currentPerspective) {
         active = true;
         savedPerspective = currentPerspective;
-        savedSmoothCam = currentSmoothCam;
         cameraYaw = playerYaw;
         cameraPitch = playerPitch;
-    }
-
-    public static boolean consumeDeactivatedPerspective() {
-        return !active;
+        smoothYaw = playerYaw;
+        smoothPitch = playerPitch;
+        lastSmoothNanos = System.nanoTime();
     }
 
     public static int getSavedPerspective() {
         return savedPerspective;
-    }
-
-    public static boolean getSavedSmoothCam() {
-        return savedSmoothCam;
     }
 
     public static void handleMouseDelta(float dx, float dy) {

@@ -48,6 +48,8 @@ public final class HudRenderer {
         boolean drawServerAddr = ComRuntime.isModuleEnabled("server_address");
         boolean drawSaturationHud = ComRuntime.isModuleEnabled("saturation") && ComRuntime.getModuleConfigs().saturation.saturationHud;
         boolean drawBossBar = BossBarState.isEnabled() && BossBarState.active;
+        boolean drawActionBar = ActionBarState.isEnabled() && ActionBarState.timeLeft > 0 && !ActionBarState.currentText.isEmpty();
+        boolean drawF3Display = F3DisplayState.isEnabled() && debugInfoOpen;
         boolean drawTitles = ComRuntime.isModuleEnabled("titles")
             && ModuleSnapshots.activeTitleAlpha > 0.02f
             && ((!ModuleSnapshots.activeTitle.isEmpty() && ComRuntime.getModuleConfigs().titles.showTitle)
@@ -61,6 +63,7 @@ public final class HudRenderer {
         if (!drawFps && !drawCps && !drawTss && !drawArmor && !drawKeys && !drawCoords && !drawDay
             && !drawPotions && !drawDir && !drawScoreboard && !drawPing && !drawItemCounter && !drawPotionCounter
             && !drawClock && !drawMemory && !drawCombo && !drawReach && !drawServerAddr && !drawSaturationHud && !drawBossBar
+            && !drawActionBar && !drawF3Display
             && !drawTitles && !drawBreak && !drawSbNotice && !drawWpErr && !drawChatExtras && !drawNotifs) {
             return;
         }
@@ -150,6 +153,14 @@ public final class HudRenderer {
             if (drawBossBar) {
                 HudElement el = findElement("boss_bar");
                 if (el != null) renderBossBar(el, scaledW, scaledH, false);
+            }
+            if (drawActionBar) {
+                HudElement el = findElement("action_bar");
+                if (el != null) renderActionBar(el, scaledW, scaledH, false);
+            }
+            if (drawF3Display) {
+                HudElement el = findElement("f3_display");
+                if (el != null) renderF3Display(el, scaledW, scaledH, false);
             }
             if (drawChatExtras) {
                 ChatExtras.renderOverlays(scaledW, scaledH, ModuleSnapshots.chatOpen);
@@ -275,6 +286,14 @@ public final class HudRenderer {
         }
         if ("boss_bar".equals(id)) {
             renderBossBar(el, scaledW, scaledH, true);
+            return true;
+        }
+        if ("action_bar".equals(id)) {
+            renderActionBar(el, scaledW, scaledH, true);
+            return true;
+        }
+        if ("f3_display".equals(id)) {
+            renderF3Display(el, scaledW, scaledH, true);
             return true;
         }
         return false;
@@ -1933,6 +1952,112 @@ public final class HudRenderer {
                 ComGL.drawRect(x, by, fw, barH, fillCol);
                 ComGL.drawRect(x, by, fw, Math.max(1.0f, barH * 0.35f), 0x44FFFFFF);
             }
+        }
+    }
+
+    private static void renderActionBar(HudElement el, int scaledW, int scaledH, boolean preview) {
+        ModuleConfigs.ActionBarConfig cfg = ComRuntime.getModuleConfigs().actionBar;
+        float s = (!cfg.lockToVanillaPosition && cfg.useMinecraftGuiScale) ? 1.0f : cfg.scale;
+        el.setScale(s);
+        String text = preview && ActionBarState.currentText.isEmpty() ? "Action Bar Message" : ActionBarState.currentText;
+        if (text.isEmpty()) {
+            return;
+        }
+        float tw = VanillaFont.getWidth(text, s);
+        float th = VanillaFont.getLineHeight(s);
+        float x = cfg.lockToVanillaPosition ? (scaledW - tw) * 0.5f : el.getX(scaledW);
+        float y = cfg.lockToVanillaPosition ? (scaledH - 68.0f) : el.getY(scaledH);
+        if (x + tw > scaledW) x = Math.max(0.0f, scaledW - tw);
+        if (y + th > scaledH) y = Math.max(0.0f, scaledH - th);
+        el.setRenderedBounds(x, y, Math.max(20.0f * s, tw), Math.max(8.0f * s, th));
+        drawText(text, x, y, s, 0xFFFFFFFF, cfg.textShadow);
+    }
+
+    private static void renderF3Display(HudElement el, int scaledW, int scaledH, boolean preview) {
+        ModuleConfigs.F3DisplayConfig cfg = ComRuntime.getModuleConfigs().f3Display;
+        float s = cfg.scale;
+        el.setScale(s);
+        float alpha = preview ? 1.0f : F3DisplayState.getAnimAlpha(F3DisplayState.debugScreenOpen);
+        if (alpha <= 0.01f) {
+            return;
+        }
+        int ai = Math.max(0, Math.min(255, Math.round(alpha * 255.0f)));
+        int labelCol = (ai << 24) | (parseArgb(cfg.labelColor, 0xFFFFFFFF) & 0x00FFFFFF);
+        int valueCol = (ai << 24) | (parseArgb(cfg.valueColor, 0xFFFFFFFF) & 0x00FFFFFF);
+        java.util.List<String> lines = new java.util.ArrayList<String>();
+        if (cfg.gameInfo) {
+            if (cfg.showMcVersion) {
+                lines.add("Minecraft " + ComRuntime.getMcVersion() + (cfg.showClientBrand ? " (Com Client)" : ""));
+            }
+            if (cfg.showFps) {
+                lines.add((preview && ComRuntime.getCurrentFps() <= 0 ? 144 : ComRuntime.getCurrentFps()) + " fps");
+            }
+            if (cfg.showServerInfo) {
+                lines.add("Server: " + ServerAddressState.getDisplayAddress(preview));
+            }
+        }
+        if (cfg.playerInfo) {
+            if (cfg.showCoords) {
+                lines.add(String.format(java.util.Locale.US, "XYZ: %.1f / %.1f / %.1f",
+                    Double.valueOf(ModuleSnapshots.posX),
+                    Double.valueOf(ModuleSnapshots.posY),
+                    Double.valueOf(ModuleSnapshots.posZ)));
+            }
+            if (cfg.showFacing) {
+                lines.add("Facing: " + ModuleSnapshots.getCardinalDirection(ModuleSnapshots.yaw));
+            }
+        }
+        if (cfg.worldInfo) {
+            if (cfg.showBiome && !ModuleSnapshots.biomeName.isEmpty()) {
+                lines.add("Biome: " + ModuleSnapshots.biomeName);
+            }
+            if (cfg.showDay) {
+                lines.add("Day: " + ModuleSnapshots.getDisplayDay());
+            }
+        }
+        if (cfg.systemSpecs) {
+            if (cfg.showJava) {
+                lines.add("Java: " + System.getProperty("java.version"));
+            }
+            if (cfg.showMemory) {
+                Runtime rt = Runtime.getRuntime();
+                long used = (rt.totalMemory() - rt.freeMemory()) / (1024L * 1024L);
+                long max = rt.maxMemory() / (1024L * 1024L);
+                lines.add("Mem: " + used + "MB / " + max + "MB");
+            }
+        }
+        if (lines.isEmpty()) {
+            lines.add("F3 Display");
+        }
+        float lineH = VanillaFont.getLineHeight(s) + 1.5f * s;
+        float maxW = 0.0f;
+        for (int i = 0; i < lines.size(); i++) {
+            maxW = Math.max(maxW, VanillaFont.getWidth(lines.get(i), s));
+        }
+        float boxW = maxW + 6.0f * s;
+        float boxH = lines.size() * lineH + 4.0f * s;
+        float x = el.getX(scaledW);
+        float y = el.getY(scaledH);
+        if (x + boxW > scaledW) x = Math.max(0.0f, scaledW - boxW);
+        if (y + boxH > scaledH) y = Math.max(0.0f, scaledH - boxH);
+        el.setRenderedBounds(x, y, boxW, boxH);
+        if (cfg.showBackground) {
+            int bgA = Math.round(0x70 * alpha);
+            ComGL.drawRect(x, y, boxW, boxH, bgA << 24);
+        }
+        float cy = y + 2.0f * s;
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            int colon = line.indexOf(": ");
+            if (colon > 0 && labelCol != valueCol) {
+                String l = line.substring(0, colon + 2);
+                String v = line.substring(colon + 2);
+                drawText(l, x + 3.0f * s, cy, s, labelCol, cfg.textShadow);
+                drawText(v, x + 3.0f * s + VanillaFont.getWidth(l, s), cy, s, valueCol, cfg.textShadow);
+            } else {
+                drawText(line, x + 3.0f * s, cy, s, labelCol, cfg.textShadow);
+            }
+            cy += lineH;
         }
     }
 }

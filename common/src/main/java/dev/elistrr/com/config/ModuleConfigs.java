@@ -38,6 +38,16 @@ public class ModuleConfigs {
     public BlockOutlineConfig blockOutline = new BlockOutlineConfig();
     public BossBarConfig bossBar = new BossBarConfig();
     public FreelookConfig freelook = new FreelookConfig();
+    public MenuBlurConfig menuBlur = new MenuBlurConfig();
+    public HitboxConfig hitbox = new HitboxConfig();
+    public FullbrightConfig fullbright = new FullbrightConfig();
+    public WeatherChangerConfig weatherChanger = new WeatherChangerConfig();
+    public ChunkBordersConfig chunkBorders = new ChunkBordersConfig();
+    public HurtCamConfig hurtCam = new HurtCamConfig();
+    public DamageTintConfig damageTint = new DamageTintConfig();
+    public OverlayConfig overlay = new OverlayConfig();
+    public ActionBarConfig actionBar = new ActionBarConfig();
+    public F3DisplayConfig f3Display = new F3DisplayConfig();
 
     public void normalize() {
         if (visuals17 == null) {
@@ -187,6 +197,46 @@ public class ModuleConfigs {
             freelook = new FreelookConfig();
         }
         freelook.normalize();
+        if (menuBlur == null) {
+            menuBlur = new MenuBlurConfig();
+        }
+        menuBlur.normalize();
+        if (hitbox == null) {
+            hitbox = new HitboxConfig();
+        }
+        hitbox.normalize();
+        if (fullbright == null) {
+            fullbright = new FullbrightConfig();
+        }
+        fullbright.normalize();
+        if (weatherChanger == null) {
+            weatherChanger = new WeatherChangerConfig();
+        }
+        weatherChanger.normalize();
+        if (chunkBorders == null) {
+            chunkBorders = new ChunkBordersConfig();
+        }
+        chunkBorders.normalize();
+        if (hurtCam == null) {
+            hurtCam = new HurtCamConfig();
+        }
+        hurtCam.normalize();
+        if (damageTint == null) {
+            damageTint = new DamageTintConfig();
+        }
+        damageTint.normalize();
+        if (overlay == null) {
+            overlay = new OverlayConfig();
+        }
+        overlay.normalize();
+        if (actionBar == null) {
+            actionBar = new ActionBarConfig();
+        }
+        actionBar.normalize();
+        if (f3Display == null) {
+            f3Display = new F3DisplayConfig();
+        }
+        f3Display.normalize();
     }
 
     public void collapseAllExpanded() {
@@ -354,6 +404,33 @@ public class ModuleConfigs {
         }
         if (bossBar != null) {
             bossBar.customBarExpanded = false;
+        }
+        if (hitbox != null) {
+            hitbox.collapseAll();
+        }
+        if (weatherChanger != null) {
+            weatherChanger.thunderExpanded = false;
+        }
+        if (chunkBorders != null) {
+            chunkBorders.gridExpanded = false;
+            chunkBorders.innerExpanded = false;
+            chunkBorders.outerExpanded = false;
+        }
+        if (overlay != null) {
+            overlay.clearGlassExpanded = false;
+            overlay.waterOutlineExpanded = false;
+            overlay.lavaOutlineExpanded = false;
+            overlay.coloredStringExpanded = false;
+            overlay.customXpExpanded = false;
+            overlay.customHealthExpanded = false;
+        }
+        if (f3Display != null) {
+            f3Display.gameInfoExpanded = false;
+            f3Display.playerInfoExpanded = false;
+            f3Display.worldInfoExpanded = false;
+            f3Display.systemSpecsExpanded = false;
+            f3Display.targetInfoExpanded = false;
+            f3Display.pieChartExpanded = false;
         }
     }
 
@@ -1675,7 +1752,7 @@ public class ModuleConfigs {
     public static class ShinyPotsConfig {
         public boolean showPotionColor = false;
         public boolean renderGlintBehindPotion = false;
-        public boolean renderGlintOverEntireSlot = false;
+        public boolean renderGlintOverEntireSlot = true;
 
         public void normalize() {
         }
@@ -1754,6 +1831,342 @@ public class ModuleConfigs {
                 listMode = listMode.toUpperCase();
             }
             if (freelookKey == null || freelookKey.trim().isEmpty()) freelookKey = "LALT";
+        }
+    }
+
+    public static class MenuBlurConfig {
+        public int blurStrength = 4;
+        public boolean showComUiBlur = true;
+        public String comUiBgColor = "#00000000";
+        public boolean showInventoryBlur = true;
+        public String inventoryBgColor = "#6f000000";
+        public boolean showPauseScreenBlur = true;
+        public String pauseScreenBgColor = "#6f000000";
+
+        public void normalize() {
+            blurStrength = Math.max(1, Math.min(10, blurStrength));
+            if (comUiBgColor == null || comUiBgColor.isEmpty()) comUiBgColor = "#00000000";
+            if (inventoryBgColor == null || inventoryBgColor.isEmpty()) inventoryBgColor = "#6f000000";
+            if (pauseScreenBgColor == null || pauseScreenBgColor.isEmpty()) pauseScreenBgColor = "#6f000000";
+        }
+    }
+
+    public static class HitboxEntry {
+        public boolean enabled = true;
+        public boolean expanded = false;
+        public float lineWidth = 1.0f;
+        public String lineColor = "#ffffffff";
+        public boolean showLookVector = false;
+        public boolean showHittableColor = false;
+        public boolean hittableExpanded = false;
+        public String hittableColor = "#ff00ff00";
+        public boolean onlyShowWhenHittable = false;
+        public boolean showDamagedColor = false;
+        public boolean damagedExpanded = false;
+        public String damagedColor = "#ffff0000";
+
+        public void normalize() {
+            lineWidth = Math.max(0.5f, Math.min(6.0f, lineWidth));
+            if (lineColor == null || lineColor.isEmpty()) lineColor = "#ffffffff";
+            if (hittableColor == null || hittableColor.isEmpty()) hittableColor = "#ff00ff00";
+            if (damagedColor == null || damagedColor.isEmpty()) damagedColor = "#ffff0000";
+        }
+    }
+
+    public static class HitboxConfig {
+        public String linePattern = "SOLID";
+        public boolean maxDistanceEnabled = false;
+        public boolean maxDistanceExpanded = false;
+        public int maxDistance = 64;
+        public HitboxEntry players = new HitboxEntry();
+        public HitboxEntry items = new HitboxEntry();
+        public HitboxEntry expOrbs = new HitboxEntry();
+        public HitboxEntry itemFrames = new HitboxEntry();
+        public HitboxEntry fireworks = new HitboxEntry();
+        public HitboxEntry witherSkulls = new HitboxEntry();
+        public HitboxEntry snowballs = new HitboxEntry();
+        public HitboxEntry fireballs = new HitboxEntry();
+        public HitboxEntry arrows = new HitboxEntry();
+        public HitboxEntry projectiles = new HitboxEntry();
+        public HitboxEntry monsters = new HitboxEntry();
+        public HitboxEntry passive = new HitboxEntry();
+        public HitboxEntry other = new HitboxEntry();
+
+        public void normalize() {
+            if (linePattern == null || (!"SOLID".equalsIgnoreCase(linePattern) && !"DASHED".equalsIgnoreCase(linePattern) && !"DOTTED".equalsIgnoreCase(linePattern))) {
+                linePattern = "SOLID";
+            } else {
+                linePattern = linePattern.toUpperCase();
+            }
+            maxDistance = Math.max(8, Math.min(128, maxDistance));
+            if (players == null) players = new HitboxEntry();
+            if (items == null) items = new HitboxEntry();
+            if (expOrbs == null) expOrbs = new HitboxEntry();
+            if (itemFrames == null) itemFrames = new HitboxEntry();
+            if (fireworks == null) fireworks = new HitboxEntry();
+            if (witherSkulls == null) witherSkulls = new HitboxEntry();
+            if (snowballs == null) snowballs = new HitboxEntry();
+            if (fireballs == null) fireballs = new HitboxEntry();
+            if (arrows == null) arrows = new HitboxEntry();
+            if (projectiles == null) projectiles = new HitboxEntry();
+            if (monsters == null) monsters = new HitboxEntry();
+            if (passive == null) passive = new HitboxEntry();
+            if (other == null) other = new HitboxEntry();
+            players.normalize();
+            items.normalize();
+            expOrbs.normalize();
+            itemFrames.normalize();
+            fireworks.normalize();
+            witherSkulls.normalize();
+            snowballs.normalize();
+            fireballs.normalize();
+            arrows.normalize();
+            projectiles.normalize();
+            monsters.normalize();
+            passive.normalize();
+            other.normalize();
+        }
+
+        public void collapseAll() {
+            maxDistanceExpanded = false;
+            HitboxEntry[] all = {players, items, expOrbs, itemFrames, fireworks, witherSkulls, snowballs, fireballs, arrows, projectiles, monsters, passive, other};
+            for (HitboxEntry e : all) {
+                if (e != null) {
+                    e.expanded = false;
+                    e.hittableExpanded = false;
+                    e.damagedExpanded = false;
+                }
+            }
+        }
+    }
+
+    public static class FullbrightConfig {
+        public String toggleKey = "NONE";
+        public float boostFactor = 10.0f;
+
+        public void normalize() {
+            if (toggleKey == null || toggleKey.trim().isEmpty()) toggleKey = "NONE";
+            boostFactor = Math.max(1.0f, Math.min(10.0f, boostFactor));
+        }
+    }
+
+    public static class WeatherChangerConfig {
+        public String weatherMode = "Clear";
+        public float rainSnowStrength = 1.0f;
+        public String rainSnowColor = "#ffffffff";
+        public boolean thunder = false;
+        public boolean thunderExpanded = false;
+        public boolean playThunderSounds = true;
+        public float lightningFrequency = 1.0f;
+        public float lightningRadius = 128.0f;
+        public float lightningYOffset = 0.0f;
+
+        public void normalize() {
+            if (weatherMode == null || (!"Clear".equalsIgnoreCase(weatherMode) && !"Rain".equalsIgnoreCase(weatherMode) && !"Snow".equalsIgnoreCase(weatherMode) && !"Natural".equalsIgnoreCase(weatherMode))) {
+                weatherMode = "Clear";
+            }
+            rainSnowStrength = Math.max(0.0f, Math.min(2.0f, rainSnowStrength));
+            if (rainSnowColor == null || rainSnowColor.isEmpty()) rainSnowColor = "#ffffffff";
+            lightningFrequency = Math.max(0.1f, Math.min(5.0f, lightningFrequency));
+            lightningRadius = Math.max(16.0f, Math.min(256.0f, lightningRadius));
+            lightningYOffset = Math.max(-64.0f, Math.min(64.0f, lightningYOffset));
+        }
+    }
+
+    public static class ChunkBordersConfig {
+        public String toggleKey = "NONE";
+        public boolean grid = true;
+        public boolean gridExpanded = false;
+        public int gridSize = 1;
+        public int gridThickness = 1;
+        public String gridColor = "#ffffff00";
+        public boolean innerCorners = true;
+        public boolean innerExpanded = false;
+        public int innerThickness = 1;
+        public String innerColor = "#ff0000ff";
+        public boolean outerCorners = true;
+        public boolean outerExpanded = false;
+        public int outerThickness = 1;
+        public String outerColor = "#ffff0000";
+
+        public void normalize() {
+            if (toggleKey == null || toggleKey.trim().isEmpty()) toggleKey = "NONE";
+            gridSize = Math.max(1, Math.min(8, gridSize));
+            gridThickness = Math.max(1, Math.min(5, gridThickness));
+            innerThickness = Math.max(1, Math.min(5, innerThickness));
+            outerThickness = Math.max(1, Math.min(5, outerThickness));
+            if (gridColor == null || gridColor.isEmpty()) gridColor = "#ffffff00";
+            if (innerColor == null || innerColor.isEmpty()) innerColor = "#ff0000ff";
+            if (outerColor == null || outerColor.isEmpty()) outerColor = "#ffff0000";
+        }
+    }
+
+    public static class HurtCamConfig {
+        public boolean disableHurtShake = true;
+
+        public void normalize() {
+        }
+    }
+
+    public static class DamageTintConfig {
+        public String tintColor = "#ffff0000";
+        public float intensity = 1.0f;
+        public int showBelowHealthPct = 100;
+
+        public void normalize() {
+            if (tintColor == null || tintColor.isEmpty()) tintColor = "#ffff0000";
+            intensity = Math.max(0.0f, Math.min(1.0f, intensity));
+            showBelowHealthPct = Math.max(0, Math.min(100, showBelowHealthPct));
+        }
+    }
+
+    public static class OverlayConfig {
+        public String enchantmentGlint = "All";
+        public boolean minimalViewBobbing = true;
+        public boolean noMapBobbing = true;
+        public float fireOverlayHeight = 0.50f;
+        public float fireBlockHeight = 1.00f;
+        public float pumpkinOverlay = 0.05f;
+
+        public boolean hideFoliage = false;
+        public boolean entityShadows = false;
+        public boolean showGroundArrows = true;
+        public boolean showStuckArrows = false;
+        public boolean hidePlacedSkulls = false;
+        public boolean hideSpawnerMobs = false;
+        public String hideEndportals = "Never";
+
+        public boolean clearGlass = false;
+        public boolean clearGlassExpanded = false;
+        public float clearGlassTransparency = 0.0f;
+        public boolean clearColoredGlass = false;
+        public boolean clearGlassOutlines = false;
+        public boolean oreOutlines = true;
+        public boolean waterSourceOutline = false;
+        public boolean waterOutlineExpanded = false;
+        public int waterOutlineThickness = 1;
+        public String waterOutlineColor = "#ff0000ff";
+        public boolean lavaSourceOutline = false;
+        public boolean lavaOutlineExpanded = false;
+        public int lavaOutlineThickness = 1;
+        public String lavaOutlineColor = "#ffff5500";
+        public boolean cobwebOutline = true;
+        public boolean barrierOutlines = false;
+        public boolean coloredString = true;
+        public boolean coloredStringExpanded = false;
+        public boolean boldString = false;
+        public String stringColor = "#ffff0000";
+        public boolean customXpColor = false;
+        public boolean customXpExpanded = false;
+        public String xpOrbColor = "#8080ff20";
+        public String xpTextColor = "#ff80ff20";
+        public boolean customFishingLine = false;
+        public boolean customGuiColors = false;
+        public boolean customHealthColor = false;
+        public boolean customHealthExpanded = false;
+        public String healthColor = "#ff3e3e3e";
+        public String healthColorMode = "Recolor";
+        public boolean customHungerColor = false;
+
+        public boolean headlessHorse = false;
+        public boolean disableDeathAnimation = false;
+        public boolean disableDamageOverlay = false;
+        public boolean disableFireOverlay = false;
+
+        public boolean hideHelmet = false;
+        public boolean hideChestplate = false;
+        public boolean hideLeggings = false;
+        public boolean hideBoots = false;
+        public boolean onlyHideForSelf = true;
+
+        public void normalize() {
+            if (!"All".equalsIgnoreCase(enchantmentGlint) && !"Inventory Only".equalsIgnoreCase(enchantmentGlint) && !"None".equalsIgnoreCase(enchantmentGlint)) {
+                enchantmentGlint = "All";
+            }
+            if (!"Never".equalsIgnoreCase(hideEndportals) && !"Always".equalsIgnoreCase(hideEndportals)) {
+                hideEndportals = "Never";
+            }
+            if (!"Recolor".equalsIgnoreCase(healthColorMode) && !"Replace".equalsIgnoreCase(healthColorMode)) {
+                healthColorMode = "Recolor";
+            }
+            fireOverlayHeight = Math.max(0.0f, Math.min(1.0f, fireOverlayHeight));
+            fireBlockHeight = Math.max(0.0f, Math.min(1.5f, fireBlockHeight));
+            pumpkinOverlay = Math.max(0.0f, Math.min(1.0f, pumpkinOverlay));
+            clearGlassTransparency = Math.max(0.0f, Math.min(1.0f, clearGlassTransparency));
+            waterOutlineThickness = Math.max(1, Math.min(5, waterOutlineThickness));
+            lavaOutlineThickness = Math.max(1, Math.min(5, lavaOutlineThickness));
+            if (waterOutlineColor == null || waterOutlineColor.isEmpty()) waterOutlineColor = "#ff0000ff";
+            if (lavaOutlineColor == null || lavaOutlineColor.isEmpty()) lavaOutlineColor = "#ffff5500";
+            if (stringColor == null || stringColor.isEmpty()) stringColor = "#ffff0000";
+            if (xpOrbColor == null || xpOrbColor.isEmpty()) xpOrbColor = "#8080ff20";
+            if (xpTextColor == null || xpTextColor.isEmpty()) xpTextColor = "#ff80ff20";
+            if (healthColor == null || healthColor.isEmpty()) healthColor = "#ff3e3e3e";
+        }
+    }
+
+    public static class ActionBarConfig {
+        public float scale = 1.0f;
+        public boolean textShadow = true;
+        public boolean lockToVanillaPosition = false;
+        public boolean useMinecraftGuiScale = true;
+
+        public void normalize() {
+            scale = Math.max(0.5f, Math.min(3.0f, scale));
+        }
+    }
+
+    public static class F3DisplayConfig {
+        public float enterAnimation = 0.25f;
+        public float exitAnimation = 0.05f;
+        public boolean f3OnlyHudConfig = true;
+        public boolean textShadow = true;
+        public boolean showBackground = false;
+        public String labelColor = "#ffffffff";
+        public String valueColor = "#ffffffff";
+        public float scale = 1.0f;
+
+        public boolean gameInfo = true;
+        public boolean gameInfoExpanded = false;
+        public boolean showFps = true;
+        public boolean showMcVersion = true;
+        public boolean showClientBrand = true;
+        public boolean showServerInfo = true;
+
+        public boolean playerInfo = true;
+        public boolean playerInfoExpanded = false;
+        public boolean showCoords = true;
+        public boolean showFacing = true;
+        public boolean showLight = true;
+
+        public boolean worldInfo = true;
+        public boolean worldInfoExpanded = false;
+        public boolean showChunk = true;
+        public boolean showBiome = true;
+        public boolean showDay = true;
+        public boolean showEntities = true;
+
+        public boolean systemSpecs = true;
+        public boolean systemSpecsExpanded = false;
+        public boolean showJava = true;
+        public boolean showMemory = true;
+        public boolean showDisplay = true;
+
+        public boolean targetInfo = true;
+        public boolean targetInfoExpanded = false;
+
+        public boolean pieChart = true;
+        public boolean pieChartExpanded = false;
+        public float pieChartScale = 0.50f;
+        public boolean showGlobalPct = true;
+        public boolean pieUseLabelColor = false;
+
+        public void normalize() {
+            enterAnimation = Math.max(0.0f, Math.min(1.0f, enterAnimation));
+            exitAnimation = Math.max(0.0f, Math.min(1.0f, exitAnimation));
+            scale = Math.max(0.5f, Math.min(2.0f, scale));
+            pieChartScale = Math.max(0.25f, Math.min(1.5f, pieChartScale));
+            if (labelColor == null || labelColor.isEmpty()) labelColor = "#ffffffff";
+            if (valueColor == null || valueColor.isEmpty()) valueColor = "#ffffffff";
         }
     }
 }
