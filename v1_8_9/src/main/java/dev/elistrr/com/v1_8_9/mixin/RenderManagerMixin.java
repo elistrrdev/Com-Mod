@@ -3,13 +3,12 @@ package dev.elistrr.com.v1_8_9.mixin;
 import dev.elistrr.com.ComDebug;
 import dev.elistrr.com.config.ModuleConfigs;
 import dev.elistrr.com.module.runtime.HitboxState;
-import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -31,7 +30,11 @@ public abstract class RenderManagerMixin {
     private static Field fRmX, fRmY, fRmZ;
     private static Class<?> cPlayer, cItem, cXp, cFrame, cFirework, cWither, cSnowball, cFireball, cArrow, cProj, cMob, cPassive, cLiving;
 
-    private static void ensureInit() throws Exception {
+    private static boolean comHbSwapped;
+    private static boolean comHbPrevDebug;
+    private static Field fDebugBb;
+
+    private static void ensureHbInit() throws Exception {
         if (comHbInit) return;
         Class<?> mc = Class.forName("ave");
         mGetMc = mc.getMethod("A");
@@ -92,27 +95,35 @@ public abstract class RenderManagerMixin {
         return c.other;
     }
 
-    @Redirect(
-        method = "a(Lpk;DDDFFZ)Z",
-        at = @At(value = "FIELD", target = "Lbiu;t:Z", opcode = Opcodes.GETFIELD),
-        remap = false
-    )
-    private boolean comForceDebugHitbox(@Coerce Object self) {
-        if (HitboxState.isEnabled()) {
-            return true;
+    @Inject(method = "a(Lpk;DDDFFZ)Z", at = @At("HEAD"), remap = false)
+    private void comForceDebugHitboxHead(@Coerce Object entity, double x, double y, double z, float yaw, float partialTicks, boolean hideDebugBox, CallbackInfoReturnable<Boolean> cir) {
+        comHbSwapped = false;
+        if (!HitboxState.isEnabled()) {
+            return;
         }
         try {
             if (fDebugBb == null) {
                 fDebugBb = Class.forName("biu").getDeclaredField("t");
                 fDebugBb.setAccessible(true);
             }
-            return fDebugBb.getBoolean(self);
+            comHbPrevDebug = fDebugBb.getBoolean(this);
+            fDebugBb.setBoolean(this, true);
+            comHbSwapped = true;
         } catch (Throwable ignored) {
-            return false;
         }
     }
 
-    private static Field fDebugBb;
+    @Inject(method = "a(Lpk;DDDFFZ)Z", at = @At("RETURN"), remap = false)
+    private void comForceDebugHitboxReturn(@Coerce Object entity, double x, double y, double z, float yaw, float partialTicks, boolean hideDebugBox, CallbackInfoReturnable<Boolean> cir) {
+        if (!comHbSwapped) {
+            return;
+        }
+        comHbSwapped = false;
+        try {
+            fDebugBb.setBoolean(this, comHbPrevDebug);
+        } catch (Throwable ignored) {
+        }
+    }
 
     @Inject(method = "b(Lpk;DDDFF)V", at = @At("HEAD"), cancellable = true, remap = false)
     private void comRenderHitbox(@Coerce Object entity, double x, double y, double z, float entityYaw, float partialTicks, CallbackInfo ci) {
@@ -121,7 +132,7 @@ public abstract class RenderManagerMixin {
         }
         ci.cancel();
         try {
-            ensureInit();
+            ensureHbInit();
             ModuleConfigs.HitboxEntry entry = classify(entity, HitboxState.cfg());
             Object bb = mGetBb.invoke(entity);
             double ex = fPosX.getDouble(entity);
