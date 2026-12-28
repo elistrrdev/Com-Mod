@@ -913,11 +913,43 @@ public final class HudRenderer {
     private static void drawBgAndBorder(float x, float y, float w, float h, ModuleConfigs.HudStyleConfig st) {
         float r = st.roundedCorners ? 3.0f * st.scale : 0.0f;
         int bgCol = parseArgb(st.bgColor, 0x6F000000);
-        if (r > 0.1f) ComGL.drawRoundedRect(x, y, w, h, r, bgCol);
+        float tl = r;
+        float tr = r;
+        float br = r;
+        float bl = r;
+        if (r > 0.1f && ComRuntime.getProfiles().getActiveProfile().settings.squareConnectedHudCorners) {
+            tl = touchesOtherHud(x, y, x, y, w, h) ? 0.0f : r;
+            tr = touchesOtherHud(x + w, y, x, y, w, h) ? 0.0f : r;
+            br = touchesOtherHud(x + w, y + h, x, y, w, h) ? 0.0f : r;
+            bl = touchesOtherHud(x, y + h, x, y, w, h) ? 0.0f : r;
+        }
+        if (r > 0.1f) ComGL.drawRoundedRectCorners(x, y, w, h, tl, tr, br, bl, bgCol);
         else ComGL.drawRect(x, y, w, h, bgCol);
         if (st.border && st.borderThickness > 0.01f) {
-            ComGL.drawRoundedOutline(x, y, w, h, r, st.borderThickness * st.scale, parseArgb(st.borderColor, 0x9F000000));
+            ComGL.drawRoundedOutlineCorners(x, y, w, h, tl, tr, br, bl, st.borderThickness * st.scale, parseArgb(st.borderColor, 0x9F000000));
         }
+    }
+
+    private static boolean touchesOtherHud(float px, float py, float x, float y, float w, float h) {
+        List<HudElement> all = ComRuntime.getHud().getAll();
+        for (int i = 0; i < all.size(); i++) {
+            HudElement el = all.get(i);
+            if (!el.wasRenderedRecently() || !ComRuntime.isModuleEnabled(el.getModuleId())) {
+                continue;
+            }
+            float ex = el.getRenderX(0) - 0.75f;
+            float ey = el.getRenderY(0) - 0.75f;
+            float ex2 = ex + el.getRenderW() + 1.5f;
+            float ey2 = ey + el.getRenderH() + 1.5f;
+            if (px < ex || px > ex2 || py < ey || py > ey2) {
+                continue;
+            }
+            if (x + 1.5f >= ex && y + 1.5f >= ey && x + w - 1.5f <= ex2 && y + h - 1.5f <= ey2) {
+                continue;
+            }
+            return true;
+        }
+        return false;
     }
 
     private static void drawText(String s, float x, float y, float scale, int argb, boolean shadow) {
@@ -1267,6 +1299,20 @@ public final class HudRenderer {
                 if (Math.abs(delta) > 85.0f) continue;
                 float mx = centerX + delta * pxPerDeg;
                 ComGL.drawRoundedRect(mx - 2.0f * s, my, 4.0f * s, 4.0f * s, 1.0f * s, parseArgb(wp.color, 0xFF55AAFF) | 0xFF000000);
+            }
+        }
+        if (!preview && !"OFF".equalsIgnoreCase(cfg.teammatesMode)) {
+            boolean above = "ABOVE".equalsIgnoreCase(cfg.teammatesMode);
+            float my = above ? (y - 4.0f * s) : (y + barH + 1.0f * s);
+            List<double[]> mates = Teammates.positions();
+            for (int i = 0; i < mates.size(); i++) {
+                float bearing = (float) Math.toDegrees(Math.atan2(-(mates.get(i)[0] - ModuleSnapshots.posX), mates.get(i)[1] - ModuleSnapshots.posZ));
+                float delta = bearing - normYaw;
+                while (delta > 180.0f) delta -= 360.0f;
+                while (delta < -180.0f) delta += 360.0f;
+                if (Math.abs(delta) > 85.0f) continue;
+                float mx = centerX + delta * pxPerDeg;
+                ComGL.drawRoundedRect(mx - 1.5f * s, my, 3.0f * s, 4.0f * s, 1.5f * s, 0xFF55FF55);
             }
         }
         if (!"OFF".equalsIgnoreCase(cfg.externalMarkersMode)) {
@@ -2006,13 +2052,22 @@ public final class HudRenderer {
             if (cfg.showFacing) {
                 lines.add("Facing: " + ModuleSnapshots.getCardinalDirection(ModuleSnapshots.yaw));
             }
+            if (cfg.showLight) {
+                F3Info.addPlayer(lines, preview);
+            }
         }
         if (cfg.worldInfo) {
+            if (cfg.showChunk) {
+                F3Info.addChunk(lines);
+            }
             if (cfg.showBiome && !ModuleSnapshots.biomeName.isEmpty()) {
                 lines.add("Biome: " + ModuleSnapshots.biomeName);
             }
             if (cfg.showDay) {
                 lines.add("Day: " + ModuleSnapshots.getDisplayDay());
+            }
+            if (cfg.showEntities) {
+                F3Info.addEntities(lines, preview);
             }
         }
         if (cfg.systemSpecs) {
@@ -2025,6 +2080,12 @@ public final class HudRenderer {
                 long max = rt.maxMemory() / (1024L * 1024L);
                 lines.add("Mem: " + used + "MB / " + max + "MB");
             }
+            if (cfg.showDisplay) {
+                F3Info.addDisplay(lines);
+            }
+        }
+        if (cfg.targetInfo) {
+            F3Info.addTarget(lines, preview);
         }
         if (lines.isEmpty()) {
             lines.add("F3 Display");

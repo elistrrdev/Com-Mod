@@ -51,7 +51,7 @@ public abstract class ClearGlassMixin {
             Map<String, int[]> bounds = new HashMap<String, int[]>();
             for (Map.Entry<?, ?> e : map.entrySet()) {
                 String name = String.valueOf(e.getKey());
-                if (!PackTextureEffects.isClearGlassSprite(name) && !PackTextureEffects.isColoredStringSprite(name)) {
+                if (!PackTextureEffects.isTracked(name)) {
                     continue;
                 }
                 Object sprite = e.getValue();

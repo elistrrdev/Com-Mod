@@ -45,7 +45,7 @@ public abstract class GuiSlotMixin {
     }
 
     private static boolean shouldTransparent(Object self) {
-        if (!PackOrganizerState.isEnabled() || !PackOrganizerState.cfg().transparentBackground) {
+        if (!PackOrganizerState.transparentBackground()) {
             return false;
         }
         try {

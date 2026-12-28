@@ -318,7 +318,7 @@ public final class ComSettingsRenderer {
                     colorBuffer = "";
                     colorSelectedAll = false;
                 } else if (!colorBuffer.isEmpty()) {
-                    colorBuffer = colorBuffer.substring(0, colorBuffer.length() - 1);
+                    colorBuffer = TextInput.erase(colorBuffer);
                 }
                 return true;
             }
@@ -345,7 +345,7 @@ public final class ComSettingsRenderer {
                     searchText = "";
                     searchSelectedAll = false;
                 } else if (!searchText.isEmpty()) {
-                    searchText = searchText.substring(0, searchText.length() - 1);
+                    searchText = TextInput.erase(searchText);
                 }
                 scrollY = 0.0f;
                 return true;
@@ -376,6 +376,7 @@ public final class ComSettingsRenderer {
 
         float searchX = Math.max(cx + 6.0f, x + w - 102.0f);
         float searchW = Math.max(48.0f, (x + w) - searchX);
+        ComCursor.text(mx, my, searchX, y, searchW, PILL_H);
         ComGL.drawRoundedRect(searchX, y, searchW, PILL_H, 3.0f, searchFocused ? 0xFF2B3038 : 0xB820242B);
         ComGL.drawRoundedOutline(searchX, y, searchW, PILL_H, 3.0f, 0.7f, searchFocused ? ComConstants.COLOR_ACCENT : 0x2AFFFFFF);
         ComGL.drawSearchIcon(searchX + 7.0f, y + 6.5f, 2.5f, 0xFFB0B8C5);
@@ -812,6 +813,12 @@ public final class ComSettingsRenderer {
             s.keyDropStack = keyName;
         } else if ("keyToggleAllNametags".equals(id)) {
             s.keyToggleAllNametags = keyName;
+        } else if ("keyWaypointMenu".equals(id)) {
+            ComRuntime.getModuleConfigs().waypoints.keyMenu = keyName;
+        } else if ("keyCreateWaypoint".equals(id)) {
+            ComRuntime.getModuleConfigs().waypoints.keyCreate = keyName;
+        } else if ("keyQuickCreateWaypoint".equals(id)) {
+            ComRuntime.getModuleConfigs().waypoints.keyQuickCreate = keyName;
         }
     }
 
@@ -916,10 +923,16 @@ public final class ComSettingsRenderer {
                 "Server Notifications", new BoolGetter() { public boolean get() { return s.serverNotifications; } }, new BoolSetter() { public void set(boolean v) { s.serverNotifications = v; } },
                 "High Polling Rate Warning", new BoolGetter() { public boolean get() { return s.highPollingRateWarning; } }, new BoolSetter() { public void set(boolean v) { s.highPollingRateWarning = v; } }
             ));
-            r.add(SettingRow.togglePair(
-                "Reduced Debug Info Warning", new BoolGetter() { public boolean get() { return s.reducedDebugInfoWarning; } }, new BoolSetter() { public void set(boolean v) { s.reducedDebugInfoWarning = v; } },
-                "Fullbright Warning", new BoolGetter() { public boolean get() { return s.fullBrightLightingWarning; } }, new BoolSetter() { public void set(boolean v) { s.fullBrightLightingWarning = v; } }
-            ));
+            if (dev.elistrr.com.module.runtime.Mc.V18) {
+                r.add(SettingRow.togglePair(
+                    "Reduced Debug Info Warning", new BoolGetter() { public boolean get() { return s.reducedDebugInfoWarning; } }, new BoolSetter() { public void set(boolean v) { s.reducedDebugInfoWarning = v; } },
+                    "Fullbright Warning", new BoolGetter() { public boolean get() { return s.fullBrightLightingWarning; } }, new BoolSetter() { public void set(boolean v) { s.fullBrightLightingWarning = v; } }
+                ));
+            } else {
+                r.add(SettingRow.toggleSingle(
+                    "Fullbright Warning", new BoolGetter() { public boolean get() { return s.fullBrightLightingWarning; } }, new BoolSetter() { public void set(boolean v) { s.fullBrightLightingWarning = v; } }
+                ));
+            }
             r.add(SettingRow.toggleSingle(
                 "Fullbright Mod Auto-Disable Notice", new BoolGetter() { public boolean get() { return s.lightingModAutoDisableNotice; } }, new BoolSetter() { public void set(boolean v) { s.lightingModAutoDisableNotice = v; } }
             ));
@@ -994,18 +1007,16 @@ public final class ComSettingsRenderer {
             ));
 
             r.add(SettingRow.section("SERVER SAFETY SETTINGS"));
-            r.add(SettingRow.togglePair(
-                "Verify Transfer Requests", new BoolGetter() { public boolean get() { return s.verifyTransferRequests; } }, new BoolSetter() { public void set(boolean v) { s.verifyTransferRequests = v; } },
-                "Show Server Inventory Buttons", new BoolGetter() { public boolean get() { return s.showServerInventoryButtons; } }, new BoolSetter() { public void set(boolean v) { s.showServerInventoryButtons = v; } }
-            ));
             r.add(SettingRow.toggleSingle(
-                "Show Server Chat Buttons", new BoolGetter() { public boolean get() { return s.showServerChatButtons; } }, new BoolSetter() { public void set(boolean v) { s.showServerChatButtons = v; } }
+                "Verify Transfer Requests", new BoolGetter() { public boolean get() { return s.verifyTransferRequests; } }, new BoolSetter() { public void set(boolean v) { s.verifyTransferRequests = v; } }
             ));
         } else if (activeSubTab == SubTab.PERFORMANCE) {
             r.add(SettingRow.section("ENGINE"));
-            r.add(SettingRow.toggleSingle(
-                "Render Regions", new BoolGetter() { public boolean get() { return s.renderRegions; } }, new BoolSetter() { public void set(boolean v) { s.renderRegions = v; } }
-            ));
+            if (dev.elistrr.com.module.runtime.Mc.V18) {
+                r.add(SettingRow.toggleSingle(
+                    "Render Regions", new BoolGetter() { public boolean get() { return s.renderRegions; } }, new BoolSetter() { public void set(boolean v) { s.renderRegions = v; } }
+                ));
+            }
             r.add(SettingRow.selector("lazyChunkLoading", "Lazy Chunk Loading", LAZY_CHUNK_OPTIONS, true, "Off (Vanilla)",
                 new StringGetter() { public String get() { return s.lazyChunkLoading; } },
                 new StringSetter() { public void set(String v) { s.lazyChunkLoading = v; } }
@@ -1044,9 +1055,9 @@ public final class ComSettingsRenderer {
             r.add(SettingRow.keybind("keyModMenu", "Mod Menu", false, new StringGetter() { public String get() { return s.keyModMenu; } }));
             r.add(SettingRow.keybind("keyDropStack", "Drop Stack", false, new StringGetter() { public String get() { return s.keyDropStack; } }));
             r.add(SettingRow.keybind("keyToggleAllNametags", "Toggle All Nametags", false, new StringGetter() { public String get() { return s.keyToggleAllNametags; } }));
-            r.add(SettingRow.keybind("keyWaypointMenu", "Waypoint Menu", true, new StringGetter() { public String get() { return s.keyWaypointMenu; } }));
-            r.add(SettingRow.keybind("keyCreateWaypoint", "Create Waypoint", true, new StringGetter() { public String get() { return s.keyCreateWaypoint; } }));
-            r.add(SettingRow.keybind("keyQuickCreateWaypoint", "Quick-Create Waypoint", true, new StringGetter() { public String get() { return s.keyQuickCreateWaypoint; } }));
+            r.add(SettingRow.keybind("keyWaypointMenu", "Waypoint Menu", false, new StringGetter() { public String get() { return ComRuntime.getModuleConfigs().waypoints.keyMenu; } }));
+            r.add(SettingRow.keybind("keyCreateWaypoint", "Create Waypoint", false, new StringGetter() { public String get() { return ComRuntime.getModuleConfigs().waypoints.keyCreate; } }));
+            r.add(SettingRow.keybind("keyQuickCreateWaypoint", "Quick-Create Waypoint", false, new StringGetter() { public String get() { return ComRuntime.getModuleConfigs().waypoints.keyQuickCreate; } }));
         }
         return r;
     }
@@ -1099,7 +1110,7 @@ public final class ComSettingsRenderer {
     }
 
     private static boolean hit(int mx, int my, float x, float y, float w, float h) {
-        return mx >= x && mx <= x + w && my >= y && my <= y + h;
+        return ComCursor.hover(mx >= x && mx <= x + w && my >= y && my <= y + h);
     }
 
     private static final class SettingRow {

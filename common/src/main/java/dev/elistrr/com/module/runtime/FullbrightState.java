@@ -11,7 +11,11 @@ public final class FullbrightState {
     }
 
     public static boolean isEnabled() {
-        return ComRuntime.isModuleEnabled("lighting");
+        return ComRuntime.isModuleEnabled("lighting") && !blockedByServer();
+    }
+
+    public static boolean blockedByServer() {
+        return cfg().autoDisableOnServers && ServerTools.isOnServer();
     }
 
     public static ModuleConfigs.FullbrightConfig cfg() {

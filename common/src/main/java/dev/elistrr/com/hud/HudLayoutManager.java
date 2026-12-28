@@ -85,6 +85,9 @@ public class HudLayoutManager {
             if ("saturation".equals(el.getModuleId()) && !ComRuntime.getModuleConfigs().saturation.saturationHud) {
                 continue;
             }
+            if ("f3_display".equals(el.getModuleId()) && ComRuntime.getModuleConfigs().f3Display.f3OnlyHudConfig && !dev.elistrr.com.module.runtime.F3DisplayState.debugScreenOpen) {
+                continue;
+            }
             visible.add(el);
         }
         return visible;

@@ -556,6 +556,10 @@ public final class ComGL {
     }
 
     public static void drawRoundedOutline(float x, float y, float w, float h, float radius, float lineWidth, int argb) {
+        drawRoundedOutlineCorners(x, y, w, h, radius, radius, radius, radius, lineWidth, argb);
+    }
+
+    public static void drawRoundedOutlineCorners(float x, float y, float w, float h, float tl, float tr, float br, float bl, float lineWidth, int argb) {
         if (w <= 0.0f || h <= 0.0f || lineWidth <= 0.0f) {
             return;
         }
@@ -565,7 +569,12 @@ public final class ComGL {
         float sw = snapPx(x + w) - sx;
         float sh = snapPx(y + h) - sy;
         float snappedLw = Math.max(1.0f, Math.round(lineWidth * ps)) / ps;
-        float r = Math.min(radius, Math.min(sw, sh) * 0.5f);
+        float maxR = Math.min(sw, sh) * 0.5f;
+        float rTL = Math.min(tl, maxR);
+        float rTR = Math.min(tr, maxR);
+        float rBR = Math.min(br, maxR);
+        float rBL = Math.min(bl, maxR);
+        float r = Math.max(Math.max(rTL, rTR), Math.max(rBR, rBL));
         float half = snappedLw * 0.5f;
         float aa = aaFeather() * 0.65f;
         GL11.glDisable(GL11.GL_TEXTURE_2D);
@@ -576,10 +585,10 @@ public final class ComGL {
         float[] nx = new float[count];
         float[] ny = new float[count];
         int idx = 0;
-        idx = fillCornerPoints(px, py, nx, ny, idx, sx + sw - r, sy + r, r, -90.0f, 0.0f, seg);
-        idx = fillCornerPoints(px, py, nx, ny, idx, sx + sw - r, sy + sh - r, r, 0.0f, 90.0f, seg);
-        idx = fillCornerPoints(px, py, nx, ny, idx, sx + r, sy + sh - r, r, 90.0f, 180.0f, seg);
-        fillCornerPoints(px, py, nx, ny, idx, sx + r, sy + r, r, 180.0f, 270.0f, seg);
+        idx = fillCornerPoints(px, py, nx, ny, idx, sx + sw - rTR, sy + rTR, rTR, -90.0f, 0.0f, seg);
+        idx = fillCornerPoints(px, py, nx, ny, idx, sx + sw - rBR, sy + sh - rBR, rBR, 0.0f, 90.0f, seg);
+        idx = fillCornerPoints(px, py, nx, ny, idx, sx + rBL, sy + sh - rBL, rBL, 90.0f, 180.0f, seg);
+        fillCornerPoints(px, py, nx, ny, idx, sx + rTL, sy + rTL, rTL, 180.0f, 270.0f, seg);
 
         GL11.glBegin(GL11.GL_QUAD_STRIP);
         for (int i = 0; i <= count; i++) {

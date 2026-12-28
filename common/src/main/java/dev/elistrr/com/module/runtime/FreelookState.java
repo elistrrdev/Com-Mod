@@ -13,6 +13,9 @@ public final class FreelookState {
     private static float smoothYaw = 0.0f;
     private static float smoothPitch = 0.0f;
     private static long lastSmoothNanos = 0L;
+    private static Object swappedBody = null;
+    public static float bodyYaw, bodyPitch, bodyPrevYaw, bodyPrevPitch;
+    public static float swapYaw, swapPitch;
 
     private FreelookState() {
     }
@@ -109,6 +112,24 @@ public final class FreelookState {
         smoothYaw = playerYaw;
         smoothPitch = playerPitch;
         lastSmoothNanos = System.nanoTime();
+    }
+
+    public static void beginBodySwap(Object entity, float yaw, float pitch, float prevYaw, float prevPitch, float camYaw, float camPitch) {
+        swappedBody = entity;
+        bodyYaw = yaw;
+        bodyPitch = pitch;
+        bodyPrevYaw = prevYaw;
+        bodyPrevPitch = prevPitch;
+        swapYaw = camYaw;
+        swapPitch = camPitch;
+    }
+
+    public static void endBodySwap() {
+        swappedBody = null;
+    }
+
+    public static boolean isSwappedBody(Object entity) {
+        return swappedBody != null && swappedBody == entity;
     }
 
     public static int getSavedPerspective() {

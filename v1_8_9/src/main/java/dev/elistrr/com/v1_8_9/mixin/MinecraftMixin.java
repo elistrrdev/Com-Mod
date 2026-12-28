@@ -408,6 +408,8 @@ public abstract class MinecraftMixin {
                 }
             }
 
+            dev.elistrr.com.module.runtime.ComTick.run(this, inWorld, guiOpen);
+
             int wpAction = WaypointManager.checkKeys(inWorldNoGui);
             if (wpAction == 1 || wpAction == 2) {
                 Object screen = ComScreenFactory.create(cGuiScreenClass);
@@ -455,7 +457,7 @@ public abstract class MinecraftMixin {
                 ModuleSnapshots.labelA = keyLabel(fKeyLeft.get(gs), "A");
                 ModuleSnapshots.labelS = keyLabel(fKeyBack.get(gs), "S");
                 ModuleSnapshots.labelD = keyLabel(fKeyRight.get(gs), "D");
-                ModuleSnapshots.updateMouseTracker(Mouse.getDX(), Mouse.getDY(), guiOpen);
+                ModuleSnapshots.updateMouseTracker(guiOpen ? Mouse.getDX() : 0, guiOpen ? Mouse.getDY() : 0, guiOpen);
                 ModuleSnapshots.updateKeyFades();
                 ModuleSnapshots.checkCopyCoordsKey(inWorldNoGui);
                 ModuleSnapshots.checkScoreboardToggleKey(inWorldNoGui);
@@ -541,6 +543,19 @@ public abstract class MinecraftMixin {
             ci.cancel();
         } catch (Throwable ex) {
             ComDebug.log("1.8.9 F11 error: " + ex);
+            ci.cancel();
+        }
+    }
+
+    @Redirect(method = "s()V", at = @At(value = "INVOKE", target = "Laxu;q()Z"), remap = false)
+    private boolean comDropStackKey() {
+        return dev.elistrr.com.module.runtime.KeyHandling.isDropStackDown();
+    }
+
+    @Inject(method = "a(J)V", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comPieChart(long elapsed, CallbackInfo ci) {
+        if (dev.elistrr.com.module.runtime.F3Info.replacesPieChart()) {
+            dev.elistrr.com.module.runtime.F3Info.renderPieChart(this);
             ci.cancel();
         }
     }

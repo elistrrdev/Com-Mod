@@ -739,7 +739,7 @@ public abstract class GuiIngameMixin {
 
     @Inject(method = "b()Z", at = @At("HEAD"), cancellable = true, remap = false)
     private void comShowCrosshair(CallbackInfoReturnable<Boolean> cir) {
-        if (ComGuiState.isAnyOpen() || ComGuiState.isSuppressCrosshair() || ComRuntime.isModuleEnabled("crosshair")) {
+        if (ComGuiState.isAnyOpen() || ComGuiState.isSuppressCrosshair() || ComRuntime.isModuleEnabled("crosshair") || dev.elistrr.com.module.runtime.CrosshairRenderer.hiddenInThirdPerson()) {
             cir.setReturnValue(Boolean.FALSE);
         }
     }
@@ -1081,5 +1081,32 @@ public abstract class GuiIngameMixin {
             }
         } catch (Throwable ignored) {
         }
+    }
+
+    @Inject(method = "d(Lavr;)V", at = @At("HEAD"), remap = false)
+    private void comIconTintBegin(@Coerce Object res, CallbackInfo ci) {
+        dev.elistrr.com.module.runtime.IconTint.begin();
+    }
+
+    @Inject(method = "d(Lavr;)V", at = @At("RETURN"), remap = false)
+    private void comIconTintEnd(@Coerce Object res, CallbackInfo ci) {
+        dev.elistrr.com.module.runtime.IconTint.end();
+    }
+
+    @org.spongepowered.asm.mixin.injection.ModifyConstant(method = "b(Lavr;I)V", constant = @org.spongepowered.asm.mixin.injection.Constant(intValue = 8453920), remap = false)
+    private int comXpTextColor(int color) {
+        return dev.elistrr.com.module.runtime.OverlayState.xpTextColor(color);
+    }
+
+    @Inject(method = "e(Lavr;)V", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comPumpkinHidden(@Coerce Object res, CallbackInfo ci) {
+        if (dev.elistrr.com.module.runtime.OverlayState.pumpkinOverlayAlpha() <= 0.01f) {
+            ci.cancel();
+        }
+    }
+
+    @org.spongepowered.asm.mixin.injection.ModifyArg(method = "e(Lavr;)V", at = @At(value = "INVOKE", target = "Lbfl;c(FFFF)V", ordinal = 0), index = 3, remap = false)
+    private float comPumpkinAlpha(float alpha) {
+        return alpha * dev.elistrr.com.module.runtime.OverlayState.pumpkinOverlayAlpha();
     }
 }

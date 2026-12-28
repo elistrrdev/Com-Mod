@@ -279,7 +279,7 @@ public final class ModuleSnapshots {
                 lowAlertSent[i] = true;
                 ComDebug.log("armor_status low durability alert slot=" + i + " item=" + slot.name + " rem=" + remaining);
                 if (!"None".equalsIgnoreCase(cfg.breakAlertSound) && soundPlayer != null && cfg.breakAlertVolume > 0) {
-                    soundPlayer.play(cfg.breakAlertSound, cfg.breakAlertVolume / 100.0f);
+                    soundPlayer.play(cfg.breakAlertSound, cfg.breakAlertVolume / 100.0f * ComRuntime.getProfiles().getActiveProfile().settings.comSoundsVolume / 100.0f);
                 }
                 if (cfg.breakAlertSubtitle && cfg.breakAlertText != null && !cfg.breakAlertText.isEmpty()) {
                     breakAlertActiveText = cfg.breakAlertText;

@@ -25,7 +25,14 @@ public final class CrosshairRenderer {
         renderCrosshairInternal(scaledW, scaledH, displayW, displayH);
     }
 
+    public static boolean hiddenInThirdPerson() {
+        return ModuleSnapshots.thirdPersonView > 0 && !ComRuntime.getProfiles().getActiveProfile().settings.showCrosshairInThirdPerson;
+    }
+
     private static void renderCrosshairInternal(int scaledW, int scaledH, int displayW, int displayH) {
+        if (hiddenInThirdPerson()) {
+            return;
+        }
         if (!ComRuntime.isModuleEnabled("crosshair")) {
             return;
         }

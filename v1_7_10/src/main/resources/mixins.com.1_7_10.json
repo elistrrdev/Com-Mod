@@ -33,7 +33,20 @@
     "RenderTNTPrimedMixin",
     "GuiContainerMixin",
     "ItemPotionMixin",
-    "RenderManagerMixin"
+    "RenderManagerMixin",
+    "MouseHelperMixin",
+    "KeyBindingMixin",
+    "GuiDisconnectedMixin",
+    "GuiMultiplayerMixin",
+    "GuiAchievementMixin",
+    "RenderArrowMixin",
+    "TileEntityRendererMixin",
+    "ModelHorseMixin",
+    "GuiInventoryMixin",
+    "RenderXPOrbMixin",
+    "RenderFishMixin",
+    "BlockRendererMixin",
+    "ItemRendererMixin"
   ],
   "server": []
 }

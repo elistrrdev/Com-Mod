@@ -10,6 +10,7 @@ public class HudElement {
     private final float baseW;
     private final float baseH;
     private boolean hasRenderBounds = false;
+    private long renderedMs = 0L;
     private float renderX;
     private float renderY;
     private float renderW;
@@ -53,6 +54,7 @@ public class HudElement {
 
     public void setRenderedBounds(float x, float y, float w, float h) {
         this.hasRenderBounds = true;
+        this.renderedMs = System.currentTimeMillis();
         this.renderX = x;
         this.renderY = y;
         this.renderW = Math.max(8.0f, w);
@@ -61,6 +63,10 @@ public class HudElement {
 
     public void clearRenderedBounds() {
         this.hasRenderBounds = false;
+    }
+
+    public boolean wasRenderedRecently() {
+        return hasRenderBounds && System.currentTimeMillis() - renderedMs < 1500L;
     }
 
     public boolean hasRenderedBounds() {

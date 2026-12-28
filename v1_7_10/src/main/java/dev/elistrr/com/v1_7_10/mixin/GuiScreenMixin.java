@@ -113,19 +113,9 @@ public abstract class GuiScreenMixin {
             if (dev.elistrr.com.module.runtime.PackOrganizerState.isEnabled() && dev.elistrr.com.module.runtime.PackOrganizerState.searchFocused) {
                 if (keyCode == Keyboard.KEY_ESCAPE || keyCode == Keyboard.KEY_RETURN || keyCode == Keyboard.KEY_NUMPADENTER) {
                     dev.elistrr.com.module.runtime.PackOrganizerState.searchFocused = false;
-                } else if (keyCode == Keyboard.KEY_BACK) {
-                    String q = dev.elistrr.com.module.runtime.PackOrganizerState.searchQuery;
-                    if (!q.isEmpty()) {
-                        dev.elistrr.com.module.runtime.PackOrganizerState.searchQuery = q.substring(0, q.length() - 1);
-                        if (dev.elistrr.com.module.runtime.PackOrganizerState.onSearchChanged != null) {
-                            dev.elistrr.com.module.runtime.PackOrganizerState.onSearchChanged.run();
-                        }
-                    }
-                } else if (typedChar >= 32 && typedChar <= 126 && dev.elistrr.com.module.runtime.PackOrganizerState.searchQuery.length() < 48) {
-                    dev.elistrr.com.module.runtime.PackOrganizerState.searchQuery += typedChar;
-                    if (dev.elistrr.com.module.runtime.PackOrganizerState.onSearchChanged != null) {
-                        dev.elistrr.com.module.runtime.PackOrganizerState.onSearchChanged.run();
-                    }
+                    dev.elistrr.com.module.runtime.PackOrganizerState.searchSelectedAll = false;
+                } else {
+                    dev.elistrr.com.module.runtime.PackOrganizerState.typeSearch(typedChar, keyCode);
                 }
                 ci.cancel();
             }

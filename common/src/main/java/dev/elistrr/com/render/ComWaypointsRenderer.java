@@ -13,9 +13,11 @@ import java.util.List;
 public final class ComWaypointsRenderer {
     private static String searchText = "";
     private static boolean searchFocused = false;
+    private static boolean selectedAll = false;
     private static int dimFilter = 99;
     private static float scrollY = 0.0f;
     private static float maxScrollY = 0.0f;
+    private static final SmoothScroll SCROLL = new SmoothScroll();
     private static String pendingDeleteId = null;
 
     private static boolean modalOpen = false;
@@ -36,8 +38,10 @@ public final class ComWaypointsRenderer {
     }
 
     public static void resetFocus() {
+        SCROLL.stop();
         searchFocused = false;
         focusedField = -1;
+        selectedAll = false;
         pendingDeleteId = null;
     }
 
@@ -82,8 +86,7 @@ public final class ComWaypointsRenderer {
 
     public static void handleWheel(int wheel) {
         if (modalOpen) return;
-        float step = 20.0f;
-        scrollY = clamp(scrollY - Math.signum(wheel) * step, 0.0f, maxScrollY);
+        scrollY = SCROLL.wheel(scrollY, wheel, 20.0f, maxScrollY);
     }
 
     public static void render(float px, float py, float pw, float ph, float vw, float vh, int displayW, int displayH, int mx, int my) {
@@ -96,6 +99,7 @@ public final class ComWaypointsRenderer {
             return;
         }
 
+        scrollY = SCROLL.update(scrollY, maxScrollY);
         boolean modOn = ComRuntime.isModuleEnabled("waypoints");
         float topY = py;
         float addW = 58.0f;
@@ -112,10 +116,14 @@ public final class ComWaypointsRenderer {
         ComFont.semibold().drawCenteredString(disp ? "VISIBLE" : "HIDDEN", eyeX + eyeW * 0.5f, topY + 3.4f, 6.3f, 0xFFFFFFFF);
 
         float searchW = Math.max(70.0f, eyeX - px - 4.0f);
+        ComCursor.text(mx, my, px, topY, searchW, 14.0f);
         ComGL.drawRoundedRect(px, topY, searchW, 14.0f, 3.0f, searchFocused ? 0xFF2B3038 : 0xB820242B);
         ComGL.drawRoundedOutline(px, topY, searchW, 14.0f, 3.0f, 0.7f, searchFocused ? ComConstants.COLOR_ACCENT : 0x2AFFFFFF);
         ComGL.drawSearchIcon(px + 7.0f, topY + 6.5f, 2.6f, 0xFFB0B8C5);
-        String shown = searchText.isEmpty() ? (searchFocused ? "_" : "search waypoints...") : (searchText + (searchFocused ? "_" : ""));
+        if (selectedAll && searchFocused) {
+            ComGL.drawRoundedRect(px + 13.0f, topY + 2.2f, Math.min(searchW - 16.0f, ComFont.medium().getWidth(searchText, 7.0f) + 2.0f), 9.6f, 1.5f, 0x70759EE5);
+        }
+        String shown = searchText.isEmpty() ? (searchFocused ? "_" : "search waypoints...") : (searchText + (searchFocused && !selectedAll ? "_" : ""));
         ComFont.medium().drawString(shown, px + 14.0f, topY + 3.2f, 7.0f, searchText.isEmpty() ? 0xFF8C95A5 : 0xFFFFFFFF);
 
         float filterY = topY + 18.0f;
@@ -195,16 +203,16 @@ public final class ComWaypointsRenderer {
         float y = py + 24.0f;
 
         ComFont.semibold().drawString("NAME", fx, y, 6.2f, 0xFF9EA6B5);
-        drawInputBox(fx, y + 9.0f, fw, 14.0f, formName, focusedField == 0, "Enter waypoint name...");
+        drawInputBox(mx, my, fx, y + 9.0f, fw, 14.0f, formName, focusedField == 0, "Enter waypoint name...");
         y += 29.0f;
 
         ComFont.semibold().drawString("COORDINATES", fx, y, 6.2f, 0xFF9EA6B5);
         boolean hovCur = hit(mx, my, fx + fw - 66.0f, y - 1.5f, 66.0f, 10.0f);
         ComFont.semibold().drawCenteredString("SET CURRENT", fx + fw - 33.0f, y, 5.9f, hovCur ? ComConstants.COLOR_ACCENT_LIGHT : ComConstants.COLOR_ACCENT);
         float coordW = (fw - 8.0f) / 3.0f;
-        drawInputBox(fx, y + 9.0f, coordW, 14.0f, "X: " + formX, focusedField == 1, "");
-        drawInputBox(fx + coordW + 4.0f, y + 9.0f, coordW, 14.0f, "Y: " + formY, focusedField == 2, "");
-        drawInputBox(fx + (coordW + 4.0f) * 2.0f, y + 9.0f, coordW, 14.0f, "Z: " + formZ, focusedField == 3, "");
+        drawInputBox(mx, my, fx, y + 9.0f, coordW, 14.0f, "X: " + formX, focusedField == 1, "");
+        drawInputBox(mx, my, fx + coordW + 4.0f, y + 9.0f, coordW, 14.0f, "Y: " + formY, focusedField == 2, "");
+        drawInputBox(mx, my, fx + (coordW + 4.0f) * 2.0f, y + 9.0f, coordW, 14.0f, "Z: " + formZ, focusedField == 3, "");
         y += 29.0f;
 
         ComFont.semibold().drawString("DIMENSION", fx, y, 6.2f, 0xFF9EA6B5);
@@ -247,10 +255,14 @@ public final class ComWaypointsRenderer {
         ComFont.semibold().drawCenteredString("CANCEL", fx + fw - 88.0f, by + 4.0f, 6.8f, 0xFFFFFFFF);
     }
 
-    private static void drawInputBox(float x, float y, float w, float h, String val, boolean focused, String placeholder) {
+    private static void drawInputBox(int mx, int my, float x, float y, float w, float h, String val, boolean focused, String placeholder) {
+        ComCursor.text(mx, my, x, y, w, h);
         ComGL.drawRoundedRect(x, y, w, h, 2.5f, focused ? 0xFF2E343D : 0xFF1F2329);
         ComGL.drawRoundedOutline(x, y, w, h, 2.5f, 0.7f, focused ? ComConstants.COLOR_ACCENT : 0x2EFFFFFF);
-        String text = (val.isEmpty() && !focused) ? placeholder : (val + (focused ? "_" : ""));
+        if (focused && selectedAll) {
+            ComGL.drawRoundedRect(x + 4.0f, y + 2.6f, Math.min(w - 8.0f, ComFont.medium().getWidth(val, 6.6f) + 2.0f), 9.0f, 1.5f, 0x70759EE5);
+        }
+        String text = (val.isEmpty() && !focused) ? placeholder : (val + (focused && !selectedAll ? "_" : ""));
         ComFont.medium().drawString(truncate(text, 30), x + 5.0f, y + 3.5f, 6.6f, (val.isEmpty() && !focused) ? 0xFF7D8799 : 0xFFFFFFFF);
     }
 
@@ -261,6 +273,7 @@ public final class ComWaypointsRenderer {
     }
 
     public static boolean mouseClicked(float px, float py, float pw, float ph, float vw, float vh, int mx, int my) {
+        selectedAll = false;
         if (modalOpen) {
             return clickModal(px, py, pw, ph, vw, vh, mx, my);
         }
@@ -448,6 +461,14 @@ public final class ComWaypointsRenderer {
     }
 
     public static boolean handleKeyTyped(char typedChar, int keyCode) {
+        if (TextInput.isSelectAll(keyCode) && isCapturingInput()) {
+            selectedAll = !(modalOpen ? getField(focusedField) : searchText).isEmpty();
+            return true;
+        }
+        boolean replaceAll = selectedAll;
+        if (isCapturingInput() && keyCode != Keyboard.KEY_LCONTROL && keyCode != Keyboard.KEY_RCONTROL && keyCode != Keyboard.KEY_LSHIFT && keyCode != Keyboard.KEY_RSHIFT) {
+            selectedAll = false;
+        }
         if (modalOpen) {
             if (keyCode == Keyboard.KEY_ESCAPE) {
                 modalOpen = false;
@@ -459,16 +480,16 @@ public final class ComWaypointsRenderer {
                     focusedField = (focusedField + 1) % 4;
                     return true;
                 }
-                if (keyCode == Keyboard.KEY_BACK) {
-                    setField(focusedField, trimLast(getField(focusedField)));
+                if (keyCode == Keyboard.KEY_BACK || keyCode == Keyboard.KEY_DELETE) {
+                    setField(focusedField, replaceAll ? "" : TextInput.erase(getField(focusedField)));
                     return true;
                 }
-                if (focusedField == 0 && typedChar >= 32 && typedChar <= 126 && formName.length() < 32) {
-                    formName += typedChar;
+                if (focusedField == 0 && typedChar >= 32 && typedChar <= 126 && (replaceAll || formName.length() < 32)) {
+                    formName = replaceAll ? String.valueOf(typedChar) : (formName + typedChar);
                     return true;
                 }
                 if (focusedField >= 1 && ((typedChar >= '0' && typedChar <= '9') || typedChar == '-')) {
-                    String cur = getField(focusedField);
+                    String cur = replaceAll ? "" : getField(focusedField);
                     if (cur.length() < 9) {
                         setField(focusedField, cur + typedChar);
                     }
@@ -483,13 +504,13 @@ public final class ComWaypointsRenderer {
                 searchFocused = false;
                 return true;
             }
-            if (keyCode == Keyboard.KEY_BACK) {
-                searchText = trimLast(searchText);
+            if (keyCode == Keyboard.KEY_BACK || keyCode == Keyboard.KEY_DELETE) {
+                searchText = replaceAll ? "" : TextInput.erase(searchText);
                 scrollY = 0.0f;
                 return true;
             }
-            if (typedChar >= 32 && typedChar <= 126 && searchText.length() < 24) {
-                searchText += typedChar;
+            if (typedChar >= 32 && typedChar <= 126 && (replaceAll || searchText.length() < 24)) {
+                searchText = replaceAll ? String.valueOf(typedChar) : (searchText + typedChar);
                 scrollY = 0.0f;
                 return true;
             }
@@ -510,10 +531,6 @@ public final class ComWaypointsRenderer {
         else if (idx == 1) formX = val;
         else if (idx == 2) formY = val;
         else formZ = val;
-    }
-
-    private static String trimLast(String s) {
-        return (s == null || s.isEmpty()) ? "" : s.substring(0, s.length() - 1);
     }
 
     private static List<WaypointManager.Waypoint> getFilteredWaypoints() {
@@ -546,6 +563,6 @@ public final class ComWaypointsRenderer {
     }
 
     private static boolean hit(int mx, int my, float x, float y, float w, float h) {
-        return mx >= x && mx <= x + w && my >= y && my <= y + h;
+        return ComCursor.hover(mx >= x && mx <= x + w && my >= y && my <= y + h);
     }
 }

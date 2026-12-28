@@ -30,6 +30,7 @@ public final class ComModGuiRenderer {
     private static boolean renameSelectedAll = false;
     private static float scrollY = 0.0f;
     private static float maxScrollY = 0.0f;
+    private static final SmoothScroll SCROLL = new SmoothScroll();
     private static boolean draggingScale = false;
     private static boolean draggingScrollbar = false;
     private static float scrollDragOffsetY = 0.0f;
@@ -50,6 +51,7 @@ public final class ComModGuiRenderer {
         renameSelectedAll = false;
         draggingScale = false;
         draggingScrollbar = false;
+        SCROLL.stop();
         ComSettingsRenderer.resetFocus();
         ComModuleSettingsRenderer.resetFocus();
         ComWaypointsRenderer.resetFocus();
@@ -71,11 +73,12 @@ public final class ComModGuiRenderer {
             } else if (view == ComGuiState.View.MODULE_SETTINGS && ComModuleSettingsRenderer.isSupported(ComGuiState.getSelectedModuleId())) {
                 ComModuleSettingsRenderer.handleWheel(wheel);
             } else {
-                float step = 26.0f * (Math.max(25, settings.scrollingSpeed) / 100.0f);
-                scrollY = clamp(scrollY - Math.signum(wheel) * step, 0.0f, maxScrollY);
+                scrollY = SCROLL.wheel(scrollY, wheel, 26.0f, maxScrollY);
             }
         }
 
+        scrollY = SCROLL.update(scrollY, maxScrollY);
+        ComCursor.begin();
         VirtualSpace vs = computeSpace(scaledW, scaledH, displayW, displayH);
         int mx = Math.round(mouseX * vs.mxScale);
         int my = Math.round(mouseY * vs.myScale);
@@ -114,6 +117,7 @@ public final class ComModGuiRenderer {
 
         ComGL.drawRoundedOutline(p.x, p.y, p.w, p.h, 6.0f, 0.7f, 0x42FFFFFF);
         ComColorPicker.render(vs.vw, vs.vh, mx, my);
+        ComCursor.end();
         ComGL.endOverlay();
     }
 
@@ -145,7 +149,10 @@ public final class ComModGuiRenderer {
             if (bg != 0) {
                 ComGL.drawRoundedRect(p.x + 5.0f, py, SIDEBAR_W - 10.0f, 16.0f, 2.5f, bg);
             }
-            String text = (renamingProfileIdx == i) ? (renameBuffer + "_") : prof.name;
+            String text = (renamingProfileIdx == i) ? (renameBuffer + (renameSelectedAll ? "" : "_")) : prof.name;
+            if (renamingProfileIdx == i && renameSelectedAll) {
+                ComGL.drawRoundedRect(p.x + 10.0f, py + 3.0f, Math.min(SIDEBAR_W - 28.0f, (isActive ? ComFont.semibold() : ComFont.medium()).getWidth(renameBuffer, 7.5f) + 2.0f), 10.0f, 1.5f, 0x70759EE5);
+            }
             (isActive ? ComFont.semibold() : ComFont.medium()).drawString(truncate(text, 13), p.x + 11.0f, py + 4.2f, 7.5f, isActive ? 0xFFFFFFFF : 0xFFC5CCD8);
 
             float pencilX = p.x + SIDEBAR_W - 15.0f;
@@ -202,6 +209,7 @@ public final class ComModGuiRenderer {
 
         float searchX = dotsX + 18.0f;
         float searchW = Math.max(60.0f, (p.contentX + p.contentW) - searchX);
+        ComCursor.text(mx, my, searchX, py, searchW, 14.0f);
         ComGL.drawRoundedRect(searchX, py, searchW, 14.0f, 3.0f, searchFocused ? 0xFF2B3038 : 0xB820242B);
         ComGL.drawRoundedOutline(searchX, py, searchW, 14.0f, 3.0f, 0.7f, searchFocused ? ComConstants.COLOR_ACCENT : 0x2AFFFFFF);
         ComGL.drawSearchIcon(searchX + 7.0f, py + 6.5f, 2.6f, 0xFFB0B8C5);
@@ -440,6 +448,7 @@ public final class ComModGuiRenderer {
             if (hit(mouseX, mouseY, pencilX, pencilY, 9.0f, 9.0f)) {
                 renamingProfileIdx = i;
                 renameBuffer = list.get(i).name;
+                renameSelectedAll = false;
                 searchFocused = false;
                 return true;
             }
@@ -542,7 +551,6 @@ public final class ComModGuiRenderer {
         if (filtered.isEmpty()) {
             maxScrollY = 0.0f;
             scrollY = 0.0f;
-            ComFont.regular().drawCenteredString("No modules match your search.", px + p.contentW * 0.5f, listY + listH * 0.4f, 7.6f, 0xFF9CA6B8);
         }
 
         for (int i = 0; i < filtered.size(); i++) {
@@ -660,7 +668,7 @@ public final class ComModGuiRenderer {
                     renameBuffer = "";
                     renameSelectedAll = false;
                 } else if (!renameBuffer.isEmpty()) {
-                    renameBuffer = renameBuffer.substring(0, renameBuffer.length() - 1);
+                    renameBuffer = TextInput.erase(renameBuffer);
                 }
                 return true;
             }
@@ -687,7 +695,7 @@ public final class ComModGuiRenderer {
                     searchText = "";
                     searchSelectedAll = false;
                 } else if (!searchText.isEmpty()) {
-                    searchText = searchText.substring(0, searchText.length() - 1);
+                    searchText = TextInput.erase(searchText);
                 }
                 scrollY = 0.0f;
                 return true;
@@ -714,6 +722,7 @@ public final class ComModGuiRenderer {
     private static List<ModuleMeta> getFilteredModules() {
         String q = searchText.trim().toLowerCase();
         List<ModuleMeta> out = new ArrayList<ModuleMeta>();
+        boolean byOptions = ComRuntime.getProfiles().getActiveProfile().settings.searchModsByOptions;
         for (ModuleMeta meta : ModuleRegistry.getAll()) {
             if ("1_7_visuals".equals(meta.getId()) && "1.7.10".equals(ComRuntime.getMcVersion())) {
                 continue;
@@ -721,7 +730,8 @@ public final class ComModGuiRenderer {
             if (activeCategory != ModuleCategory.ALL && meta.getCategory() != activeCategory) {
                 continue;
             }
-            if (!q.isEmpty() && !meta.getName().toLowerCase().contains(q) && !meta.getDescription().toLowerCase().contains(q)) {
+            if (!q.isEmpty() && !meta.getName().toLowerCase().contains(q) && !meta.getDescription().toLowerCase().contains(q)
+                && !(byOptions && q.length() > 1 && ComModuleSettingsRenderer.hasOption(meta.getId(), q))) {
                 continue;
             }
             out.add(meta);
@@ -783,7 +793,7 @@ public final class ComModGuiRenderer {
     }
 
     private static boolean hit(int mx, int my, float x, float y, float w, float h) {
-        return mx >= x && mx <= x + w && my >= y && my <= y + h;
+        return ComCursor.hover(mx >= x && mx <= x + w && my >= y && my <= y + h);
     }
 
     private static VirtualSpace computeSpace(int scaledW, int scaledH, int displayW, int displayH) {
@@ -793,6 +803,13 @@ public final class ComModGuiRenderer {
         float targetScaleW = (uiW * 0.62f) / 440.0f;
         float targetScaleH = (uiH * 0.63f) / 256.0f;
         float panelScale = clamp(Math.min(targetScaleW, targetScaleH), 1.0f, 1.42f);
+        String mode = ComRuntime.getProfiles().getActiveProfile().settings.guiScaleMode;
+        if (mode != null && mode.length() == 1 && Character.isDigit(mode.charAt(0))) {
+            uiW = displayW > 0 ? displayW : uiW * uiScale;
+            uiH = displayH > 0 ? displayH : uiH * uiScale;
+            float fits = Math.min(uiW / 456.0f, uiH / 268.0f);
+            panelScale = Math.max(0.5f, Math.min(mode.charAt(0) - '0', fits));
+        }
         float vw = uiW / panelScale;
         float vh = uiH / panelScale;
         float mxScale = scaledW > 0 ? (vw / scaledW) : 1.0f;

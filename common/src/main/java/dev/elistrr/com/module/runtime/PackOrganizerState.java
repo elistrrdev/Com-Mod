@@ -10,6 +10,7 @@ public final class PackOrganizerState {
     public static String currentFolder = "";
     public static String searchQuery = "";
     public static boolean searchFocused = false;
+    public static boolean searchSelectedAll = false;
     public static Runnable onSearchChanged = null;
 
     private PackOrganizerState() {
@@ -23,8 +24,39 @@ public final class PackOrganizerState {
         return ComRuntime.getModuleConfigs().packOrganizer;
     }
 
+    public static boolean transparentBackground() {
+        return isEnabled() ? cfg().transparentBackground : ComRuntime.getProfiles().getActiveProfile().settings.resourcePackTransparentBg;
+    }
+
+    public static boolean packPreviews() {
+        return isEnabled() ? cfg().packPreviews : ComRuntime.getProfiles().getActiveProfile().settings.resourcePackPreviews;
+    }
+
+    public static void typeSearch(char typedChar, int keyCode) {
+        if (dev.elistrr.com.render.TextInput.isSelectAll(keyCode)) {
+            searchSelectedAll = !searchQuery.isEmpty();
+            return;
+        }
+        String next = searchQuery;
+        if (keyCode == org.lwjgl.input.Keyboard.KEY_BACK || keyCode == org.lwjgl.input.Keyboard.KEY_DELETE) {
+            next = searchSelectedAll ? "" : dev.elistrr.com.render.TextInput.erase(searchQuery);
+        } else if (typedChar >= 32 && typedChar <= 126 && (searchSelectedAll || searchQuery.length() < 48)) {
+            next = searchSelectedAll ? String.valueOf(typedChar) : (searchQuery + typedChar);
+        } else {
+            return;
+        }
+        searchSelectedAll = false;
+        if (!next.equals(searchQuery)) {
+            searchQuery = next;
+            if (onSearchChanged != null) {
+                onSearchChanged.run();
+            }
+        }
+    }
+
     public static void resetOnClose() {
         searchFocused = false;
+        searchSelectedAll = false;
     }
 
     public static String stripColors(String s) {

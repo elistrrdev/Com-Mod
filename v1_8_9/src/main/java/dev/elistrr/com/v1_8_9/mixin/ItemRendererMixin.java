@@ -126,7 +126,7 @@ public abstract class ItemRendererMixin {
         }
     }
 
-    @Inject(method = "e(F)V", at = @At("HEAD"), cancellable = true, remap = false)
+    @Inject(method = "f(F)V", at = @At("HEAD"), cancellable = true, remap = false)
     private void comOverlayFireHeight(float partialTicks, CallbackInfo ci) {
         if (dev.elistrr.com.module.runtime.OverlayState.hideFireOverlay()) {
             ci.cancel();
@@ -148,7 +148,7 @@ public abstract class ItemRendererMixin {
 
     private static boolean comFirePushed = false;
 
-    @Inject(method = "e(F)V", at = @At("RETURN"), remap = false)
+    @Inject(method = "f(F)V", at = @At("RETURN"), remap = false)
     private void comOverlayFireHeightEnd(float partialTicks, CallbackInfo ci) {
         if (comFirePushed) {
             comFirePushed = false;

@@ -27,9 +27,6 @@ public final class ComNotifications {
 
     private static final List<Toast> TOASTS = new ArrayList<Toast>();
     private static long lastDisconnectClickMs = 0L;
-    public static String lastServerIp = "";
-    public static int lastServerPort = 25565;
-    public static long autoReconnectAtMs = 0L;
 
     private ComNotifications() {
     }
@@ -106,12 +103,12 @@ public final class ComNotifications {
         String pos = s.notificationsPosition == null ? "Top Right" : s.notificationsPosition;
         boolean right = pos.contains("Right");
         boolean bottom = pos.contains("Bottom");
-        float tw = 128.0f;
         float th = 26.0f;
-        float x = right ? (scaledW - tw - 6.0f) : 6.0f;
         float baseY = bottom ? (scaledH - th - 6.0f) : 6.0f;
         for (int i = 0; i < snap.size(); i++) {
             Toast t = snap.get(i);
+            float tw = Math.max(128.0f, Math.max(VanillaFont.getWidth(t.title, 0.78f), VanillaFont.getWidth(t.body, 0.68f)) + 12.0f);
+            float x = right ? (scaledW - tw - 6.0f) : 6.0f;
             float y = bottom ? (baseY - i * (th + 4.0f)) : (baseY + i * (th + 4.0f));
             ComGL.drawRoundedRect(x, y, tw, th, 2.5f, 0xCC10141A);
             ComGL.drawRect(x, y + 2.0f, 2.0f, th - 4.0f, t.accentArgb);

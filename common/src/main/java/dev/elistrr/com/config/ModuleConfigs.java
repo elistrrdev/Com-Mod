@@ -1943,6 +1943,7 @@ public class ModuleConfigs {
     public static class FullbrightConfig {
         public String toggleKey = "NONE";
         public float boostFactor = 10.0f;
+        public boolean autoDisableOnServers = false;
 
         public void normalize() {
             if (toggleKey == null || toggleKey.trim().isEmpty()) toggleKey = "NONE";
@@ -2061,12 +2062,18 @@ public class ModuleConfigs {
         public String xpOrbColor = "#8080ff20";
         public String xpTextColor = "#ff80ff20";
         public boolean customFishingLine = false;
+        public boolean customFishingLineExpanded = false;
+        public String fishingLineColor = "#ff000000";
         public boolean customGuiColors = false;
+        public boolean customGuiColorsExpanded = false;
+        public String guiColor = "#ff9bb4e8";
         public boolean customHealthColor = false;
         public boolean customHealthExpanded = false;
         public String healthColor = "#ff3e3e3e";
         public String healthColorMode = "Recolor";
         public boolean customHungerColor = false;
+        public boolean customHungerExpanded = false;
+        public String hungerColor = "#ffb88458";
 
         public boolean headlessHorse = false;
         public boolean disableDeathAnimation = false;

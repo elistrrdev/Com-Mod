@@ -211,6 +211,7 @@ public abstract class EntityRendererMixin {
             fPitch.setFloat(ent, cp);
             fPrevPitch.setFloat(ent, cp);
             comFlSwapped = true;
+            FreelookState.beginBodySwap(ent, comSaveYaw, comSavePitch, comSavePrevYaw, comSavePrevPitch, cy, cp);
         } catch (Throwable ignored) {
         }
     }
@@ -221,6 +222,7 @@ public abstract class EntityRendererMixin {
             return;
         }
         comFlSwapped = false;
+        FreelookState.endBodySwap();
         try {
             fYaw.setFloat(comSaveEntity, comSaveYaw);
             fPitch.setFloat(comSaveEntity, comSavePitch);
@@ -306,7 +308,7 @@ public abstract class EntityRendererMixin {
 
     @Inject(method = "e(F)V", at = @At("HEAD"), cancellable = true, remap = false)
     private void comOverlayViewBobbing(float partialTicks, CallbackInfo ci) {
-        if (OverlayState.minimalViewBobbing()) {
+        if (OverlayState.minimalViewBobbing() || (comInHand && OverlayState.noMapBobbing() && OverlayState.holdsMap())) {
             ci.cancel();
         }
     }
@@ -345,6 +347,7 @@ public abstract class EntityRendererMixin {
             double camZ = fRmZ.getDouble(rm);
             dev.elistrr.com.module.runtime.ComboReachState.renderHighlightWorld(camX, camY, camZ);
             ChunkBordersState.renderWorld(camX, camY, camZ);
+            dev.elistrr.com.module.runtime.WorldOverlays.renderWorld(camX, camY, camZ);
             WaypointRenderer.renderWorld(
                 camX,
                 camY,
@@ -358,5 +361,17 @@ public abstract class EntityRendererMixin {
             }
         } catch (Throwable ignored) {
         }
+    }
+
+    private static boolean comInHand = false;
+
+    @Inject(method = "b(FI)V", at = @At("HEAD"), remap = false)
+    private void comHandHead(float partialTicks, int pass, CallbackInfo ci) {
+        comInHand = true;
+    }
+
+    @Inject(method = "b(FI)V", at = @At("RETURN"), remap = false)
+    private void comHandReturn(float partialTicks, int pass, CallbackInfo ci) {
+        comInHand = false;
     }
 }

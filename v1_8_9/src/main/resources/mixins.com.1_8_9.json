@@ -38,7 +38,20 @@
     "GuiContainerMixin",
     "ItemPotionMixin",
     "RenderManagerMixin",
-    "GuiOverlayDebugMixin"
+    "GuiOverlayDebugMixin",
+    "MouseHelperMixin",
+    "KeyBindingMixin",
+    "GuiDisconnectedMixin",
+    "GuiMultiplayerMixin",
+    "GuiAchievementMixin",
+    "RenderArrowMixin",
+    "LayerArrowMixin",
+    "TileEntityRendererMixin",
+    "ModelHorseMixin",
+    "GuiInventoryMixin",
+    "RenderXPOrbMixin",
+    "RenderFishMixin",
+    "BlockRendererMixin"
   ],
   "server": []
 }

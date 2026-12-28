@@ -51,8 +51,6 @@ public class ComSettings {
     public boolean globalTextShadow = true;
 
     public boolean verifyTransferRequests = true;
-    public boolean showServerInventoryButtons = true;
-    public boolean showServerChatButtons = true;
 
     public boolean renderRegions = true;
     public String lazyChunkLoading = "Off (Vanilla)";
@@ -69,7 +67,4 @@ public class ComSettings {
     public String keyModMenu = "RSHIFT";
     public String keyDropStack = "LCONTROL";
     public String keyToggleAllNametags = "NONE";
-    public String keyWaypointMenu = "M";
-    public String keyCreateWaypoint = "N";
-    public String keyQuickCreateWaypoint = "NONE";
 }

@@ -100,6 +100,10 @@ public abstract class RenderMixin {
     @Inject(method = "a(Lsa;Ljava/lang/String;DDDI)V", at = @At("HEAD"), cancellable = true, remap = false)
     private void comNametagHead(@Coerce Object entity, String str, double x, double y, double z, int maxDist, CallbackInfo ci) {
         comCurrentLabelEntity = entity;
+        if (dev.elistrr.com.module.runtime.OverlayState.allNametagsHidden) {
+            ci.cancel();
+            return;
+        }
         try {
             ensureRefs();
             if (NametagsState.isEnabled() && !Boolean.TRUE.equals(mGuiEnabled.invoke(null)) && NametagsState.shouldHideInF1()) {
@@ -166,6 +170,13 @@ public abstract class RenderMixin {
                 .invoke(fr, text, Integer.valueOf(x), Integer.valueOf(y), Integer.valueOf(outCol))).intValue();
         } catch (Throwable ignored) {
             return 0;
+        }
+    }
+
+    @Inject(method = "c(Lsa;DDDFF)V", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comEntityShadow(@Coerce Object entity, double x, double y, double z, float yaw, float partialTicks, CallbackInfo ci) {
+        if (dev.elistrr.com.module.runtime.OverlayState.hideEntityShadow()) {
+            ci.cancel();
         }
     }
 }

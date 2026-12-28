@@ -158,7 +158,7 @@ public abstract class GuiScreenResourcePacksMixin {
     private void comRedirectDrawBg(@Coerce Object self, int tint) {
         try {
             ensureReflect();
-            if (PackOrganizerState.isEnabled() && PackOrganizerState.cfg().transparentBackground) {
+            if (PackOrganizerState.transparentBackground()) {
                 Object mc = fMc.get(this);
                 if (mc != null && fWorld.get(mc) != null) {
                     mDrawRect.invoke(null, Integer.valueOf(0), Integer.valueOf(0), Integer.valueOf(fWidth.getInt(this)), Integer.valueOf(fHeight.getInt(this)), Integer.valueOf(0x88000000));
@@ -172,7 +172,16 @@ public abstract class GuiScreenResourcePacksMixin {
 
     @Inject(method = "a(IIF)V", at = @At("RETURN"), remap = false)
     private void comDrawPackOrganizerOverlay(int mouseX, int mouseY, float partialTicks, CallbackInfo ci) {
-        if (!PackOrganizerState.isEnabled()) return;
+        if (!PackOrganizerState.isEnabled()) {
+            if (PackOrganizerState.packPreviews()) {
+                try {
+                    ensureReflect();
+                    renderHoveredPreview(fMc.get(this), mouseX, mouseY, fWidth.getInt(this), fHeight.getInt(this));
+                } catch (Throwable ignored) {
+                }
+            }
+            return;
+        }
         try {
             ensureReflect();
             int sw = fWidth.getInt(this);
@@ -195,7 +204,11 @@ public abstract class GuiScreenResourcePacksMixin {
             }
             String qTxt = PackOrganizerState.searchQuery.isEmpty()
                 ? (PackOrganizerState.searchFocused ? "_" : "\u00a77Search...")
-                : (PackOrganizerState.searchQuery + (PackOrganizerState.searchFocused ? "_" : ""));
+                : (PackOrganizerState.searchQuery + (PackOrganizerState.searchFocused && !PackOrganizerState.searchSelectedAll ? "_" : ""));
+            if (PackOrganizerState.searchSelectedAll && PackOrganizerState.searchFocused) {
+                int selW = Math.min(sW - 6, (int) dev.elistrr.com.render.VanillaFont.getWidth(PackOrganizerState.searchQuery, 1.0f) + 2);
+                mDrawRect.invoke(null, Integer.valueOf(sx + 3), Integer.valueOf(sy + 2), Integer.valueOf(sx + 3 + selW), Integer.valueOf(sy + 12), Integer.valueOf(0x70759EE5));
+            }
             mFrDraw.invoke(fr, qTxt, Integer.valueOf(sx + 4), Integer.valueOf(sy + 3), Integer.valueOf(0xFFFFFFFF), Boolean.TRUE);
 
             String[] labels = {"Clear Glass", "Show Incompatible Packs", "Colored String", "Transparent Background", "Pack Previews"};
@@ -305,10 +318,12 @@ public abstract class GuiScreenResourcePacksMixin {
             int sy = sh - 66;
             if (mouseX >= sx && mouseX <= sx + 196 && mouseY >= sy && mouseY <= sy + 14) {
                 PackOrganizerState.searchFocused = true;
+                PackOrganizerState.searchSelectedAll = false;
                 ci.cancel();
                 return;
             }
             PackOrganizerState.searchFocused = false;
+            PackOrganizerState.searchSelectedAll = false;
 
             ModuleConfigs.PackOrganizerConfig cfg = PackOrganizerState.cfg();
             int tx = sw / 2 + 4;

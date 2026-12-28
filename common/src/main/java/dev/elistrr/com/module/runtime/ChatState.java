@@ -15,6 +15,7 @@ public final class ChatState {
     public static boolean searchOpen = false;
     public static String searchQuery = "";
     public static boolean searchFocused = false;
+    public static boolean searchSelectedAll = false;
     public static boolean peekHeld = false;
 
     private static boolean toggleKeyWasDown = false;
@@ -304,11 +305,30 @@ public final class ChatState {
             if (down && !searchKeyWasDown && (chatOpen || (inWorldNoGui && c.searchOutsideChat))) {
                 searchOpen = !searchOpen;
                 searchFocused = searchOpen;
+                searchSelectedAll = false;
             }
             searchKeyWasDown = down;
         } else {
             searchKeyWasDown = false;
         }
+    }
+
+    public static boolean typeSearch(char typedChar, int keyCode) {
+        if (dev.elistrr.com.render.TextInput.isSelectAll(keyCode)) {
+            searchSelectedAll = !searchQuery.isEmpty();
+            return true;
+        }
+        if (keyCode == Keyboard.KEY_BACK || keyCode == Keyboard.KEY_DELETE) {
+            searchQuery = searchSelectedAll ? "" : dev.elistrr.com.render.TextInput.erase(searchQuery);
+            searchSelectedAll = false;
+            return true;
+        }
+        if (typedChar >= 32 && typedChar <= 126 && (searchSelectedAll || searchQuery.length() < 64)) {
+            searchQuery = searchSelectedAll ? String.valueOf(typedChar) : (searchQuery + typedChar);
+            searchSelectedAll = false;
+            return true;
+        }
+        return false;
     }
 
     public static void copyToClipboard(String text) {

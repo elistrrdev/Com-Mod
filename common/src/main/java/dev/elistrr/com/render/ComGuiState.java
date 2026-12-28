@@ -84,6 +84,7 @@ public final class ComGuiState {
     }
 
     public static void close() {
+        ComCursor.reset();
         ComColorPicker.close();
         dev.elistrr.com.ComRuntime.getModuleConfigs().collapseAllExpanded();
         activeScreen = null;
@@ -98,6 +99,7 @@ public final class ComGuiState {
 
     public static void render(int scaledW, int scaledH, int displayW, int displayH, int mouseX, int mouseY) {
         if (view == View.HUD_EDITOR) {
+            ComCursor.reset();
             ComHudEditorRenderer.render(scaledW, scaledH, mouseX, mouseY);
         } else if (view == View.MODS || view == View.SETTINGS || view == View.WAYPOINTS || view == View.MODULE_SETTINGS) {
             if (dev.elistrr.com.module.runtime.MenuBlurState.shouldBlur(false, true)) {

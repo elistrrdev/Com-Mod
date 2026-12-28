@@ -641,7 +641,7 @@ public abstract class GuiIngameMixin {
         remap = false
     )
     private void comRedirectCrosshair(@Coerce Object self, int x, int y, int u, int v, int w, int h) {
-        if ((ComGuiState.isAnyOpen() || ComGuiState.isSuppressCrosshair() || ComRuntime.isModuleEnabled("crosshair")) && u == 0 && v == 0 && w == 16 && h == 16) {
+        if ((ComGuiState.isAnyOpen() || ComGuiState.isSuppressCrosshair() || ComRuntime.isModuleEnabled("crosshair") || dev.elistrr.com.module.runtime.CrosshairRenderer.hiddenInThirdPerson()) && u == 0 && v == 0 && w == 16 && h == 16) {
             return;
         }
         try {
@@ -1034,5 +1034,32 @@ public abstract class GuiIngameMixin {
         } catch (Throwable ex) {
             ComDebug.log("1.7.10 tab editor error: " + ex);
         }
+    }
+
+    @Inject(method = "a(II)V", at = @At("HEAD"), remap = false)
+    private void comIconTintBegin(int width, int height, CallbackInfo ci) {
+        dev.elistrr.com.module.runtime.IconTint.begin();
+    }
+
+    @Inject(method = "a(II)V", at = @At("RETURN"), remap = false)
+    private void comIconTintEnd(int width, int height, CallbackInfo ci) {
+        dev.elistrr.com.module.runtime.IconTint.end();
+    }
+
+    @org.spongepowered.asm.mixin.injection.ModifyConstant(method = "a(FZII)V", constant = @org.spongepowered.asm.mixin.injection.Constant(intValue = 8453920), remap = false)
+    private int comXpTextColor(int color) {
+        return dev.elistrr.com.module.runtime.OverlayState.xpTextColor(color);
+    }
+
+    @Inject(method = "b(II)V", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comPumpkinHidden(int width, int height, CallbackInfo ci) {
+        if (dev.elistrr.com.module.runtime.OverlayState.pumpkinOverlayAlpha() <= 0.01f) {
+            ci.cancel();
+        }
+    }
+
+    @org.spongepowered.asm.mixin.injection.ModifyArg(method = "b(II)V", at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL11;glColor4f(FFFF)V", ordinal = 0), index = 3, remap = false)
+    private float comPumpkinAlpha(float alpha) {
+        return alpha * dev.elistrr.com.module.runtime.OverlayState.pumpkinOverlayAlpha();
     }
 }

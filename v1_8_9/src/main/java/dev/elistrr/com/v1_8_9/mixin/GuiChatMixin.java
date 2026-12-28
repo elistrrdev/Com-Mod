@@ -139,7 +139,11 @@ public abstract class GuiChatMixin {
             int bh = 12;
             int bg = c.overrideButtonColor ? dev.elistrr.com.module.runtime.HudRenderer.parseArgb(c.searchButtonColor, 0x80000000) : 0xB0000000;
             mDrawRect.invoke(null, Integer.valueOf(bx), Integer.valueOf(by), Integer.valueOf(bx + bw), Integer.valueOf(by + bh), Integer.valueOf(bg));
-            String shown = ChatState.searchQuery.isEmpty() ? "\u00a77Search chat..." : (ChatState.searchQuery + (ChatState.searchFocused ? "_" : ""));
+            String shown = ChatState.searchQuery.isEmpty() ? "\u00a77Search chat..." : (ChatState.searchQuery + (ChatState.searchFocused && !ChatState.searchSelectedAll ? "_" : ""));
+            if (ChatState.searchSelectedAll && ChatState.searchFocused) {
+                int selW = Math.min(bw - 4, (int) dev.elistrr.com.render.VanillaFont.getWidth(ChatState.searchQuery, 1.0f) + 2);
+                mDrawRect.invoke(null, Integer.valueOf(bx + 2), Integer.valueOf(by + 1), Integer.valueOf(bx + 2 + selW), Integer.valueOf(by + bh - 1), Integer.valueOf(0x70759EE5));
+            }
             mFrDraw.invoke(fr, shown, Float.valueOf(bx + 3.0f), Float.valueOf(by + 2.0f), Integer.valueOf(0xFFFFFFFF), Boolean.TRUE);
         } catch (Throwable ignored) {
         }
@@ -163,15 +167,7 @@ public abstract class GuiChatMixin {
             ci.cancel();
             return;
         }
-        if (keyCode == Keyboard.KEY_BACK) {
-            if (!ChatState.searchQuery.isEmpty()) {
-                ChatState.searchQuery = ChatState.searchQuery.substring(0, ChatState.searchQuery.length() - 1);
-            }
-            ci.cancel();
-            return;
-        }
-        if (typedChar >= 32 && typedChar <= 126 && ChatState.searchQuery.length() < 64) {
-            ChatState.searchQuery += typedChar;
+        if (ChatState.typeSearch(typedChar, keyCode)) {
             ci.cancel();
         }
     }
@@ -204,10 +200,12 @@ public abstract class GuiChatMixin {
                 int sh = fHeight.getInt(this);
                 if (mouseX >= 2 && mouseX <= 182 && mouseY >= sh - 28 && mouseY <= sh - 16) {
                     ChatState.searchFocused = true;
+                    ChatState.searchSelectedAll = false;
                     ci.cancel();
                     return;
                 }
                 ChatState.searchFocused = false;
+                ChatState.searchSelectedAll = false;
             }
             if (c.copyChat) {
                 boolean rmbCopy = c.rightClickToCopy && button == 1;
