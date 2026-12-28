@@ -8,6 +8,7 @@ import dev.elistrr.com.module.runtime.ToggleSprintSneakController;
 import dev.elistrr.com.module.runtime.WaypointManager;
 import dev.elistrr.com.module.runtime.ZoomController;
 import dev.elistrr.com.render.ComGuiState;
+import dev.elistrr.com.v1_7_10.SavesFolder;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.Display;
@@ -15,7 +16,9 @@ import org.lwjgl.opengl.DisplayMode;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Coerce;
+import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
@@ -225,6 +228,11 @@ public abstract class MinecraftMixin {
         ComDebug.log("1.7.10 borderless complete " + fDisplayW.getInt(mc) + "x" + fDisplayH.getInt(mc));
     }
 
+    @ModifyConstant(method = "ag()V", constant = @Constant(stringValue = "saves"), remap = false)
+    private String comSavesFolder(String original) {
+        return SavesFolder.NAME;
+    }
+
     @Inject(method = "al()V", at = @At("HEAD"), remap = false)
     private void comClickMouse(CallbackInfo ci) {
         CpsTracker.recordValidLeft();
@@ -316,7 +324,7 @@ public abstract class MinecraftMixin {
                 } else {
                     Object srv = mGetIntegratedServer.invoke(this);
                     String wn = srv == null ? "world" : String.valueOf(mGetWorldName.invoke(srv));
-                    WaypointManager.currentWorldKey = "sp:" + wn;
+                    WaypointManager.currentWorldKey = "sp:1.7.10:" + wn;
                     dev.elistrr.com.module.runtime.ServerAddressState.update("Singleplayer", null);
                 }
                 Object pl = fPlayer.get(this);

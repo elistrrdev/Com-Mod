@@ -1,4 +1,4 @@
-package dev.elistrr.com.v1_7_10;
+package dev.elistrr.com.tweak.v1_8_9;
 
 import net.minecraft.launchwrapper.ITweaker;
 import net.minecraft.launchwrapper.LaunchClassLoader;
@@ -30,7 +30,7 @@ public class ComTweaker implements ITweaker {
     @Override
     public void injectIntoClassLoader(LaunchClassLoader classLoader) {
         MixinBootstrap.init();
-        Mixins.addConfiguration("mixins.com.1_7_10.json");
+        Mixins.addConfiguration("mixins.com.1_8_9.json");
         MixinEnvironment.getDefaultEnvironment().setSide(MixinEnvironment.Side.CLIENT);
     }
 

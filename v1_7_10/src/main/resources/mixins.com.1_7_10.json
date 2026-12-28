@@ -10,6 +10,7 @@
     "GuiIngameMixin",
     "GuiScreenMixin",
     "MinecraftMixin",
+    "IntegratedServerMixin",
     "EntityRendererMixin",
     "EntityPlayerSPMixin",
     "RendererLivingEntityMixin",

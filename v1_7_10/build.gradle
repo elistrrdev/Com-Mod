@@ -36,7 +36,7 @@ jar {
             'Implementation-Version': "${rootProject.property('modVersion')}",
             'Implementation-Vendor': 'elistrrdev',
             'Com-Minecraft-Version': '1.7.10',
-            'TweakClass': 'dev.elistrr.com.v1_7_10.ComTweaker',
+            'TweakClass': 'dev.elistrr.com.tweak.v1_7_10.ComTweaker',
             'TweakOrder': '0',
             'MixinConfigs': 'mixins.com.1_7_10.json'
         )
