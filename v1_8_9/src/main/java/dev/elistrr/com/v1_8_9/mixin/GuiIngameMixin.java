@@ -142,8 +142,6 @@ public abstract class GuiIngameMixin {
     private static Field fBossName;
     private static Field fBossHealth;
     private static Field fBossTimer;
-    private static Object valGlintRes;
-    private static Method mPotionColor;
     private static float lastPartialTicks = 0.0f;
     private static int comSavedTitleTimer = 0;
     private static boolean comTitleTimerSuppressed = false;
@@ -336,8 +334,6 @@ public abstract class GuiIngameMixin {
         fBossName = bsClass.getField("c");
         fBossHealth = bsClass.getField("a");
         fBossTimer = bsClass.getField("b");
-        valGlintRes = Class.forName("jy").getConstructor(String.class).newInstance("textures/misc/enchanted_item_glint.png");
-        mPotionColor = cItemPotion.getMethod("a", stackClass, int.class);
         dev.elistrr.com.module.runtime.SaturationState.bindIconsTexture = new Runnable() {
             @Override
             public void run() {
@@ -1033,34 +1029,6 @@ public abstract class GuiIngameMixin {
                     dev.elistrr.com.module.runtime.ActionBarState.timeLeft = comAbTime.getInt(this);
                     dev.elistrr.com.module.runtime.ActionBarState.isPlaying = comAbPlay.getBoolean(this);
                 } catch (Throwable ignored) {
-                }
-            }
-            if (!hideGui && dev.elistrr.com.module.runtime.ShinyPotsState.isEnabled() && dev.elistrr.com.module.runtime.ShinyPotsState.cfg().renderGlintOverEntireSlot) {
-                Object pl = fPlayer.get(mc);
-                Object invObj = pl == null ? null : fInventory.get(pl);
-                Object[] mainArr = invObj == null ? null : (Object[]) fMainInv.get(invObj);
-                final Object tmObj = mGetTexMgr.invoke(mc);
-                if (mainArr != null && tmObj != null) {
-                    int hxBase = sw / 2 - 90;
-                    int hyBase = sh - 19;
-                    for (int hi = 0; hi < 9 && hi < mainArr.length; hi++) {
-                        Object st = mainArr[hi];
-                        if (st != null && cItemPotion.isInstance(mGetStackItem.invoke(st))) {
-                            int pCol = ((Integer) mPotionColor.invoke(mGetStackItem.invoke(st), st, Integer.valueOf(0))).intValue();
-                            final int prevTex = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_TEXTURE_BINDING_2D);
-                            dev.elistrr.com.module.runtime.ShinyPotsState.drawSlotGlint(hxBase + hi * 20, hyBase, 16.0f, 16.0f, pCol, new Runnable() {
-                                @Override
-                                public void run() {
-                                    try { mBindResource.invoke(tmObj, valGlintRes); } catch (Throwable ignored) {}
-                                }
-                            }, new Runnable() {
-                                @Override
-                                public void run() {
-                                    org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, prevTex);
-                                }
-                            });
-                        }
-                    }
                 }
             }
             syncBflForGui();

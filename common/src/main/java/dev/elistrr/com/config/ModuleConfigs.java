@@ -1751,7 +1751,7 @@ public class ModuleConfigs {
 
     public static class ShinyPotsConfig {
         public boolean showPotionColor = false;
-        public boolean renderGlintBehindPotion = false;
+        public boolean glintBehindPotion = true;
         public boolean renderGlintOverEntireSlot = true;
 
         public void normalize() {

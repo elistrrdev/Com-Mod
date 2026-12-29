@@ -32,7 +32,7 @@
     "RenderGlobalSkyMixin",
     "RenderTNTPrimedMixin",
     "GuiContainerMixin",
-    "ItemPotionMixin",
+    "RenderItemMixin",
     "RenderManagerMixin",
     "MouseHelperMixin",
     "KeyBindingMixin",

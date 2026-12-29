@@ -36,7 +36,6 @@
     "RenderGlobalSkyMixin",
     "RenderTNTPrimedMixin",
     "GuiContainerMixin",
-    "ItemPotionMixin",
     "RenderManagerMixin",
     "GuiOverlayDebugMixin",
     "MouseHelperMixin",

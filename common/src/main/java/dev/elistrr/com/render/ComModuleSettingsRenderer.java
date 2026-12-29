@@ -2956,7 +2956,7 @@ public final class ComModuleSettingsRenderer {
         r.add(Row.section("GENERAL", 0));
         r.add(Row.togglePair(
             "Show Potion Color", false, new BoolGet() { public boolean get() { return c.showPotionColor; } }, new BoolSet() { public void set(boolean v) { c.showPotionColor = v; } },
-            "Render Glint Behind Potion", false, new BoolGet() { public boolean get() { return c.renderGlintBehindPotion; } }, new BoolSet() { public void set(boolean v) { c.renderGlintBehindPotion = v; } }, 0
+            "Render Glint Behind Potion", false, new BoolGet() { public boolean get() { return c.glintBehindPotion; } }, new BoolSet() { public void set(boolean v) { c.glintBehindPotion = v; } }, 0
         ));
         r.add(Row.toggleSingle("Render Glint Over Entire Slot", false,
             new BoolGet() { public boolean get() { return c.renderGlintOverEntireSlot; } },
