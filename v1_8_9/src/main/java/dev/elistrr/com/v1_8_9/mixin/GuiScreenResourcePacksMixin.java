@@ -7,7 +7,6 @@ import dev.elistrr.com.module.runtime.PackOrganizerState;
 import dev.elistrr.com.module.runtime.PackPreviewRenderer;
 import dev.elistrr.com.module.runtime.PackTextureEffects;
 import dev.elistrr.com.render.ComGL;
-import org.lwjgl.input.Keyboard;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Coerce;
@@ -17,7 +16,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.io.File;
 import java.io.FileFilter;
-import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -356,7 +354,7 @@ public abstract class GuiScreenResourcePacksMixin {
             for (int i = 0; i < 5; i++) {
                 int ty = baseTy + i * 12;
                 if (mouseX >= tx && mouseX <= tx + 160 && mouseY >= ty && mouseY <= ty + 10) {
-                    playClickSound(fMc.get(this));
+                    dev.elistrr.com.render.UiSound.click();
                     if (i == 0) {
                         cfg.clearGlass = !cfg.clearGlass;
                         PackTextureEffects.applyAll();
@@ -404,18 +402,6 @@ public abstract class GuiScreenResourcePacksMixin {
                 }
             }
         } catch (Throwable ignored) {
-        }
-    }
-
-    private static void playClickSound(Object mc) {
-        if (mc == null) return;
-        try {
-            Object sh = Class.forName("ave").getMethod("W").invoke(mc);
-            Object loc = Class.forName("jy").getConstructor(String.class).newInstance("gui.button.press");
-            Object rec = Class.forName("bpf").getMethod("a", Class.forName("jy"), float.class).invoke(null, loc, Float.valueOf(1.0f));
-            Class.forName("bpz").getMethod("a", Class.forName("bpj")).invoke(sh, rec);
-        } catch (Throwable ex) {
-            ComDebug.log("1.8.9 pack organizer sound error: " + ex);
         }
     }
 

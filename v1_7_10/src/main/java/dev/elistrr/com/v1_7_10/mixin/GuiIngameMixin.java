@@ -5,6 +5,8 @@ import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.module.runtime.HudRenderer;
 import dev.elistrr.com.module.runtime.ModuleSnapshots;
 import dev.elistrr.com.render.ComGuiState;
+import dev.elistrr.com.render.SharpText;
+import dev.elistrr.com.v1_7_10.GameFont;
 import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -749,8 +751,11 @@ public abstract class GuiIngameMixin {
                 int w = ((Integer) mFrWidth.invoke(fontRenderer, cfg.hideNumbers ? left : (left + ": " + right))).intValue();
                 if (w > maxW) maxW = w;
             }
-            float s = cfg.useMcGuiScale ? 1.0f : cfg.scale;
-            float boxW = maxW + 4.0f;
+            float scale = cfg.useMcGuiScale ? 1.0f : cfg.scale;
+            float s = scale;
+            float ratio = dev.elistrr.com.render.VanillaFont.fit(s, org.lwjgl.opengl.Display.getWidth() / (float) width) / s;
+            float textW = maxW * Math.max(1.0f, ratio);
+            float boxW = textW + 4.0f;
             float hdrH = fontH + 2.0f;
             float bodyH = filtered.size() * fontH;
             float boxH = hdrH + bodyH;
@@ -761,11 +766,11 @@ public abstract class GuiIngameMixin {
                 drawX = width - boxW * s - 1.0f;
                 drawY = height * 0.5f + (bodyH / 3.0f - boxH) * s;
                 if (el != null) {
-                    el.setScale(s);
+                    el.setScale(scale);
                     el.setRenderedBounds(drawX, drawY, boxW * s, boxH * s);
                 }
             } else {
-                el.setScale(s);
+                el.setScale(scale);
                 drawX = el.getX(width, boxW * s);
                 drawY = el.getY(height, boxH * s);
                 el.setRenderedBounds(drawX, drawY, boxW * s, boxH * s);
@@ -778,6 +783,7 @@ public abstract class GuiIngameMixin {
             try {
                 GL11.glTranslatef(drawX, drawY, 0.0f);
                 GL11.glScalef(s, s, 1.0f);
+                float px = SharpText.snapOrigin();
                 comEnableBlend();
                 if (r > 0.1f) {
                     dev.elistrr.com.render.ComGL.drawRoundedRectCorners(0.0f, 0.0f, boxW, hdrH, r, r, 0.0f, 0.0f, hdrCol);
@@ -793,18 +799,20 @@ public abstract class GuiIngameMixin {
                 GL11.glEnable(GL11.GL_BLEND);
                 GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
                 int titleW = ((Integer) mFrWidth.invoke(fontRenderer, title)).intValue();
-                mFrDraw.invoke(fontRenderer, title, Integer.valueOf(2 + (maxW - titleW) / 2), Integer.valueOf(1), Integer.valueOf(0xFFFFFFFF), Boolean.valueOf(cfg.textShadow));
+                SharpText text = new SharpText();
+                text.add(title, 2.0f + (textW - titleW * ratio) * 0.5f, 1.0f, 0xFFFFFFFF, cfg.textShadow);
                 for (int i = 0; i < filtered.size(); i++) {
                     int rowIdx = filtered.size() - 1 - i;
                     int ry = (int) (hdrH + rowIdx * fontH);
                     String left = lineNames.get(i);
                     String right = lineScores.get(i);
-                    mFrDraw.invoke(fontRenderer, left, Integer.valueOf(2), Integer.valueOf(ry), Integer.valueOf(0xFFFFFFFF), Boolean.valueOf(cfg.textShadow));
+                    text.add(left, 2, ry, 0xFFFFFFFF, cfg.textShadow);
                     if (!cfg.hideNumbers && !right.isEmpty()) {
                         int rw = ((Integer) mFrWidth.invoke(fontRenderer, right)).intValue();
-                        mFrDraw.invoke(fontRenderer, right, Integer.valueOf((int) (boxW - rw - 1.0f)), Integer.valueOf(ry), Integer.valueOf(0xFFFFFFFF), Boolean.valueOf(cfg.textShadow));
+                        text.add(right, boxW - rw * ratio - 1.0f, ry, 0xFFFFFFFF, cfg.textShadow);
                     }
                 }
+                text.draw(new GameFont(fontRenderer, mFrDraw), boxW, boxH, px);
             } finally {
                 GL11.glPopMatrix();
                 GL11.glPopAttrib();
@@ -987,11 +995,12 @@ public abstract class GuiIngameMixin {
             int boxW = cols * colW + 1;
             int boxH = rows * 9 + 1;
             float s = cfg.scale;
+            float ratio = dev.elistrr.com.render.VanillaFont.fit(s, org.lwjgl.opengl.Display.getWidth() / (float) sw) / s;
             float drawX = (sw - boxW * s) * 0.5f;
             float drawY = 10.0f;
             dev.elistrr.com.hud.HudElement el = HudRenderer.findElement("tab_editor");
             if (el != null) {
-                el.setScale(s);
+                el.setScale(cfg.scale);
                 if (!cfg.lockToVanillaPosition) {
                     drawX = el.getX(sw, boxW * s);
                     drawY = el.getY(sh, boxH * s);
@@ -1005,6 +1014,8 @@ public abstract class GuiIngameMixin {
             try {
                 GL11.glTranslatef(drawX, drawY, 0.0f);
                 GL11.glScalef(s, s, 1.0f);
+                float px = SharpText.snapOrigin();
+                SharpText text = new SharpText();
                 GL11.glDisable(GL11.GL_DEPTH_TEST);
                 GL11.glDisable(GL11.GL_LIGHTING);
                 comEnableBlend();
@@ -1034,17 +1045,21 @@ public abstract class GuiIngameMixin {
                     GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
                     String shown = comTabName(scoreboard, nm);
                     if (comIsBlank(shown)) continue;
-                    mFrDraw.invoke(fr, shown, Integer.valueOf(sx), Integer.valueOf(sy), Integer.valueOf(nameCol), Boolean.valueOf(cfg.addShadowForName));
+                    text.add(shown, sx, sy, nameCol, cfg.addShadowForName);
                     if (!cfg.hidePing && (!cfg.hidePingIfOver500 || ping <= 500)) {
                         if (cfg.displayPingAsNumber) {
                             String pStr = String.valueOf(Math.max(0, ping));
                             int pw = ((Integer) mFrWidth.invoke(fr, pStr)).intValue();
-                            mFrDraw.invoke(fr, pStr, Integer.valueOf(sx + colW - pw - 2), Integer.valueOf(sy), Integer.valueOf(dev.elistrr.com.module.runtime.TabEditorState.getPingColor(ping)), Boolean.valueOf(cfg.pingNumberShadow));
+                            text.add(pStr, sx + colW - pw * ratio - 2.0f, sy, dev.elistrr.com.module.runtime.TabEditorState.getPingColor(ping), cfg.pingNumberShadow);
                         } else {
                             dev.elistrr.com.module.runtime.TabPreview.drawPingBars(sx + colW - 12, sy, ping);
                         }
                     }
                 }
+                comEnableBlend();
+                GL11.glEnable(GL11.GL_TEXTURE_2D);
+                GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+                text.draw(new GameFont(fr, mFrDraw), boxW, boxH, px);
             } finally {
                 GL11.glPopMatrix();
                 GL11.glPopAttrib();

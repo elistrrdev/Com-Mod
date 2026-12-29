@@ -63,6 +63,7 @@ public final class ComHudEditorRenderer {
             float cx = scaledW * 0.5f;
             float cy = scaledH * 0.5f;
             float gapDeg = RingAnimator.getGapAngleDegrees(System.currentTimeMillis());
+            float fade = ComGL.beginGroup(Motion.shown(Motion.enter("hud editor", 0, true)), 0.0f, 0.0f);
             ComGL.drawOscillatingRing(cx, cy - 30.0f, 20.0f, 2.0f, gapDeg, ComConstants.COLOR_ACCENT);
             ComGL.drawLogo(cx, cy - 30.0f, 26.0f, 0xFFFFFFFF);
             ComFont.bold().drawCenteredString("COM CLIENT", cx, cy - 2.0f, 10.5f, 0xFFFFFFFF);
@@ -73,6 +74,7 @@ public final class ComHudEditorRenderer {
             ComGL.drawRoundedRect(bx, by, MODS_BTN_W, MODS_BTN_H, 4.0f, hoverMods ? 0xB8353942 : 0x96202328);
             ComGL.drawBorder(bx, by, MODS_BTN_W, MODS_BTN_H, 4.0f, hoverMods ? 0x80FFFFFF : 0x3AFFFFFF);
             ComFont.semibold().drawCenteredString("MODS", cx, by + (MODS_BTN_H - 9.5f) * 0.5f, 9.5f, hoverMods ? 0xFFFFFFFF : 0xFFE6EAF0);
+            ComGL.endGroup(fade);
         } finally {
             ComGL.endOverlay();
         }
@@ -175,6 +177,7 @@ public final class ComHudEditorRenderer {
         float bx = cx - MODS_BTN_W * 0.5f;
         float by = cy + 16.0f;
         if (hit(mouseX, mouseY, bx, by, MODS_BTN_W, MODS_BTN_H)) {
+            UiSound.click();
             ComGuiState.setView(ComGuiState.View.MODS);
             return true;
         }
@@ -316,6 +319,12 @@ public final class ComHudEditorRenderer {
             ComRuntime.getModuleConfigs().saturation.style.scale = sc;
         } else if ("boss_bar".equals(id)) {
             ComRuntime.getModuleConfigs().bossBar.scale = sc;
+        } else if ("ping".equals(id)) {
+            ComRuntime.getModuleConfigs().ping.scale = sc;
+        } else if ("action_bar".equals(id)) {
+            ComRuntime.getModuleConfigs().actionBar.scale = sc;
+        } else if ("f3_display".equals(id)) {
+            ComRuntime.getModuleConfigs().f3Display.scale = sc;
         }
     }
 

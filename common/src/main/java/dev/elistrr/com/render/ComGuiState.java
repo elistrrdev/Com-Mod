@@ -117,12 +117,7 @@ public final class ComGuiState {
 
     public static void render(int scaledW, int scaledH, int displayW, int displayH, int mouseX, int mouseY) {
         if (parentScreen != null) {
-            ComGL.beginOverlayF(scaledW, scaledH, displayW, displayH);
-            try {
-                ComBackground.draw(scaledW, scaledH);
-            } finally {
-                ComGL.endOverlay();
-            }
+            ComBackground.draw(parentScreen, scaledW, scaledH, displayW, displayH);
         }
         if (view == View.HUD_EDITOR) {
             ComCursor.reset();
@@ -151,10 +146,14 @@ public final class ComGuiState {
         }
         if (isMenuOpen()) {
             if (button == 0 && ComModGuiRenderer.isCloseButtonHit(scaledW, scaledH, displayW, displayH, mouseX, mouseY)) {
+                UiSound.click();
                 return true;
             }
             if (button == 0 && ComModGuiRenderer.clickBehindMenu(scaledW, scaledH, displayW, displayH, mouseX, mouseY)) {
                 return false;
+            }
+            if (button == 0 && ComCursor.isOverButton()) {
+                UiSound.click();
             }
             ComModGuiRenderer.mouseClicked(scaledW, scaledH, displayW, displayH, mouseX, mouseY, button);
         }

@@ -41,6 +41,9 @@ public final class WaypointManager {
         public boolean showDistance = true;
         public boolean deathWaypoint = false;
         public long createdMs = System.currentTimeMillis();
+        transient float beamShown = 0.0f;
+        transient float labelShown = 0.0f;
+        transient float blockShown = 0.0f;
     }
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();

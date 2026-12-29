@@ -2,6 +2,8 @@ package dev.elistrr.com.v1_7_10.mixin;
 
 import dev.elistrr.com.render.ComGuiState;
 import dev.elistrr.com.render.ComStartMenuRenderer;
+import dev.elistrr.com.render.UiSound;
+import dev.elistrr.com.v1_7_10.GameMenu;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -65,6 +67,7 @@ public abstract class GuiMainMenuMixin {
         cOptions = Class.forName("bdm").getConstructor(guiScreen, gsClass);
         cLanguage = Class.forName("bdj").getConstructor(guiScreen, gsClass, langClass);
         cGuiScreen = guiScreen;
+        GameMenu.providePanorama();
         comInitDone = true;
     }
 
@@ -96,7 +99,7 @@ public abstract class GuiMainMenuMixin {
                     user = String.valueOf(mGetUsername.invoke(session));
                 }
             }
-            ComStartMenuRenderer.render(sw, sh, dw, dh, mouseX, mouseY, user);
+            ComStartMenuRenderer.render(this, sw, sh, dw, dh, mouseX, mouseY, user);
             ci.cancel();
         } catch (Throwable ignored) {
         }
@@ -116,6 +119,7 @@ public abstract class GuiMainMenuMixin {
                 ci.cancel();
                 return;
             }
+            UiSound.click();
             Object gs = fGameSettings.get(mc);
             if (action == ComStartMenuRenderer.Action.SINGLEPLAYER) {
                 mDisplayGui.invoke(mc, cSelectWorld.newInstance(this));
@@ -140,6 +144,7 @@ public abstract class GuiMainMenuMixin {
 
     @Inject(method = "a(CI)V", at = @At("HEAD"), cancellable = true, remap = false)
     private void comKeyTyped(char typedChar, int keyCode, CallbackInfo ci) {
+        ComStartMenuRenderer.handleKey(keyCode);
         ci.cancel();
     }
 }

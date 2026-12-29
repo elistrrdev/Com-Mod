@@ -331,7 +331,7 @@ public abstract class GuiScreenResourcePacksMixin {
             for (int i = 0; i < 5; i++) {
                 int ty = baseTy + i * 12;
                 if (mouseX >= tx && mouseX <= tx + 160 && mouseY >= ty && mouseY <= ty + 10) {
-                    playClickSound(fMc.get(this));
+                    dev.elistrr.com.render.UiSound.click();
                     if (i == 0) {
                         cfg.clearGlass = !cfg.clearGlass;
                         PackTextureEffects.applyAll();
@@ -379,18 +379,6 @@ public abstract class GuiScreenResourcePacksMixin {
                 }
             }
         } catch (Throwable ignored) {
-        }
-    }
-
-    private static void playClickSound(Object mc) {
-        if (mc == null) return;
-        try {
-            Object sh = Class.forName("bao").getMethod("X").invoke(mc);
-            Object loc = Class.forName("bqx").getConstructor(String.class).newInstance("gui.button.press");
-            Object rec = Class.forName("bso").getMethod("a", Class.forName("bqx"), float.class).invoke(null, loc, Float.valueOf(1.0f));
-            Class.forName("btp").getMethod("a", Class.forName("bst")).invoke(sh, rec);
-        } catch (Throwable ex) {
-            ComDebug.log("1.7.10 pack organizer sound error: " + ex);
         }
     }
 

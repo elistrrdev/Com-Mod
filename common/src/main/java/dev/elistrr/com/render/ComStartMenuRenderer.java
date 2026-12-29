@@ -1,6 +1,7 @@
 package dev.elistrr.com.render;
 
 import dev.elistrr.com.ComConstants;
+import dev.elistrr.com.account.AccountManager;
 
 public final class ComStartMenuRenderer {
     public enum Action {
@@ -10,6 +11,7 @@ public final class ComStartMenuRenderer {
         MODS,
         OPTIONS,
         LANGUAGE,
+        ACCOUNT,
         QUIT
     }
 
@@ -28,18 +30,28 @@ public final class ComStartMenuRenderer {
     private static final int GLASS_HOVER = 0xF02C3442;
     private static final int FOOTER_TEXT = 0x99FFFFFF;
 
+    private static boolean introPlayed = false;
+    private static String accountName = "";
+
     private ComStartMenuRenderer() {
     }
 
-    public static void render(int scaledW, int scaledH, int displayW, int displayH, int mouseX, int mouseY, String username) {
+    public static void render(Object mainMenu, int scaledW, int scaledH, int displayW, int displayH, int mouseX, int mouseY, String username) {
         Layout l = new Layout(scaledW, scaledH, displayW, displayH);
         float mx = l.mouseX(mouseX);
         float my = l.mouseY(mouseY);
-        Action hover = l.actionAt(mx, my);
+        AccountManager.applyPending();
+        String name = System.getProperty("com.account.name");
+        accountName = name == null || name.trim().isEmpty() ? username : name;
+        ComAccountMenu account = accountMenu(l);
+        Action hover = account.covers(mx, my) ? Action.NONE : l.actionAt(mx, my);
 
+        ComBackground.draw(mainMenu, scaledW, scaledH, displayW, displayH);
         ComGL.beginOverlayF(l.w, l.h, displayW, displayH);
+        float away = introPlayed ? 0.0f : Motion.enter("main menu", 0, true);
+        introPlayed = away == 0.0f;
+        float fade = ComGL.beginGroup(Motion.shown(away), 0.0f, away * 10.0f);
         try {
-            ComBackground.draw(l.w, l.h);
             ComGL.drawLogo(l.centerX - 1.0f, l.top + 42.0f, 133.6f, 0xFFFFFFFF);
 
             drawButton(l, l.playY, "Singleplayer", hover == Action.SINGLEPLAYER);
@@ -49,14 +61,15 @@ public final class ComStartMenuRenderer {
             drawIconButton(l, Action.OPTIONS, "Options", hover);
             drawIconButton(l, Action.LANGUAGE, "Language", hover);
 
-            drawAccount(l.quitX - 5.0f, username);
             ComGL.drawRoundedRect(l.quitX, EDGE, ICON, ICON, RADIUS, hover == Action.QUIT ? ComConstants.COLOR_DISABLED : GLASS);
             ComGL.drawCloseIcon(l.quitX + ICON * 0.5f, EDGE + ICON * 0.5f, 3.4f, 0.9f, hover == Action.QUIT ? 0xFFFFFFFF : 0xFFC9D0DC);
 
             float footerY = l.h - 9.0f - 10.5f;
             ComFont.regular().drawString(ComConstants.NAME + " " + version(), EDGE, footerY, 10.5f, FOOTER_TEXT);
             ComFont.regular().drawRightString(ComConstants.COPYRIGHT_LINE, l.w - EDGE, footerY, 10.5f, FOOTER_TEXT);
+            account.draw(mx, my);
         } finally {
+            ComGL.endGroup(fade);
             ComGL.endOverlay();
         }
     }
@@ -66,7 +79,22 @@ public final class ComStartMenuRenderer {
             return Action.NONE;
         }
         Layout l = new Layout(scaledW, scaledH, displayW, displayH);
-        return l.actionAt(l.mouseX(mouseX), l.mouseY(mouseY));
+        float mx = l.mouseX(mouseX);
+        float my = l.mouseY(mouseY);
+        ComAccountMenu account = accountMenu(l);
+        boolean covered = account.covers(mx, my);
+        if (account.click(mx, my)) {
+            return Action.ACCOUNT;
+        }
+        return covered ? Action.NONE : l.actionAt(mx, my);
+    }
+
+    public static boolean handleKey(int keyCode) {
+        return ComAccountMenu.handleKey(keyCode);
+    }
+
+    private static ComAccountMenu accountMenu(Layout l) {
+        return new ComAccountMenu(l.w, l.h, l.quitX - 5.0f, EDGE, ICON, accountName);
     }
 
     private static String version() {
@@ -99,21 +127,6 @@ public final class ComStartMenuRenderer {
             ComGL.drawRoundedRect(cx - w * 0.5f, y, w, 16.0f, RADIUS, GLASS);
             ComFont.semibold().drawCenteredString(name, cx, y + 3.0f, 10.0f, 0xFFFFFFFF);
         }
-    }
-
-    private static void drawAccount(float right, String username) {
-        String name = username == null || username.trim().isEmpty() ? "Player" : username.trim();
-        float head = 14.0f;
-        float w = 6.0f + head + 7.0f + ComFont.semibold().getWidth(name, 12.0f) + 10.0f;
-        float x = right - w;
-        float headX = ComGL.snapPx(x + 6.0f);
-        float headY = ComGL.snapPx(EDGE + (ICON - head) * 0.5f);
-        ComGL.drawRoundedRect(x, EDGE, w, ICON, RADIUS, GLASS);
-        if (!ComGL.drawAvatar(headX, headY, head)) {
-            ComGL.drawRoundedRect(headX, headY, head, head, 2.0f, ComConstants.COLOR_ACCENT);
-            ComFont.semibold().drawCenteredString(name.substring(0, 1).toUpperCase(), headX + head * 0.5f, headY + 2.25f, 9.5f, ComUi.TEXT_ON_ACCENT);
-        }
-        ComFont.semibold().drawString(name, x + 6.0f + head + 7.0f, EDGE + (ICON - 12.0f) * 0.5f, 12.0f, 0xFFFFFFFF);
     }
 
     private static final class Layout {

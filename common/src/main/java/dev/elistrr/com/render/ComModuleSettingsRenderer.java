@@ -100,6 +100,8 @@ public final class ComModuleSettingsRenderer {
     private static boolean textSelectedAll = false;
     private static StrSet editingTextSetter = null;
 
+    private static String rowKey = "";
+
     private ComModuleSettingsRenderer() {
     }
 
@@ -256,6 +258,7 @@ public final class ComModuleSettingsRenderer {
             Row row = rows.get(i);
             float rh = rowHeight(row.type);
             if (curY + rh >= listY && curY <= listY + listH) {
+                rowKey = moduleId + i;
                 drawRow(row, px, curY, innerW, rh, mx, my, inClip);
             }
             curY += rh + ROW_GAP;
@@ -772,10 +775,7 @@ public final class ComModuleSettingsRenderer {
             String[] tabs = {"SIMPLE", "PRESETS", "CUSTOM"};
             float gap = 4.0f;
             float tw = (w - gap * 2.0f) / 3.0f;
-            for (int i = 0; i < 3; i++) {
-                float tx = x + i * (tw + gap);
-                ComUi.pill(tx, y + 1.0f, tw, h - 2.0f, tabs[i], 6.2f, row.crossStyle.tab == i, inClip && hit(mx, my, tx, y + 1.0f, tw, h - 2.0f));
-            }
+            ComUi.pills("crosshair " + rowKey, x, y + 1.0f, h - 2.0f, gap, new float[]{tw, tw, tw}, tabs, 6.2f, row.crossStyle.tab, mx, inClip ? my : -1);
             return;
         }
 
@@ -1045,7 +1045,7 @@ public final class ComModuleSettingsRenderer {
 
     private static void drawPillToggle(float x, float y, String label, boolean on, boolean badge17, boolean hover, float maxW) {
         String pillText = badge17 ? (on ? "1.7" : "1.8") : (on ? "ON" : "OFF");
-        ComUi.toggle(x, y, TOGGLE_W, TOGGLE_H, 18.0f, pillText, 5.8f, on, hover);
+        ComUi.toggle("option " + rowKey + label, x, y, TOGGLE_W, TOGGLE_H, 18.0f, pillText, 5.8f, on, hover);
         ComFont.medium().drawString(ComUi.fit(label, Math.max(24.0f, maxW - TOGGLE_W - 6.0f), 6.7f), x + TOGGLE_W + 5.0f, y + 1.6f, 6.7f, hover ? 0xFFFFFFFF : 0xFFE3E8F0);
     }
 

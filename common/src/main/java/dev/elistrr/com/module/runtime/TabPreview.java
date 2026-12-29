@@ -27,8 +27,9 @@ public final class TabPreview {
 
     public static void render(HudElement el, int scaledW, int scaledH) {
         ModuleConfigs.TabEditorConfig cfg = TabEditorState.cfg();
+        el.setScale(cfg.scale);
         float s = cfg.scale;
-        el.setScale(s);
+        float grow = Math.max(1.0f, VanillaFont.fit(s) / s);
         boolean is17 = cfg.use1710Design || "1.7.10".equals(ComRuntime.getMcVersion());
         String own = NickHiderState.getLocalPlayerName();
         if (own == null || own.isEmpty()) {
@@ -38,20 +39,20 @@ public final class TabPreview {
 
         float maxNameW = 0.0f;
         for (String name : names) {
-            maxNameW = Math.max(maxNameW, VanillaFont.getWidth(name, 1.0f));
+            maxNameW = Math.max(maxNameW, layoutWidth(name, s, grow));
         }
         boolean heads = !is17 && cfg.displayPlayerHead;
         boolean header = !is17 && !cfg.disableHeader;
         boolean footer = !is17 && !cfg.disableFooter;
-        float pingW = cfg.hidePing ? 4.0f : (cfg.displayPingAsNumber ? 28.0f : 13.0f);
+        float pingW = cfg.hidePing ? 4.0f : (cfg.displayPingAsNumber ? 28.0f * grow : 13.0f);
         int cols = is17 ? COLUMNS_17 : 1;
         int rows = is17 ? ROWS_17 : names.size();
         float colW = is17 ? COLUMN_W_17 : maxNameW + (heads ? 9.0f : 0.0f) + pingW;
         if (header) {
-            colW = Math.max(colW, VanillaFont.getWidth(HEADER, 1.0f));
+            colW = Math.max(colW, layoutWidth(HEADER, s, grow));
         }
         if (footer) {
-            colW = Math.max(colW, VanillaFont.getWidth(FOOTER, 1.0f));
+            colW = Math.max(colW, layoutWidth(FOOTER, s, grow));
         }
         float boxW = cols * colW;
         float boxH = rows * 9.0f + 1.0f + (header ? 10.0f : 0.0f) + (footer ? 10.0f : 0.0f);
@@ -63,9 +64,9 @@ public final class TabPreview {
         el.setRenderedBounds(x, y, boxW * s, boxH * s);
 
         GL11.glPushMatrix();
+        GL11.glTranslatef(ComGL.snapPx(x), ComGL.snapPx(y), 0.0f);
+        float pixelScale = ComGL.beginScaled(s);
         try {
-            GL11.glTranslatef(x, y, 0.0f);
-            GL11.glScalef(s, s, 1.0f);
             float top = 0.0f;
             if (header) {
                 drawLine(HEADER, top, boxW, TabEditorState.parseArgb(cfg.headerColor, 0x80000000), 0xFF9BB4E8);
@@ -82,8 +83,13 @@ public final class TabPreview {
                 drawLine(FOOTER, top + rows * 9.0f + 1.0f, boxW, TabEditorState.parseArgb(cfg.footerColor, 0x80000000), 0xFFAAAAAA);
             }
         } finally {
+            ComGL.endScaled(pixelScale);
             GL11.glPopMatrix();
         }
+    }
+
+    private static float layoutWidth(String text, float s, float grow) {
+        return VanillaFont.getWidth(text, s) / VanillaFont.fit(s) * grow;
     }
 
     private static List<String> playerNames(String own, boolean ownFirst) {
@@ -114,7 +120,7 @@ public final class TabPreview {
 
     private static void drawLine(String text, float y, float boxW, int bg, int color) {
         ComGL.drawRect(-1.0f, y - 1.0f, boxW + 2.0f, 10.0f, bg);
-        VanillaFont.drawString(text, (boxW - VanillaFont.getWidth(text, 1.0f)) * 0.5f, y, 1.0f, color, true);
+        VanillaFont.drawString(text, (boxW - VanillaFont.getWidth(text, 1.0f)) * 0.5f, y + VanillaFont.centered(1.0f), 1.0f, color, true);
     }
 
     private static void drawSlot(ModuleConfigs.TabEditorConfig cfg, String name, boolean own, float x, float y, float w, boolean is17, boolean heads) {
@@ -136,14 +142,14 @@ public final class TabPreview {
             ClientAssets.drawHead((name.hashCode() & 1) != 0, tx, y, 8.0f, 1.0f);
             tx += 9.0f;
         }
-        VanillaFont.drawString(name, tx, y, 1.0f, highlight ? (0xFF000000 | ownCol) : 0xFFFFFFFF, cfg.addShadowForName);
+        VanillaFont.drawString(name, tx, y + VanillaFont.centered(1.0f), 1.0f, highlight ? (0xFF000000 | ownCol) : 0xFFFFFFFF, cfg.addShadowForName);
         if (cfg.hidePing || (cfg.hidePingIfOver500 && ping > 500)) {
             return;
         }
         float right = x + w - (is17 ? 1.0f : 0.0f);
         if (cfg.displayPingAsNumber) {
             String text = String.valueOf(ping);
-            VanillaFont.drawString(text, right - VanillaFont.getWidth(text, 1.0f) - 1.0f, y, 1.0f, TabEditorState.getPingColor(ping), cfg.pingNumberShadow);
+            VanillaFont.drawString(text, right - VanillaFont.getWidth(text, 1.0f) - 1.0f, y + VanillaFont.centered(1.0f), 1.0f, TabEditorState.getPingColor(ping), cfg.pingNumberShadow);
         } else {
             drawPingBars(right - 11.0f, y, ping);
         }

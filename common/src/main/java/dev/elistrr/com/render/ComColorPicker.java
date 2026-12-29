@@ -97,9 +97,16 @@ public final class ComColorPicker {
         if (dragMode != 0) {
             applyDrag(viewW, viewH, mx, my);
         }
-        float x = popX(viewW);
-        float y = popY(viewH);
+        float away = Motion.enter("color picker", ownerId == null ? 0 : ownerId.hashCode() & 0xFFFF, true);
+        float fade = ComGL.beginGroup(Motion.shown(away), 0.0f, -Math.abs(away) * 6.0f);
+        try {
+            draw(popX(viewW), popY(viewH), mx, my);
+        } finally {
+            ComGL.endGroup(fade);
+        }
+    }
 
+    private static void draw(float x, float y, int mx, int my) {
         ComUi.popup(x, y, POP_W, POP_H);
 
         float svX = x + PAD;

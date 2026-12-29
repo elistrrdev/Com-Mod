@@ -68,7 +68,7 @@ public final class ClientAssets {
     public static void drawTexture(int tex, float x, float y, float w, float h, float u0, float v0, float u1, float v1, float alpha) {
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, tex);
-        GL11.glColor4f(1.0f, 1.0f, 1.0f, alpha);
+        GL11.glColor4f(1.0f, 1.0f, 1.0f, alpha * ComGL.getFade());
         GL11.glBegin(GL11.GL_QUADS);
         GL11.glTexCoord2f(u0, v0);
         GL11.glVertex2f(x, y);

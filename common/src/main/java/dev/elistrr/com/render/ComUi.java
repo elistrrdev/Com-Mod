@@ -20,6 +20,7 @@ final class ComUi {
     static final int POPUP = 0xFF1B1F26;
     static final int POPUP_BORDER = 0x40FFFFFF;
     static final float RADIUS = 2.5f;
+    static final float PAGE_SLIDE = 14.0f;
 
     private ComUi() {
     }
@@ -40,6 +41,31 @@ final class ComUi {
         }
     }
 
+    static float pills(String key, float x, float y, float h, float gap, float[] widths, String[] labels, float size, int active, int mx, int my) {
+        float pillX = x;
+        float activeX = x;
+        for (int i = 0; i < labels.length; i++) {
+            boolean hover = ComCursor.hover(mx >= pillX && mx <= pillX + widths[i] && my >= y && my <= y + h);
+            ComGL.drawRoundedRect(pillX, y, widths[i], h, RADIUS, hover && i != active ? BUTTON_HOVER : BUTTON);
+            if (i == active) {
+                activeX = pillX;
+            }
+            pillX += widths[i] + gap;
+        }
+        float markX = Motion.follow(key + " x", activeX - x) + x;
+        float markW = Motion.follow(key + " w", active < 0 ? 0.0f : widths[active]);
+        if (active >= 0) {
+            ComGL.drawRoundedRect(markX, y, markW, h, RADIUS, ComConstants.COLOR_ACCENT);
+        }
+        pillX = x;
+        for (int i = 0; i < labels.length; i++) {
+            float covered = Math.max(0.0f, Math.min(pillX + widths[i], markX + markW) - Math.max(pillX, markX)) / widths[i];
+            ComFont.semibold().drawCenteredString(labels[i], pillX + widths[i] * 0.5f, y + (h - size) * 0.5f, size, Motion.mix(BUTTON_TEXT, TEXT_ON_ACCENT, active < 0 ? 0.0f : covered));
+            pillX += widths[i] + gap;
+        }
+        return pillX;
+    }
+
     static void enabledButton(float x, float y, float w, float h, String label, float size, boolean hover) {
         solidButton(x, y, w, h, label, size, hover ? ENABLED_HOVER : ComConstants.COLOR_ENABLED, 0xFFFFFFFF);
     }
@@ -53,11 +79,12 @@ final class ComUi {
         ComFont.semibold().drawCenteredString(label, x + w * 0.5f, y + (h - size) * 0.5f, size, fg);
     }
 
-    static void toggle(float x, float y, float w, float h, float knobW, String label, float size, boolean on, boolean hover) {
+    static void toggle(String key, float x, float y, float w, float h, float knobW, String label, float size, boolean on, boolean hover) {
         ComGL.drawRoundedRect(x, y, w, h, RADIUS, INPUT);
-        float knobX = on ? x + w - knobW : x;
-        int knob = on ? (hover ? ENABLED_HOVER : ComConstants.COLOR_ENABLED) : (hover ? DISABLED_HOVER : ComConstants.COLOR_DISABLED);
-        ComGL.drawRoundedRect(knobX, y, knobW, h, RADIUS, knob);
+        float side = Motion.follow(key, on ? 1.0f : 0.0f);
+        float knobX = x + (w - knobW) * side;
+        int off = hover ? DISABLED_HOVER : ComConstants.COLOR_DISABLED;
+        ComGL.drawRoundedRect(knobX, y, knobW, h, RADIUS, Motion.mix(off, hover ? ENABLED_HOVER : ComConstants.COLOR_ENABLED, side));
         ComFont.bold().drawCenteredString(label, knobX + knobW * 0.5f, y + (h - size) * 0.5f, size, 0xFFFFFFFF);
     }
 

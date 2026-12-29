@@ -83,6 +83,10 @@ Except as expressly allowed by this Agreement or by mandatory law that cannot be
 
 7.2 Com-Mod stores profiles, waypoints and configuration locally on your computer inside %APPDATA%\Com-Client\game (com-profiles.json and com-waypoints.json).
 
+7.3 Microsoft accounts. The main menu of Com-Mod contains an account manager that uses Microsoft OAuth2 device code login (you confirm the login in your browser). Com-Mod never asks for and never stores your Microsoft password. Account tokens are stored encrypted with Windows DPAPI in %APPDATA%\Com-Client\config\accounts.dat, the same file that the Com launcher uses, so only your Windows user can read them. They are only sent to Microsoft, Xbox Live and Minecraft services. You may only add accounts that you own or are allowed to use, and you are responsible for everything that happens with them.
+
+7.4 For the account manager, Com-Mod connects to login.live.com, login.microsoftonline.com, user.auth.xboxlive.com, xsts.auth.xboxlive.com and api.minecraftservices.com to sign in and to renew a session, and to sessionserver.mojang.com and textures.minecraft.net to show the head of an account, which is saved in %APPDATA%\Com-Client\avatars. These services can see your IP address. Their own privacy rules apply.
+
 
 8. UPDATES AND CHANGES
 
@@ -413,6 +417,12 @@ This license becomes null and void if any of the above conditions are not met.
 
 DISCLAIMER
 THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
+
+
+A.5 JNA (Java Native Access)
+
+Copyright (c) JNA Contributors (https://github.com/java-native-access/jna)
+Licensed under the GNU Lesser General Public License, Version 2.1 or later (https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html). Not bundled inside Com-Mod; loaded from the libraries folder of Com (part of Minecraft 1.8.9, downloaded from the Minecraft library server for 1.7.10 by the Com launcher).
 
 
 End of the Com-Mod End User License Agreement and Terms of Use.

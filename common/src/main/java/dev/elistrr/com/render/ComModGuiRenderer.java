@@ -9,12 +9,11 @@ import dev.elistrr.com.config.ProfileManager;
 import dev.elistrr.com.hud.HudElement;
 import dev.elistrr.com.module.ModuleCategory;
 import dev.elistrr.com.module.ModuleMeta;
+import dev.elistrr.com.module.ModuleOrder;
 import dev.elistrr.com.module.ModuleRegistry;
 import org.lwjgl.input.Mouse;
 
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 
 public final class ComModGuiRenderer {
@@ -24,6 +23,10 @@ public final class ComModGuiRenderer {
     private static final float DELETE_OFFSET = 11.0f;
     private static final float COMPACT_RADIUS = 2.5f;
     private static final long DELETE_CONFIRM_MS = 3000L;
+    private static final float DRAG_START = 3.0f;
+    private static final float EDGE_ZONE = 16.0f;
+    private static final float EDGE_SCROLL = 260.0f;
+    private static final long GLIDE_MS = 250L;
 
     private static ModuleCategory activeCategory = ModuleCategory.ALL;
     private static String searchText = "";
@@ -45,6 +48,16 @@ public final class ComModGuiRenderer {
     private static float lastListH = 0.0f;
     private static float lastThumbY = 0.0f;
     private static float lastThumbH = 0.0f;
+    private static String heldId = null;
+    private static boolean heldMoved = false;
+    private static boolean heldToggles = false;
+    private static int heldIndex = 0;
+    private static float heldPressX = 0.0f;
+    private static float heldPressY = 0.0f;
+    private static float heldOffsetX = 0.0f;
+    private static float heldOffsetY = 0.0f;
+    private static long lastDragMs = 0L;
+    private static long cardsGlideUntil = 0L;
 
     private ComModGuiRenderer() {
     }
@@ -57,6 +70,7 @@ public final class ComModGuiRenderer {
         renameSelectedAll = false;
         draggingScale = false;
         draggingScrollbar = false;
+        heldId = null;
         SCROLL.stop();
         ComSettingsRenderer.resetFocus();
         ComModuleSettingsRenderer.resetFocus();
@@ -89,15 +103,29 @@ public final class ComModGuiRenderer {
         int mx = Math.round(mouseX * vs.mxScale);
         int my = Math.round(mouseY * vs.myScale);
         Panel p = computePanel(vs.vw, vs.vh);
+        float away = Motion.enter("panel", 0, true);
+        float shown = Motion.shown(away);
         ComGL.beginOverlayF(scaledW, scaledH, displayW, displayH);
         try {
-            ComGL.drawRect(0.0f, 0.0f, scaledW, scaledH, settings.uiTransparency ? 0x3A0B0D11 : 0x660B0D11);
+            int shade = settings.uiTransparency ? 0x3A : 0x66;
+            ComGL.drawRect(0.0f, 0.0f, scaledW, scaledH, Math.round(shade * shown) << 24 | 0x0B0D11);
             ComHudEditorRenderer.renderBehindMenu(scaledW, scaledH, mouseX, mouseY, panelBounds(vs, p));
         } finally {
             ComGL.endOverlay();
         }
         ComGL.beginOverlayF(vs.vw, vs.vh, displayW, displayH);
+        float fade = ComGL.beginGroup(shown, 0.0f, away * 10.0f);
+        try {
+            drawPanel(p, vs, settings, view, displayW, displayH, mx, my);
+        } finally {
+            ComGL.endGroup(fade);
+        }
+        ComColorPicker.render(vs.vw, vs.vh, mx, my);
+        ComCursor.end();
+        ComGL.endOverlay();
+    }
 
+    private static void drawPanel(Panel p, VirtualSpace vs, ComSettings settings, ComGuiState.View view, int displayW, int displayH, int mx, int my) {
         int panelBg = settings.uiTransparency ? 0xE820242A : 0xFF20242A;
         int headerBg = settings.uiTransparency ? 0xF02E333C : 0xFF2E333C;
         ComGL.drawRoundedRectCorners(p.x, p.y, p.w, HEADER_H, 6.0f, 6.0f, 0.0f, 0.0f, headerBg);
@@ -105,6 +133,10 @@ public final class ComModGuiRenderer {
 
         ComGL.drawLogo(p.x + 15.0f, p.y + HEADER_H * 0.5f, 11.0f, 0xFFFFFFFF);
         ComFont.bold().drawString("COM CLIENT", p.x + 26.0f, p.y + (HEADER_H - 10.0f) * 0.5f, 10.0f, 0xFFFFFFFF);
+        float activeX = view == ComGuiState.View.SETTINGS ? p.tabSettingsX : (view == ComGuiState.View.WAYPOINTS ? p.tabWaypointsX : p.tabModsX);
+        float activeW = view == ComGuiState.View.WAYPOINTS ? p.tabWaypointsW : p.tabW;
+        float markX = p.x + Motion.follow("header tab x", activeX - p.x);
+        ComGL.drawRoundedRect(markX, p.tabY, Motion.follow("header tab w", activeW), p.tabH, 3.0f, 0xFF474E59);
         drawHeaderTab(p.tabModsX, p.tabY, p.tabW, p.tabH, "MODS", view == ComGuiState.View.MODS || view == ComGuiState.View.MODULE_SETTINGS, mx, my);
         drawHeaderTab(p.tabSettingsX, p.tabY, p.tabW, p.tabH, "SETTINGS", view == ComGuiState.View.SETTINGS, mx, my);
         drawHeaderTab(p.tabWaypointsX, p.tabY, p.tabWaypointsW, p.tabH, "WAYPOINTS", view == ComGuiState.View.WAYPOINTS, mx, my);
@@ -115,6 +147,23 @@ public final class ComModGuiRenderer {
 
         drawSidebar(p, mx, my);
 
+        float away = Motion.enter("page", pageNumber(view), false);
+        float fade = ComGL.beginGroup(Motion.shown(away), away * ComUi.PAGE_SLIDE, 0.0f);
+        try {
+            drawPage(p, vs, view, displayW, displayH, mx, my);
+        } finally {
+            ComGL.endGroup(fade);
+        }
+    }
+
+    private static int pageNumber(ComGuiState.View view) {
+        if (view == ComGuiState.View.WAYPOINTS) {
+            return ComWaypointsRenderer.isModalOpen() ? 4 : 3;
+        }
+        return view == ComGuiState.View.MODS ? 0 : (view == ComGuiState.View.MODULE_SETTINGS ? 1 : 2);
+    }
+
+    private static void drawPage(Panel p, VirtualSpace vs, ComGuiState.View view, int displayW, int displayH, int mx, int my) {
         if (view == ComGuiState.View.MODS) {
             drawModsTab(p, vs.vw, vs.vh, displayW, displayH, mx, my);
         } else if (view == ComGuiState.View.MODULE_SETTINGS) {
@@ -124,10 +173,6 @@ public final class ComModGuiRenderer {
         } else if (view == ComGuiState.View.WAYPOINTS) {
             ComWaypointsRenderer.render(p.contentX, p.contentY, p.contentW, p.contentH, vs.vw, vs.vh, displayW, displayH, mx, my);
         }
-
-        ComColorPicker.render(vs.vw, vs.vh, mx, my);
-        ComCursor.end();
-        ComGL.endOverlay();
     }
 
     private static float[] panelBounds(VirtualSpace vs, Panel p) {
@@ -148,8 +193,8 @@ public final class ComModGuiRenderer {
 
     private static void drawHeaderTab(float x, float y, float w, float h, String label, boolean active, int mx, int my) {
         boolean hover = hit(mx, my, x, y, w, h);
-        if (active || hover) {
-            ComGL.drawRoundedRect(x, y, w, h, 3.0f, active ? 0xFF474E59 : 0x803E4550);
+        if (hover && !active) {
+            ComGL.drawRoundedRect(x, y, w, h, 3.0f, 0x803E4550);
         }
         ComFont.semibold().drawCenteredString(label, x + w * 0.5f, y + (h - 7.5f) * 0.5f, 7.5f, active || hover ? 0xFFFFFFFF : 0xFFB8C0CE);
     }
@@ -162,13 +207,17 @@ public final class ComModGuiRenderer {
         ProfileData active = pm.getActiveProfile();
         float py = p.y + HEADER_H + 6.0f;
         int maxShown = Math.max(1, (int) ((p.btnExportY - 16.0f - py) / 19.0f));
+        int activeRow = list.indexOf(active);
+        if (activeRow < maxShown) {
+            float markY = py + Motion.follow("profile", activeRow * 19.0f);
+            ComGL.drawRoundedRect(p.x + 5.0f, markY, SIDEBAR_W - 10.0f, 16.0f, 2.5f, 0xB0353B46);
+        }
         for (int i = 0; i < list.size() && i < maxShown; i++) {
             ProfileData prof = list.get(i);
             boolean isActive = prof == active;
             boolean hover = hit(mx, my, p.x + 5.0f, py, SIDEBAR_W - 10.0f, 16.0f);
-            int bg = isActive ? 0xB0353B46 : (hover ? 0x602E333C : 0x00000000);
-            if (bg != 0) {
-                ComGL.drawRoundedRect(p.x + 5.0f, py, SIDEBAR_W - 10.0f, 16.0f, 2.5f, bg);
+            if (hover && !isActive) {
+                ComGL.drawRoundedRect(p.x + 5.0f, py, SIDEBAR_W - 10.0f, 16.0f, 2.5f, 0x602E333C);
             }
             float textW = list.size() > 1 && (hover || isActive) ? SIDEBAR_W - 38.0f : SIDEBAR_W - 28.0f;
             if (renamingProfileIdx == i) {
@@ -225,12 +274,13 @@ public final class ComModGuiRenderer {
         float px = p.contentX;
         float py = p.contentY;
         ModuleCategory[] cats = ModuleCategory.values();
-        float cx = px;
-        for (ModuleCategory cat : cats) {
-            float cw = Math.max(28.0f, ComFont.medium().getWidth(cat.getLabel(), 7.2f) + 12.0f);
-            ComUi.pill(cx, py, cw, 14.0f, cat.getLabel(), 7.2f, activeCategory == cat, hit(mx, my, cx, py, cw, 14.0f));
-            cx += cw + 4.0f;
+        String[] labels = new String[cats.length];
+        float[] widths = new float[cats.length];
+        for (int i = 0; i < cats.length; i++) {
+            labels[i] = cats[i].getLabel();
+            widths[i] = Math.max(28.0f, ComFont.medium().getWidth(labels[i], 7.2f) + 12.0f);
         }
+        float cx = ComUi.pills("categories", px, py, 14.0f, 4.0f, widths, labels, 7.2f, activeCategory.ordinal(), mx, my);
 
         boolean compact = ComRuntime.getProfiles().getActiveProfile().compactView;
         float dotsX = cx + 2.0f;
@@ -265,20 +315,31 @@ public final class ComModGuiRenderer {
             ComFont.regular().drawCenteredString("No modules match your search.", px + p.contentW * 0.5f, listY + listH * 0.4f, 7.6f, 0xFF9CA6B8);
         }
 
-        for (int i = 0; i < filtered.size(); i++) {
-            ModuleMeta meta = filtered.get(i);
-            int col = i % cols;
-            int row = i / cols;
-            float x = px + col * (cardW + gap);
-            float y = listY + row * (cardH + gap) - scrollY;
-            if (y + cardH < listY || y > listY + listH) {
-                continue;
+        ModuleMeta held = dragHeldCard(filtered, cols, cardW, cardH, gap, px, listY, listH, mx, my);
+        int cardMx = held == null ? mx : -1;
+        long now = System.currentTimeMillis();
+        boolean glide = held != null || now < cardsGlideUntil;
+        float away = Motion.enter("mods list", activeCategory.ordinal() + (compact ? 0.5f : 0.0f), false);
+        float fade = ComGL.beginGroup(Motion.shown(away), away * ComUi.PAGE_SLIDE, 0.0f);
+        try {
+            for (int i = 0; i < filtered.size(); i++) {
+                ModuleMeta meta = filtered.get(i);
+                if (meta == held) {
+                    continue;
+                }
+                float x = px + Motion.follow("card x " + meta.getId(), i % cols * (cardW + gap), glide);
+                float y = listY + Motion.follow("card y " + meta.getId(), i / cols * (cardH + gap), glide) - scrollY;
+                drawCard(meta, compact, x, y, cardW, cardH, cardMx, my, listY, listH);
             }
-            if (compact) {
-                drawCompactCard(meta, x, y, cardW, cardH, mx, my, listY, listY + listH);
-            } else {
-                drawGridCard(meta, x, y, cardW, cardH, mx, my, listY, listY + listH);
+            if (held != null) {
+                float x = mx - heldOffsetX;
+                float y = my - heldOffsetY;
+                Motion.follow("card x " + heldId, x - px, false);
+                Motion.follow("card y " + heldId, y - listY + scrollY, false);
+                drawCard(held, compact, x, y, cardW, cardH, mx, my, listY, listH);
             }
+        } finally {
+            ComGL.endGroup(fade);
         }
 
         ComGL.disableScissor();
@@ -303,6 +364,87 @@ public final class ComModGuiRenderer {
             draggingScrollbar = false;
             lastListH = 0.0f;
         }
+    }
+
+    private static void drawCard(ModuleMeta meta, boolean compact, float x, float y, float w, float h, int mx, int my, float listY, float listH) {
+        if (y + h < listY || y > listY + listH) {
+            return;
+        }
+        if (compact) {
+            drawCompactCard(meta, x, y, w, h, mx, my, listY, listY + listH);
+        } else {
+            drawGridCard(meta, x, y, w, h, mx, my, listY, listY + listH);
+        }
+    }
+
+    private static void holdCard(ModuleMeta meta, float x, float y, int mx, int my, boolean toggles) {
+        heldId = meta.getId();
+        heldMoved = false;
+        heldToggles = toggles;
+        heldPressX = mx;
+        heldPressY = my;
+        heldOffsetX = mx - x;
+        heldOffsetY = my - y;
+        lastDragMs = System.currentTimeMillis();
+    }
+
+    private static ModuleMeta dragHeldCard(List<ModuleMeta> shown, int cols, float cardW, float cardH, float gap, float px, float listY, float listH, int mx, int my) {
+        ModuleMeta held = heldId == null ? null : ModuleRegistry.findById(heldId);
+        if (held == null || !shown.contains(held)) {
+            heldId = null;
+            return null;
+        }
+        if (!heldMoved && Math.abs(mx - heldPressX) < DRAG_START && Math.abs(my - heldPressY) < DRAG_START) {
+            return null;
+        }
+        heldMoved = true;
+        long now = System.currentTimeMillis();
+        float step = Math.min(50L, now - lastDragMs) * 0.001f * EDGE_SCROLL;
+        lastDragMs = now;
+        if (my < listY + EDGE_ZONE) {
+            scrollY = clamp(scrollY - step, 0.0f, maxScrollY);
+        } else if (my > listY + listH - EDGE_ZONE) {
+            scrollY = clamp(scrollY + step, 0.0f, maxScrollY);
+        }
+        float centerX = mx - heldOffsetX + cardW * 0.5f - px;
+        float centerY = my - heldOffsetY + cardH * 0.5f - listY + scrollY;
+        int col = (int) clamp((centerX + gap * 0.5f) / (cardW + gap), 0.0f, cols - 1.0f);
+        int row = (int) Math.max(0.0f, (centerY + gap * 0.5f) / (cardH + gap));
+        heldIndex = Math.min(shown.size() - 1, row * cols + col);
+        shown.remove(held);
+        shown.add(heldIndex, held);
+        ComCursor.hover(true);
+        return held;
+    }
+
+    private static void releaseCard() {
+        String id = heldId;
+        heldId = null;
+        if (id == null) {
+            return;
+        }
+        if (!heldMoved) {
+            if (heldToggles) {
+                ComRuntime.setModuleEnabled(id, !ComRuntime.isModuleEnabled(id));
+            }
+            return;
+        }
+        cardsGlideUntil = System.currentTimeMillis() + GLIDE_MS;
+        List<ModuleMeta> shown = getFilteredModules();
+        ModuleMeta held = ModuleRegistry.findById(id);
+        int before = shown.indexOf(held);
+        if (before < 0 || before == heldIndex) {
+            return;
+        }
+        shown.remove(held);
+        String previous = heldIndex > 0 ? shown.get(heldIndex - 1).getId() : null;
+        String next = heldIndex < shown.size() ? shown.get(heldIndex).getId() : null;
+        ModuleOrder.move(id, previous, next);
+    }
+
+    private static void toggleFavorite(ModuleMeta meta) {
+        cardsGlideUntil = System.currentTimeMillis() + GLIDE_MS;
+        ComRuntime.toggleFavorite(meta.getId());
     }
 
     private static void drawGridCard(ModuleMeta meta, float x, float y, float w, float h, int mx, int my, float clipTop, float clipBot) {
@@ -589,19 +731,19 @@ public final class ComModGuiRenderer {
             }
             if (compact) {
                 if (hit(mx, my, x, y, cardH, cardH)) {
-                    ComRuntime.toggleFavorite(meta.getId());
-                } else if (isBuiltIn(meta)) {
-                    return true;
-                } else if (hit(mx, my, x + cardW - 13.0f, y + 2.0f, 12.0f, cardH - 4.0f)) {
+                    toggleFavorite(meta);
+                } else if (!isBuiltIn(meta) && hit(mx, my, x + cardW - 13.0f, y + 2.0f, 12.0f, cardH - 4.0f)) {
                     ComGuiState.openModuleSettings(meta.getId());
                 } else {
-                    ComRuntime.setModuleEnabled(meta.getId(), !ComRuntime.isModuleEnabled(meta.getId()));
+                    holdCard(meta, x, y, mx, my, !isBuiltIn(meta));
                 }
             } else {
                 float optY = y + cardH - 28.0f;
                 float togY = y + cardH - 14.0f;
                 if (hit(mx, my, x + 2.0f, y + 2.0f, 12.0f, 12.0f)) {
-                    ComRuntime.toggleFavorite(meta.getId());
+                    toggleFavorite(meta);
+                } else if (my < optY) {
+                    holdCard(meta, x, y, mx, my, false);
                 } else if (isBuiltIn(meta)) {
                     return true;
                 } else if (hit(mx, my, x, optY, cardW, 14.0f)) {
@@ -647,6 +789,7 @@ public final class ComModGuiRenderer {
     public static void mouseReleased() {
         draggingScale = false;
         draggingScrollbar = false;
+        releaseCard();
         ComSettingsRenderer.mouseReleased();
         ComModuleSettingsRenderer.mouseReleased();
         ComColorPicker.mouseReleased();
@@ -756,7 +899,7 @@ public final class ComModGuiRenderer {
         String q = searchText.trim().toLowerCase();
         List<ModuleMeta> out = new ArrayList<ModuleMeta>();
         boolean byOptions = ComRuntime.getProfiles().getActiveProfile().settings.searchModsByOptions;
-        for (ModuleMeta meta : ModuleRegistry.getAll()) {
+        for (ModuleMeta meta : ModuleOrder.all()) {
             if (activeCategory != ModuleCategory.ALL && meta.getCategory() != activeCategory) {
                 continue;
             }
@@ -766,17 +909,6 @@ public final class ComModGuiRenderer {
             }
             out.add(meta);
         }
-        Collections.sort(out, new Comparator<ModuleMeta>() {
-            @Override
-            public int compare(ModuleMeta a, ModuleMeta b) {
-                boolean fa = ComRuntime.isFavorite(a.getId());
-                boolean fb = ComRuntime.isFavorite(b.getId());
-                if (fa != fb) {
-                    return fa ? -1 : 1;
-                }
-                return 0;
-            }
-        });
         return out;
     }
 

@@ -9,6 +9,7 @@ public class ProfileData {
     public String name = "Default";
     public boolean compactView = false;
     public List<String> favorites = new ArrayList<String>();
+    public List<String> moduleOrder = new ArrayList<String>();
     public Map<String, Boolean> moduleEnabled = new LinkedHashMap<String, Boolean>();
     public Map<String, HudPos> hudPositions = new LinkedHashMap<String, HudPos>();
     public ComSettings settings = new ComSettings();

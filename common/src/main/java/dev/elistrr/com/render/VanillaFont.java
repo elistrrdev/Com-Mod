@@ -1,13 +1,20 @@
 package dev.elistrr.com.render;
 
 import dev.elistrr.com.ComDebug;
+import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
 
 import java.awt.image.BufferedImage;
+import java.nio.ByteBuffer;
 
 public final class VanillaFont {
     private static boolean loaded = false;
+    private static final int CELL = 10;
+    private static final float ROUND_UP = 0.4f;
     private static int textureId = -1;
+    private static int smallTexture = -1;
+    private static BufferedImage source = null;
     private static final int[] CHAR_WIDTH = new int[256];
 
     private VanillaFont() {
@@ -27,6 +34,7 @@ public final class VanillaFont {
             ComDebug.log("VanillaFont fallback: ascii.png not found");
             return;
         }
+        source = img;
         computeCharWidths(img);
         textureId = ComGL.uploadRgbaImage(img, false);
         ComDebug.log("VanillaFont loaded from client jar texId=" + textureId + " size=" + img.getWidth() + "x" + img.getHeight());
@@ -68,6 +76,19 @@ public final class VanillaFont {
         }
     }
 
+    public static float fit(float scale) {
+        return ComGL.isOverlayActive() ? fit(scale, ComGL.getPixelScale()) : scale;
+    }
+
+    public static float fit(float scale, float pixelScale) {
+        float whole = (float) Math.floor(scale * pixelScale + ROUND_UP);
+        return whole < 1.0f ? scale : whole / pixelScale;
+    }
+
+    public static float centered(float scale) {
+        return (scale - fit(scale)) * 4.0f;
+    }
+
     public static float getWidth(String text, float scale) {
         if (text == null || text.isEmpty()) {
             return 0.0f;
@@ -82,11 +103,11 @@ public final class VanillaFont {
                 total += 6;
             }
         }
-        return total * scale;
+        return total * fit(scale);
     }
 
     public static float getLineHeight(float scale) {
-        return 8.0f * scale;
+        return 8.0f * fit(scale);
     }
 
     public static void drawString(String text, float x, float y, float scale, int argb, boolean shadow) {
@@ -96,6 +117,16 @@ public final class VanillaFont {
         ensureLoaded();
         if (textureId <= 0) {
             return;
+        }
+        if (ComGL.isOverlayActive()) {
+            float ps = ComGL.getPixelScale();
+            if (scale * ps + ROUND_UP < 1.0f) {
+                drawSmall(text, x, y, scale, argb, shadow);
+                return;
+            }
+            scale = fit(scale, ps);
+            x = Math.round(x * ps) / ps;
+            y = Math.round(y * ps) / ps;
         }
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, textureId);
@@ -111,6 +142,83 @@ public final class VanillaFont {
         }
         drawPass(text, x, y, scale, argb);
         GL11.glDisable(GL11.GL_TEXTURE_2D);
+    }
+
+    private static void drawSmall(String text, float x, float y, float scale, int argb, boolean shadow) {
+        float ps = ComGL.getPixelScale();
+        float px = scale * ps;
+        if (smallTexture <= 0) {
+            smallTexture = bake();
+        }
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, smallTexture);
+        GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_MODE, GL11.GL_MODULATE);
+        int startX = Math.round(x * ps);
+        int startY = Math.round(y * ps);
+        if (shadow) {
+            drawSmallPass(text, startX + px, startY + px, px, ps, (argb & 0xFF000000) | ((argb & 0x00FCFCFC) >> 2));
+        }
+        drawSmallPass(text, startX, startY, px, ps, argb);
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+    }
+
+    private static void drawSmallPass(String text, float x, float y, float px, float ps, int argb) {
+        ComGL.color(argb);
+        float size = CELL * px / ps;
+        float top = (y - px) / ps;
+        float pen = x - px;
+        float step = 1.0f / 16.0f;
+        GL11.glBegin(GL11.GL_QUADS);
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            int idx = c < 256 ? c : '?';
+            if (idx != 32) {
+                float u = (idx % 16) * step;
+                float v = (idx / 16) * step;
+                float left = pen / ps;
+                GL11.glTexCoord2f(u, v);
+                GL11.glVertex2f(left, top);
+                GL11.glTexCoord2f(u, v + step);
+                GL11.glVertex2f(left, top + size);
+                GL11.glTexCoord2f(u + step, v + step);
+                GL11.glVertex2f(left + size, top + size);
+                GL11.glTexCoord2f(u + step, v);
+                GL11.glVertex2f(left + size, top);
+            }
+            pen += CHAR_WIDTH[idx] * px;
+        }
+        GL11.glEnd();
+    }
+
+    private static int bake() {
+        int size = 16 * CELL;
+        int cellW = source.getWidth() / 16;
+        int cellH = source.getHeight() / 16;
+        ByteBuffer alpha = BufferUtils.createByteBuffer(size * size);
+        for (int y = 0; y < size; y++) {
+            int fy = y % CELL - 1;
+            for (int x = 0; x < size; x++) {
+                int fx = x % CELL - 1;
+                boolean inside = fx >= 0 && fx < 8 && fy >= 0 && fy < 8;
+                int argb = inside ? source.getRGB((x / CELL) * cellW + fx * cellW / 8, (y / CELL) * cellH + fy * cellH / 8) : 0;
+                alpha.put((byte) (argb >>> 24));
+            }
+        }
+        alpha.flip();
+        int texture = GL11.glGenTextures();
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+        GL11.glPushClientAttrib(GL11.GL_CLIENT_PIXEL_STORE_BIT);
+        GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
+        GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, 0);
+        GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0);
+        GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
+        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_ALPHA, size, size, 0, GL11.GL_ALPHA, GL11.GL_UNSIGNED_BYTE, alpha);
+        GL11.glPopClientAttrib();
+        return texture;
     }
 
     private static void drawPass(String text, float x, float y, float scale, int argb) {

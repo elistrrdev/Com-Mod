@@ -91,6 +91,7 @@ public final class ComRuntime {
             PROFILES.getActiveProfile().favorites.add(id);
             ComDebug.log("favorite added: " + id);
         }
+        dev.elistrr.com.module.ModuleOrder.favoriteChanged(id);
         PROFILES.saveDefaultStore();
     }
 

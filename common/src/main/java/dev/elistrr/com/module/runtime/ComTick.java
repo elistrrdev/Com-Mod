@@ -2,6 +2,7 @@ package dev.elistrr.com.module.runtime;
 
 import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.config.ProfileManager;
+import dev.elistrr.com.render.ComPauseMenuRenderer;
 
 public final class ComTick {
     private static final Mc.M LOAD_RENDERERS = Mc.m("bfr.a", "bma.a");
@@ -18,6 +19,9 @@ public final class ComTick {
         Reminders.tick(mc, inWorld);
         if (guiOpen) {
             RawMouse.resetPending();
+        }
+        if (playing) {
+            ComPauseMenuRenderer.playing();
         }
         if (guiWasOpen && playing) {
             KeyHandling.resyncHeldKeys();

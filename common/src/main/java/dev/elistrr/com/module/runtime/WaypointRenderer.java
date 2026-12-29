@@ -2,26 +2,48 @@ package dev.elistrr.com.module.runtime;
 
 import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.config.ModuleConfigs;
+import dev.elistrr.com.render.ClientAssets;
 import dev.elistrr.com.render.ComGL;
 import dev.elistrr.com.render.VanillaFont;
+import org.lwjgl.opengl.ContextCapabilities;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL32;
+import org.lwjgl.opengl.GLContext;
 
 import java.util.List;
 
 public final class WaypointRenderer {
+    private static final double BEAM_GONE = 6.0;
+    private static final double BEAM_FULL = 24.0;
+    private static final double LABEL_GONE = 4.0;
+    private static final double LABEL_FULL = 14.0;
+    private static final double BLOCK_FULL = 130.0;
+    private static final double BLOCK_GONE = 160.0;
+    private static final double FADE_MS = 130.0;
+    private static final String BEAM_TEXTURE = "assets/minecraft/textures/entity/beacon_beam.png";
+    private static final double[][] CORNERS = {{-1, -1}, {-1, 1}, {1, 1}, {1, -1}, {-1, -1}};
+    private static final long START = System.nanoTime();
+    private static long lastFrame = 0L;
+    private static Boolean depthClamp = null;
+
     private WaypointRenderer() {
     }
 
-    public static double beamFade(double dist) {
-        if (dist >= 30.0) return 1.0;
-        if (dist <= 18.0) return 0.0;
-        return (dist - 18.0) / 12.0;
+    public static float ramp(double value, double from, double to) {
+        double t = Math.max(0.0, Math.min(1.0, (value - from) / (to - from)));
+        return (float) (t * t * t * (t * (t * 6.0 - 15.0) + 10.0));
     }
 
-    public static double labelFade(double dist) {
-        if (dist >= 15.0) return 1.0;
-        if (dist <= 6.0) return 0.0;
-        return (dist - 6.0) / 9.0;
+    private static float approach(float shown, float target, float step) {
+        float next = shown + (target - shown) * step;
+        return Math.abs(target - next) < 0.004f ? target : next;
+    }
+
+    private static float nextStep() {
+        long now = System.nanoTime();
+        double ms = Math.max(0.0, Math.min(100.0, (now - lastFrame) / 1000000.0));
+        lastFrame = now;
+        return (float) (1.0 - Math.exp(-ms / FADE_MS));
     }
 
     public static void renderWorld(double viewerX, double viewerY, double viewerZ, float viewerYaw, float viewerPitch, int thirdPersonView) {
@@ -38,6 +60,7 @@ public final class WaypointRenderer {
         double lookX = -Math.sin(lookRadYaw) * Math.cos(lookRadPitch);
         double lookY = -Math.sin(lookRadPitch);
         double lookZ = Math.cos(lookRadYaw) * Math.cos(lookRadPitch);
+        float step = nextStep();
 
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushMatrix();
@@ -60,29 +83,25 @@ public final class WaypointRenderer {
                 double wz = wp.z + 0.5 - viewerZ;
                 double dist = Math.sqrt(wx * wx + wy * wy + wz * wz);
 
-                if (cfg.beams && wp.showBeam) {
-                    float bf = (float) beamFade(dist);
-                    if (bf > 0.02f) {
-                        drawBeam(wx, wy, wz, r, g, b, dist, bf);
-                    }
+                double flat = Math.sqrt(wx * wx + wz * wz);
+
+                wp.beamShown = approach(wp.beamShown, cfg.beams && wp.showBeam ? ramp(flat, BEAM_GONE, BEAM_FULL) : 0.0f, step);
+                if (wp.beamShown > 0.0f) {
+                    drawBeam(wx, wy, wz, Math.max(0.001, flat), r, g, b, wp.beamShown);
                 }
 
-                if (cfg.highlightBlock && wp.highlightBlock && dist < 160.0) {
-                    drawBlockHighlight(wp.x - viewerX, wp.y - viewerY, wp.z - viewerZ, r, g, b, cfg.blockHighlightLineWidth);
+                wp.blockShown = approach(wp.blockShown, cfg.highlightBlock && wp.highlightBlock ? 1.0f - ramp(dist, BLOCK_FULL, BLOCK_GONE) : 0.0f, step);
+                if (wp.blockShown > 0.0f) {
+                    drawBlockHighlight(wp.x - viewerX, wp.y - viewerY, wp.z - viewerZ, r, g, b, cfg.blockHighlightLineWidth, wp.blockShown);
                 }
 
-                if (!wp.showText) {
-                    continue;
+                boolean label = wp.showText;
+                if (label && cfg.onlyShowWhenLookingNear && dist > 1.0) {
+                    label = (wx * lookX + (wy + 1.0) * lookY + wz * lookZ) / dist >= 0.94;
                 }
-                if (cfg.onlyShowWhenLookingNear && dist > 1.0) {
-                    double dot = (wx * lookX + (wy + 1.0) * lookY + wz * lookZ) / Math.max(0.001, dist);
-                    if (dot < 0.94) {
-                        continue;
-                    }
-                }
-                float lf = (float) labelFade(dist);
-                if (lf > 0.03f) {
-                    drawLabel(wp, wx, wy + 1.5, wz, dist, viewerYaw, viewerPitch, thirdPersonView, cfg, rgb, lf);
+                wp.labelShown = approach(wp.labelShown, label ? ramp(dist, LABEL_GONE, LABEL_FULL) : 0.0f, step);
+                if (wp.labelShown > 0.0f) {
+                    drawLabel(wp, wx, wy + 1.5, wz, dist, viewerYaw, viewerPitch, thirdPersonView, cfg, rgb, wp.labelShown);
                 }
             }
         } finally {
@@ -92,63 +111,73 @@ public final class WaypointRenderer {
         }
     }
 
-    private static void drawBeam(double dx, double baseY, double dz, float r, float g, float b, double dist, float fade) {
-        double renderDist = Math.max(0.001, dist);
-        double maxD = 128.0;
-        double bx = dx;
-        double bz = dz;
-        if (renderDist > maxD) {
-            double s = maxD / renderDist;
-            bx *= s;
-            bz *= s;
-        }
-        double half = Math.max(0.08, Math.min(0.45, Math.min(renderDist, maxD) * 0.0045));
-        float alpha = 0.28f * fade;
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
+    private static void drawBeam(double x, double baseY, double z, double flat, float r, float g, float b, float fade) {
+        double ticks = (System.nanoTime() - START) / 50000000.0;
+        double wide = Math.max(1.0, flat / 100.0);
+        double height = Math.max(256.0, flat * 2.0);
+        double scroll = -(ticks * 0.2 % 1.0);
+        int texture = ClientAssets.texture(BEAM_TEXTURE);
+        boolean clamp = canClampDepth();
+        GL11.glDisable(GL11.GL_ALPHA_TEST);
         GL11.glEnable(GL11.GL_DEPTH_TEST);
+        GL11.glDepthFunc(GL11.GL_LEQUAL);
         GL11.glDepthMask(false);
-        GL11.glColor4f(r, g, b, alpha);
-        double y0 = baseY;
-        double y1 = baseY + 256.0;
-        GL11.glBegin(GL11.GL_QUADS);
-        GL11.glVertex3d(bx - half, y0, bz - half);
-        GL11.glVertex3d(bx + half, y0, bz - half);
-        GL11.glVertex3d(bx + half, y1, bz - half);
-        GL11.glVertex3d(bx - half, y1, bz - half);
-
-        GL11.glVertex3d(bx + half, y0, bz + half);
-        GL11.glVertex3d(bx - half, y0, bz + half);
-        GL11.glVertex3d(bx - half, y1, bz + half);
-        GL11.glVertex3d(bx + half, y1, bz + half);
-
-        GL11.glVertex3d(bx - half, y0, bz + half);
-        GL11.glVertex3d(bx - half, y0, bz - half);
-        GL11.glVertex3d(bx - half, y1, bz - half);
-        GL11.glVertex3d(bx - half, y1, bz + half);
-
-        GL11.glVertex3d(bx + half, y0, bz - half);
-        GL11.glVertex3d(bx + half, y0, bz + half);
-        GL11.glVertex3d(bx + half, y1, bz + half);
-        GL11.glVertex3d(bx + half, y1, bz - half);
-        GL11.glEnd();
-
-        double inner = half * 0.45;
-        GL11.glColor4f(1.0f, 1.0f, 1.0f, 0.22f * fade);
-        GL11.glBegin(GL11.GL_QUADS);
-        GL11.glVertex3d(bx - inner, y0, bz - inner);
-        GL11.glVertex3d(bx + inner, y0, bz - inner);
-        GL11.glVertex3d(bx + inner, y1, bz - inner);
-        GL11.glVertex3d(bx - inner, y1, bz - inner);
-
-        GL11.glVertex3d(bx + inner, y0, bz + inner);
-        GL11.glVertex3d(bx - inner, y0, bz + inner);
-        GL11.glVertex3d(bx - inner, y1, bz + inner);
-        GL11.glVertex3d(bx + inner, y1, bz + inner);
-        GL11.glEnd();
+        GL11.glEnable(GL11.GL_CULL_FACE);
+        GL11.glCullFace(GL11.GL_BACK);
+        if (texture > 0) {
+            GL11.glEnable(GL11.GL_TEXTURE_2D);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_REPEAT);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL11.GL_REPEAT);
+        } else {
+            GL11.glDisable(GL11.GL_TEXTURE_2D);
+        }
+        if (clamp) {
+            GL11.glEnable(GL32.GL_DEPTH_CLAMP);
+        }
+        GL11.glPushMatrix();
+        GL11.glTranslated(x, baseY, z);
+        GL11.glPushMatrix();
+        GL11.glRotated(ticks * 2.15 % 360.0, 0.0, 1.0, 0.0);
+        GL11.glColor4f(r, g, b, fade);
+        drawColumn(0.14 * wide, height, scroll, height * 2.5 / wide);
+        GL11.glPopMatrix();
+        GL11.glColor4f(r, g, b, 0.22f * fade);
+        drawColumn(0.3 * wide, height, scroll, height / wide);
+        GL11.glPopMatrix();
+        if (clamp) {
+            GL11.glDisable(GL32.GL_DEPTH_CLAMP);
+        }
+        GL11.glDisable(GL11.GL_CULL_FACE);
         GL11.glDepthMask(true);
     }
 
-    private static void drawBlockHighlight(double x, double y, double z, float r, float g, float b, float lineW) {
+    private static void drawColumn(double half, double height, double scroll, double repeats) {
+        GL11.glBegin(GL11.GL_QUADS);
+        for (int i = 0; i + 1 < CORNERS.length; i++) {
+            double[] from = CORNERS[i];
+            double[] to = CORNERS[i + 1];
+            GL11.glTexCoord2d(0.0, scroll);
+            GL11.glVertex3d(from[0] * half, 0.0, from[1] * half);
+            GL11.glTexCoord2d(1.0, scroll);
+            GL11.glVertex3d(to[0] * half, 0.0, to[1] * half);
+            GL11.glTexCoord2d(1.0, scroll + repeats);
+            GL11.glVertex3d(to[0] * half, height, to[1] * half);
+            GL11.glTexCoord2d(0.0, scroll + repeats);
+            GL11.glVertex3d(from[0] * half, height, from[1] * half);
+        }
+        GL11.glEnd();
+    }
+
+    private static boolean canClampDepth() {
+        if (depthClamp == null) {
+            ContextCapabilities caps = GLContext.getCapabilities();
+            depthClamp = Boolean.valueOf(caps.OpenGL32 || caps.GL_ARB_depth_clamp);
+        }
+        return depthClamp.booleanValue();
+    }
+
+    private static void drawBlockHighlight(double x, double y, double z, float r, float g, float b, float lineW, float fade) {
         double pad = 0.004;
         double x0 = x - pad;
         double y0 = y - pad;
@@ -161,7 +190,7 @@ public final class WaypointRenderer {
         GL11.glEnable(GL11.GL_DEPTH_TEST);
         GL11.glDepthMask(false);
 
-        GL11.glColor4f(r, g, b, 0.16f);
+        GL11.glColor4f(r, g, b, 0.16f * fade);
         GL11.glBegin(GL11.GL_QUADS);
         GL11.glVertex3d(x0, y0, z0); GL11.glVertex3d(x1, y0, z0); GL11.glVertex3d(x1, y0, z1); GL11.glVertex3d(x0, y0, z1);
         GL11.glVertex3d(x0, y1, z0); GL11.glVertex3d(x0, y1, z1); GL11.glVertex3d(x1, y1, z1); GL11.glVertex3d(x1, y1, z0);
@@ -172,7 +201,7 @@ public final class WaypointRenderer {
         GL11.glEnd();
 
         GL11.glLineWidth(Math.max(1.0f, Math.min(8.0f, lineW * 0.6f)));
-        GL11.glColor4f(r, g, b, 0.9f);
+        GL11.glColor4f(r, g, b, 0.9f * fade);
         GL11.glBegin(GL11.GL_LINES);
         GL11.glVertex3d(x0, y0, z0); GL11.glVertex3d(x1, y0, z0);
         GL11.glVertex3d(x1, y0, z0); GL11.glVertex3d(x1, y0, z1);

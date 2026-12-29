@@ -81,6 +81,9 @@ public class ProfileManager {
         if (p.favorites == null) {
             p.favorites = new ArrayList<String>();
         }
+        if (p.moduleOrder == null) {
+            p.moduleOrder = new ArrayList<String>();
+        }
         if (p.moduleEnabled == null) {
             p.moduleEnabled = new LinkedHashMap<String, Boolean>();
         }
@@ -179,23 +182,7 @@ public class ProfileManager {
             if (loaded.name == null || loaded.name.trim().isEmpty()) {
                 loaded.name = "Imported Profile";
             }
-            if (loaded.favorites == null) {
-                loaded.favorites = new ArrayList<String>();
-            }
-            if (loaded.moduleEnabled == null) {
-                loaded.moduleEnabled = new LinkedHashMap<String, Boolean>();
-            }
-            if (loaded.settings == null) {
-                loaded.settings = new ComSettings();
-            }
-            if (loaded.moduleConfigs == null) {
-                loaded.moduleConfigs = new ModuleConfigs();
-            } else {
-                loaded.moduleConfigs.normalize();
-            }
-            if (loaded.hudPositions == null) {
-                loaded.hudPositions = new LinkedHashMap<String, ProfileData.HudPos>();
-            }
+            normalizeProfile(loaded);
             synchronized (this) {
                 profiles.add(loaded);
                 activeIndex = profiles.size() - 1;

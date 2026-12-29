@@ -75,6 +75,10 @@ public final class ComCursor {
         }
     }
 
+    static boolean isOverButton() {
+        return wanted == HAND;
+    }
+
     public static void end() {
         collecting = false;
         show(ComRuntime.getProfiles().getActiveProfile().settings.showAccessibilityCursors ? wanted : ARROW);

@@ -2,6 +2,8 @@ package dev.elistrr.com.v1_7_10.mixin;
 
 import dev.elistrr.com.render.ComGuiState;
 import dev.elistrr.com.render.ComPauseMenuRenderer;
+import org.lwjgl.opengl.Display;
+import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Coerce;
@@ -99,32 +101,40 @@ public abstract class GuiIngameMenuMixin {
     private void comDrawScreen(int mouseX, int mouseY, float partialTicks, CallbackInfo ci) {
         try {
             ensureReflect();
+            ComPauseMenuRenderer.begin(Display.getWidth(), Display.getHeight());
             mDrawDefaultBg.invoke(this);
             int sw = fWidth.getInt(this);
             int sh = fHeight.getInt(this);
             ComPauseMenuRenderer.renderLogo(sw, sh);
             Object mc = fMc.get(this);
             List<?> buttons = (List<?>) fButtons.get(this);
-            if (buttons != null) {
-                boolean armed = dev.elistrr.com.module.runtime.ComNotifications.isSmartDisconnectArmed();
-                for (Object btn : buttons) {
-                    mDrawButton.invoke(btn, mc, mouseX, mouseY);
-                    if (armed && fBtnId.getInt(btn) == 1) {
-                        Class<?> bcb = Class.forName("bcb");
-                        int bx = bcb.getField("h").getInt(btn);
-                        int by = bcb.getField("i").getInt(btn);
-                        int bw = bcb.getField("f").getInt(btn);
-                        int bh = bcb.getField("g").getInt(btn);
-                        dev.elistrr.com.render.ComGL.beginOverlay(sw, sh);
-                        try {
-                            dev.elistrr.com.render.ComGL.drawRect(bx, by, bw, bh, 0x88CC2233);
-                            dev.elistrr.com.render.ComGL.drawBorder(bx, by, bw, bh, 0.0f, 0xFFFF4455);
-                        } finally {
-                            dev.elistrr.com.render.ComGL.endOverlay();
+            GL11.glPushMatrix();
+            GL11.glTranslatef(0.0f, ComPauseMenuRenderer.slide(), 0.0f);
+            try {
+                if (buttons != null) {
+                    boolean armed = dev.elistrr.com.module.runtime.ComNotifications.isSmartDisconnectArmed();
+                    for (Object btn : buttons) {
+                        mDrawButton.invoke(btn, mc, mouseX, mouseY);
+                        if (armed && fBtnId.getInt(btn) == 1) {
+                            Class<?> bcb = Class.forName("bcb");
+                            int bx = bcb.getField("h").getInt(btn);
+                            int by = bcb.getField("i").getInt(btn);
+                            int bw = bcb.getField("f").getInt(btn);
+                            int bh = bcb.getField("g").getInt(btn);
+                            dev.elistrr.com.render.ComGL.beginOverlay(sw, sh);
+                            try {
+                                dev.elistrr.com.render.ComGL.drawRect(bx, by, bw, bh, 0x88CC2233);
+                                dev.elistrr.com.render.ComGL.drawBorder(bx, by, bw, bh, 0.0f, 0xFFFF4455);
+                            } finally {
+                                dev.elistrr.com.render.ComGL.endOverlay();
+                            }
                         }
                     }
                 }
+            } finally {
+                GL11.glPopMatrix();
             }
+            ComPauseMenuRenderer.end(sw, sh);
             ci.cancel();
         } catch (Throwable ignored) {
         }

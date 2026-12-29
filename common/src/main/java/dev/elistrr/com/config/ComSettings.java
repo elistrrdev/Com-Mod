@@ -33,6 +33,7 @@ public class ComSettings {
     public String cycleModProfilesKey = "NONE";
 
     public boolean uiTransparency = true;
+    public boolean animations = true;
     public int scrollingSpeed = 100;
     public boolean momentumScrolling = false;
     public boolean showAccessibilityCursors = true;

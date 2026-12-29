@@ -5,6 +5,7 @@ import dev.elistrr.com.config.ModuleConfigs;
 import dev.elistrr.com.hud.HudElement;
 import dev.elistrr.com.module.runtime.HudRenderer;
 import dev.elistrr.com.module.runtime.TabEditorState;
+import dev.elistrr.com.render.SharpText;
 import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -190,6 +191,9 @@ public abstract class GuiPlayerTabOverlayMixin {
                 }
             }
 
+            float s = cfg.scale;
+            float ratio = dev.elistrr.com.render.VanillaFont.fit(s, org.lwjgl.opengl.Display.getWidth() / (float) width) / s;
+            float grow = Math.max(1.0f, ratio);
             boolean is17 = cfg.use1710Design;
             int count = list.size();
             int totalSlots;
@@ -215,8 +219,8 @@ public abstract class GuiPlayerTabOverlayMixin {
                     rows = (count + cols - 1) / cols;
                 }
                 boolean heads = cfg.displayPlayerHead;
-                int pingSpace = cfg.hidePing ? 4 : (cfg.displayPingAsNumber ? 28 : 13);
-                colW = Math.min(maxNameW + (heads ? 9 : 0) + maxScoreW + pingSpace, (width - 50) / cols);
+                int pingSpace = cfg.hidePing ? 4 : (cfg.displayPingAsNumber ? (int) Math.ceil(28 * grow) : 13);
+                colW = Math.min((int) Math.ceil((maxNameW + maxScoreW) * grow) + (heads ? 9 : 0) + pingSpace, (width - 50) / cols);
             }
 
             List<?> headerLines = null;
@@ -226,8 +230,8 @@ public abstract class GuiPlayerTabOverlayMixin {
             if (!is17 && !cfg.disableHeader) {
                 Object hdr = fHeader.get(self);
                 if (hdr != null) {
-                    String s = String.valueOf(mGetDisplayName.invoke(hdr));
-                    headerLines = (List<?>) mFrSplit.invoke(fr, s, Integer.valueOf(width - 50));
+                    String full = String.valueOf(mGetDisplayName.invoke(hdr));
+                    headerLines = (List<?>) mFrSplit.invoke(fr, full, Integer.valueOf(width - 50));
                     for (Object l : headerLines) {
                         int lw = ((Integer) mFrWidth.invoke(fr, String.valueOf(l))).intValue();
                         if (lw > hdrMaxW) hdrMaxW = lw;
@@ -237,8 +241,8 @@ public abstract class GuiPlayerTabOverlayMixin {
             if (!is17 && !cfg.disableFooter) {
                 Object ftr = fFooter.get(self);
                 if (ftr != null) {
-                    String s = String.valueOf(mGetDisplayName.invoke(ftr));
-                    footerLines = (List<?>) mFrSplit.invoke(fr, s, Integer.valueOf(width - 50));
+                    String full = String.valueOf(mGetDisplayName.invoke(ftr));
+                    footerLines = (List<?>) mFrSplit.invoke(fr, full, Integer.valueOf(width - 50));
                     for (Object l : footerLines) {
                         int lw = ((Integer) mFrWidth.invoke(fr, String.valueOf(l))).intValue();
                         if (lw > ftrMaxW) ftrMaxW = lw;
@@ -246,6 +250,8 @@ public abstract class GuiPlayerTabOverlayMixin {
                 }
             }
 
+            hdrMaxW = (int) Math.ceil(hdrMaxW * grow);
+            ftrMaxW = (int) Math.ceil(ftrMaxW * grow);
             int gridW = cols * colW + (is17 ? 0 : (cols - 1) * 5);
             int boxW = Math.max(gridW, Math.max(hdrMaxW, ftrMaxW));
             int hdrH = headerLines == null ? 0 : (headerLines.size() * 9 + 1);
@@ -254,11 +260,10 @@ public abstract class GuiPlayerTabOverlayMixin {
             int boxH = hdrH + bodyH + ftrH;
 
             HudElement el = HudRenderer.findElement("tab_editor");
-            float s = cfg.scale;
             float drawX = (width - boxW * s) * 0.5f;
             float drawY = 10.0f;
             if (el != null) {
-                el.setScale(s);
+                el.setScale(cfg.scale);
                 if (!cfg.lockToVanillaPosition) {
                     drawX = el.getX(width, boxW * s);
                     drawY = el.getY(heightFallback(width), boxH * s);
@@ -270,6 +275,8 @@ public abstract class GuiPlayerTabOverlayMixin {
             try {
                 GL11.glTranslatef(drawX, drawY, 0.0f);
                 GL11.glScalef(s, s, 1.0f);
+                float px = SharpText.snapOrigin();
+                SharpText text = new SharpText();
                 mBflEnableBlend.invoke(null);
                 mBflBlendSep.invoke(null, Integer.valueOf(770), Integer.valueOf(771), Integer.valueOf(1), Integer.valueOf(0));
                 int curY = 0;
@@ -278,7 +285,7 @@ public abstract class GuiPlayerTabOverlayMixin {
                     for (int i = 0; i < headerLines.size(); i++) {
                         String line = String.valueOf(headerLines.get(i));
                         int lw = ((Integer) mFrWidth.invoke(fr, line)).intValue();
-                        mFrDraw.invoke(fr, line, Float.valueOf((boxW - lw) * 0.5f), Float.valueOf(curY + i * 9), Integer.valueOf(0xFFFFFFFF), Boolean.TRUE);
+                        text.add(line, (boxW - lw * ratio) * 0.5f, curY + i * 9, 0xFFFFFFFF, true);
                     }
                     curY += headerLines.size() * 9 + 1;
                 }
@@ -336,7 +343,7 @@ public abstract class GuiPlayerTabOverlayMixin {
                     if (isSelf && cfg.highlightOwnName) {
                         nameCol = TabEditorState.parseArgb(cfg.ownNameColor, 0xFFFF0000) | 0xFF000000;
                     }
-                    mFrDraw.invoke(fr, disp, Float.valueOf(tx), Float.valueOf(sy), Integer.valueOf(nameCol), Boolean.valueOf(cfg.addShadowForName));
+                    text.add(disp, tx, sy, nameCol, cfg.addShadowForName);
 
                     if (objective != null && !rawName.isEmpty()) {
                         Object sb = mObjScoreboard.invoke(objective);
@@ -344,8 +351,8 @@ public abstract class GuiPlayerTabOverlayMixin {
                         if (sc != null) {
                             String scoreTxt = "\u00a7e" + mScoreVal.invoke(sc);
                             int sw = ((Integer) mFrWidth.invoke(fr, scoreTxt)).intValue();
-                            int rightPad = cfg.hidePing ? 2 : (cfg.displayPingAsNumber ? 26 : 12);
-                            mFrDraw.invoke(fr, scoreTxt, Float.valueOf(sx + colW - rightPad - sw), Float.valueOf(sy), Integer.valueOf(0xFFFFFF), Boolean.TRUE);
+                            float rightPad = cfg.hidePing ? 2 : (cfg.displayPingAsNumber ? 26 * grow : 12);
+                            text.add(scoreTxt, sx + colW - rightPad - sw * ratio, sy, 0xFFFFFF, true);
                         }
                     }
 
@@ -353,7 +360,7 @@ public abstract class GuiPlayerTabOverlayMixin {
                         if (cfg.displayPingAsNumber) {
                             String pStr = String.valueOf(Math.max(0, ping));
                             int pw = ((Integer) mFrWidth.invoke(fr, pStr)).intValue();
-                            mFrDraw.invoke(fr, pStr, Float.valueOf(sx + colW - pw - 1), Float.valueOf(sy), Integer.valueOf(TabEditorState.getPingColor(ping)), Boolean.valueOf(cfg.pingNumberShadow));
+                            text.add(pStr, sx + colW - pw * ratio - 1.0f, sy, TabEditorState.getPingColor(ping), cfg.pingNumberShadow);
                         } else {
                             int barIdx = ping < 0 ? 5 : (ping < 150 ? 0 : (ping < 300 ? 1 : (ping < 600 ? 2 : (ping < 1000 ? 3 : 4))));
                             mBflColor.invoke(null, Float.valueOf(1.0f), Float.valueOf(1.0f), Float.valueOf(1.0f), Float.valueOf(1.0f));
@@ -369,9 +376,12 @@ public abstract class GuiPlayerTabOverlayMixin {
                     for (int i = 0; i < footerLines.size(); i++) {
                         String line = String.valueOf(footerLines.get(i));
                         int lw = ((Integer) mFrWidth.invoke(fr, line)).intValue();
-                        mFrDraw.invoke(fr, line, Float.valueOf((boxW - lw) * 0.5f), Float.valueOf(curY + i * 9), Integer.valueOf(0xFFFFFFFF), Boolean.TRUE);
+                        text.add(line, (boxW - lw * ratio) * 0.5f, curY + i * 9, 0xFFFFFFFF, true);
                     }
                 }
+                mBflColor.invoke(null, Float.valueOf(1.0f), Float.valueOf(1.0f), Float.valueOf(1.0f), Float.valueOf(1.0f));
+                mBflEnableAlpha.invoke(null);
+                text.draw(new dev.elistrr.com.v1_8_9.GameFont(fr, mFrDraw), boxW, boxH, px);
             } finally {
                 GL11.glPopMatrix();
             }

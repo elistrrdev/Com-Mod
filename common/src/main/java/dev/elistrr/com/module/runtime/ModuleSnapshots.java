@@ -49,6 +49,7 @@ public final class ModuleSnapshots {
         public boolean unbreakable;
         public boolean hasGlint;
         public Object nativeStack;
+        public String icon;
     }
 
     public static final ItemSlot[] ARMOR_SLOTS = new ItemSlot[]{

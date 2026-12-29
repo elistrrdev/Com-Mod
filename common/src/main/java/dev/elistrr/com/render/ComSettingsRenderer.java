@@ -1,6 +1,5 @@
 package dev.elistrr.com.render;
 
-import dev.elistrr.com.ComConstants;
 import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.config.ComSettings;
 import org.lwjgl.input.Keyboard;
@@ -104,7 +103,7 @@ public final class ComSettingsRenderer {
     }
 
     public static void drawToggleRow(float x, float y, String label, boolean on, boolean hover) {
-        ComUi.toggle(x, y, 38.0f, 12.0f, 23.0f, on ? "ON" : "OFF", 6.8f, on, hover);
+        ComUi.toggle("toggle " + label, x, y, 38.0f, 12.0f, 23.0f, on ? "ON" : "OFF", 6.8f, on, hover);
         ComFont.regular().drawString(label, x + 44.0f, y + 2.2f, 7.5f, 0xFFE5EAF2);
     }
 
@@ -152,13 +151,18 @@ public final class ComSettingsRenderer {
         float curY = listY - scrollY;
         boolean inClip = my >= listY && my <= listY + listH;
         long now = System.currentTimeMillis();
-
-        for (SettingRow row : rows) {
-            float rh = rowHeight(row.type);
-            if (curY + rh >= listY && curY <= listY + listH) {
-                drawRow(row, x, curY, innerW, rh, mx, my, inClip, now);
+        float away = Motion.enter("settings list", activeSubTab.ordinal(), false);
+        float fade = ComGL.beginGroup(Motion.shown(away), away * ComUi.PAGE_SLIDE, 0.0f);
+        try {
+            for (SettingRow row : rows) {
+                float rh = rowHeight(row.type);
+                if (curY + rh >= listY && curY <= listY + listH) {
+                    drawRow(row, x, curY, innerW, rh, mx, my, inClip, now);
+                }
+                curY += rh + ROW_GAP;
             }
-            curY += rh + ROW_GAP;
+        } finally {
+            ComGL.endGroup(fade);
         }
 
         ComGL.disableScissor();
@@ -356,12 +360,14 @@ public final class ComSettingsRenderer {
     }
 
     private static void drawToolbar(float x, float y, float w, int mx, int my) {
-        float cx = x;
-        for (SubTab tab : SubTab.values()) {
-            float tw = Math.max(40.0f, ComFont.medium().getWidth(tab.label, 6.8f) + 12.0f);
-            ComUi.pill(cx, y, tw, PILL_H, tab.label, 6.8f, activeSubTab == tab, hit(mx, my, cx, y, tw, PILL_H));
-            cx += tw + 3.5f;
+        SubTab[] tabs = SubTab.values();
+        String[] labels = new String[tabs.length];
+        float[] widths = new float[tabs.length];
+        for (int i = 0; i < tabs.length; i++) {
+            labels[i] = tabs[i].label;
+            widths[i] = Math.max(40.0f, ComFont.medium().getWidth(labels[i], 6.8f) + 12.0f);
         }
+        float cx = ComUi.pills("settings tabs", x, y, PILL_H, 3.5f, widths, labels, 6.8f, activeSubTab.ordinal(), mx, my);
 
         float searchX = Math.max(cx + 6.0f, x + w - 102.0f);
         float searchW = Math.max(48.0f, (x + w) - searchX);
@@ -493,7 +499,7 @@ public final class ComSettingsRenderer {
     }
 
     private static void drawMiniToggle(float x, float y, String label, boolean on, boolean hover, float maxW) {
-        ComUi.toggle(x, y, TOGGLE_W, TOGGLE_H, 18.0f, on ? "ON" : "OFF", 5.8f, on, hover);
+        ComUi.toggle("setting " + label, x, y, TOGGLE_W, TOGGLE_H, 18.0f, on ? "ON" : "OFF", 5.8f, on, hover);
         ComFont.medium().drawString(ComUi.fit(label, Math.max(24.0f, maxW - TOGGLE_W - 6.0f), 6.8f), x + TOGGLE_W + 5.0f, y + 1.6f, 6.8f, hover ? 0xFFFFFFFF : 0xFFE3E8F0);
     }
 
@@ -906,8 +912,9 @@ public final class ComSettingsRenderer {
             ));
 
             r.add(SettingRow.section("INTERFACE"));
-            r.add(SettingRow.toggleSingle(
-                "UI Transparency", new BoolGetter() { public boolean get() { return s.uiTransparency; } }, new BoolSetter() { public void set(boolean v) { s.uiTransparency = v; } }
+            r.add(SettingRow.togglePair(
+                "UI Transparency", new BoolGetter() { public boolean get() { return s.uiTransparency; } }, new BoolSetter() { public void set(boolean v) { s.uiTransparency = v; } },
+                "Animations", new BoolGetter() { public boolean get() { return s.animations; } }, new BoolSetter() { public void set(boolean v) { s.animations = v; } }
             ));
             r.add(SettingRow.intSlider("scrollingSpeed", "Scrolling speed", 25, 300, false, 100, false,
                 new IntGetter() { public int get() { return s.scrollingSpeed; } },

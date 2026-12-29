@@ -4,6 +4,7 @@ import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.config.ComSettings;
 import dev.elistrr.com.config.ModuleConfigs;
 import dev.elistrr.com.hud.HudElement;
+import dev.elistrr.com.render.ClientAssets;
 import dev.elistrr.com.render.ComGL;
 import dev.elistrr.com.render.ComGuiState;
 import dev.elistrr.com.render.VanillaFont;
@@ -12,6 +13,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class HudRenderer {
+    private static final ModuleSnapshots.ItemSlot[] ARMOR_EXAMPLE = {
+        armorExample("Diamond Sword", "diamond_sword", 220, 1561),
+        armorExample("Diamond Boots", "diamond_boots", 240, 429),
+        armorExample("Diamond Leggings", "diamond_leggings", 60, 495),
+        armorExample("Diamond Chestplate", "diamond_chestplate", 150, 528),
+        armorExample("Diamond Helmet", "diamond_helmet", 40, 363)
+    };
     private HudRenderer() {
     }
 
@@ -690,64 +698,52 @@ public final class HudRenderer {
         ModuleConfigs.ArmorStatusConfig cfg = ComRuntime.getModuleConfigs().armorStatus;
         float s = cfg.scale;
         el.setScale(s);
-        List<ModuleSnapshots.ItemSlot> slots = new ArrayList<ModuleSnapshots.ItemSlot>();
-        if (preview) {
-            String[] names = {"Diamond Boots", "Diamond Legs", "Diamond Chest", "Diamond Helm", "Diamond Sword"};
-            int[] maxD = {429, 495, 528, 363, 1561};
-            int[] curD = {60, 120, 40, 15, 220};
-            boolean[] inc = {cfg.showBoots, cfg.showLeggings, cfg.showChestplate, cfg.showHelmet, cfg.showHeldItem};
-            for (int i = 0; i < 5; i++) {
-                if (!inc[i]) continue;
-                ModuleSnapshots.ItemSlot fake = new ModuleSnapshots.ItemSlot();
-                fake.present = true;
-                fake.name = names[i];
-                fake.count = 1;
-                fake.damageable = true;
-                fake.damage = curD[i];
-                fake.maxDamage = maxD[i];
-                slots.add(fake);
-            }
-        } else {
-            boolean[] inc = {cfg.showHeldItem, cfg.showBoots, cfg.showLeggings, cfg.showChestplate, cfg.showHelmet};
-            for (int i = 0; i < 5; i++) {
-                if (!inc[i]) continue;
-                ModuleSnapshots.ItemSlot slot = ModuleSnapshots.ARMOR_SLOTS[i];
-                if (slot.present) slots.add(slot);
-            }
-        }
-        if (slots.isEmpty() && !(cfg.protection && (!cfg.onlyShowInInventory || ModuleSnapshots.inventoryOpen))) {
+        List<ModuleSnapshots.ItemSlot> slots = armorSlots(cfg, preview);
+        boolean showProtection = cfg.protection && (!cfg.onlyShowInInventory || ModuleSnapshots.inventoryOpen || preview);
+        if (slots.isEmpty() && !showProtection) {
             return;
         }
 
-        boolean horiz = !cfg.vanillaMode && "Horizontal".equalsIgnoreCase(cfg.listMode);
         float iconS = 16.0f * s;
-        float step = (cfg.vanillaMode ? 17.0f : (cfg.movePiecesIndividually ? 23.0f : 20.0f)) * s;
-        float x = el.getX(scaledW);
-        float ts = 0.88f * s;
-        float fs = VanillaFont.getLineHeight(ts);
-
-        String pos = cfg.vanillaMode ? "Right" : (cfg.damagePosition == null ? "Auto" : cfg.damagePosition);
-        if ("Auto".equalsIgnoreCase(pos)) {
-            pos = x > scaledW * 0.5f ? "Left" : "Right";
+        float textH = VanillaFont.getLineHeight(s);
+        float labelW = 0.0f;
+        for (ModuleSnapshots.ItemSlot slot : slots) {
+            labelW = Math.max(labelW, VanillaFont.getWidth(armorLabel(slot, cfg), s));
         }
+        String pos = cfg.vanillaMode ? "Right" : cfg.damagePosition;
+        boolean stacked = "Top".equalsIgnoreCase(pos) || "Bottom".equalsIgnoreCase(pos);
+        boolean horiz = !cfg.vanillaMode && "Horizontal".equalsIgnoreCase(cfg.listMode);
+        float labelGap = labelW <= 0.0f ? 0.0f : 3.0f * s;
+        float cellW = stacked ? Math.max(iconS, labelW) : iconS + labelGap + labelW;
+        float cellH = stacked && labelW > 0.0f ? iconS + textH + 1.5f * s : iconS;
+        float gap = (horiz ? 6.0f : cfg.movePiecesIndividually ? 5.0f : stacked ? 4.0f : 2.0f) * s;
+        int columns = horiz ? slots.size() : Math.min(1, slots.size());
+        int lines = horiz ? Math.min(1, slots.size()) : slots.size();
+        float listW = columns * (cellW + gap) - Math.min(1, columns) * gap;
+        float listH = lines * (cellH + gap) - Math.min(1, lines) * gap;
 
-        boolean showProtection = cfg.protection && (!cfg.onlyShowInInventory || ModuleSnapshots.inventoryOpen || preview);
-        float rowStep = (("Top".equalsIgnoreCase(pos) || "Bottom".equalsIgnoreCase(pos)) ? 26.0f : 20.0f) * s;
-        float protH = showProtection ? VanillaFont.getLineHeight(0.9f * cfg.protectionScale) + 6.0f : 0.0f;
-        float listH = horiz ? 24.0f * s : Math.max(step, slots.size() * rowStep + protH);
-        float y = el.getY(scaledH, listH);
-        float cx = x;
-        float cy = y;
+        String protection = "Prot " + (preview ? 8 : ModuleSnapshots.protectionLevel);
+        float protScale = 0.9f * cfg.protectionScale;
+        float protTextH = VanillaFont.getLineHeight(protScale);
+        float protW = showProtection ? VanillaFont.getWidth(protection, protScale) + 6.0f : 0.0f;
+        float protH = showProtection ? protTextH + 6.0f : 0.0f;
+
+        float w = Math.max(listW, protW);
+        float h = listH + protH;
+        float x = ComGL.snapPx(el.getX(scaledW, w));
+        float y = ComGL.snapPx(el.getY(scaledH, h));
+        el.setRenderedBounds(x, y, w, h);
+        boolean labelLeft = "Left".equalsIgnoreCase(pos) || ("Auto".equalsIgnoreCase(pos) && x + w * 0.5f > scaledW * 0.5f);
+        float listX = labelLeft ? x + w - listW : x;
+
         if (!cfg.vanillaMode && cfg.style.showBackground && !slots.isEmpty()) {
-            float bgW = horiz ? slots.size() * 44.0f * s : 64.0f * s;
-            float bgH = horiz ? 24.0f * s : slots.size() * step;
-            drawBgAndBorder(x - 2.0f * s, y - 2.0f * s, bgW, bgH, cfg.style);
+            drawBgAndBorder(listX - 3.0f * s, y - 3.0f * s, listW + 6.0f * s, listH + 6.0f * s, cfg.style);
         }
         if (cfg.armorBars) {
             int armorPts = preview ? 20 : Math.max(0, Math.min(20, ModuleSnapshots.totalArmor));
-            float barX = x;
             float barY = y - 6.0f * s;
             float barW = 48.0f * s;
+            float barX = labelLeft ? x + w - barW : x;
             ComGL.drawRect(barX, barY, barW, 3.5f * s, 0xAA000000);
             int barCol = cfg.smartArmorColors ? (armorPts >= 16 ? 0xFF55E5FF : (armorPts >= 10 ? 0xFFDDDDDD : 0xFFFFAA00)) : 0xFFDDDDDD;
             ComGL.drawRect(barX + 0.5f * s, barY + 0.5f * s, (barW - 1.0f * s) * (armorPts / 20.0f), 2.5f * s, barCol);
@@ -755,112 +751,115 @@ public final class HudRenderer {
 
         for (int i = 0; i < slots.size(); i++) {
             ModuleSnapshots.ItemSlot slot = slots.get(i);
-            float ix = cx;
-            float iy = cy;
-            if ("Left".equalsIgnoreCase(pos) && !horiz) {
-                ix = cx + 38.0f * s;
-            } else if ("Top".equalsIgnoreCase(pos)) {
-                iy = cy + fs + 1.0f * s;
+            float cellX = listX + (horiz ? i * (cellW + gap) : 0.0f);
+            float cellY = y + (horiz ? 0.0f : i * (cellH + gap));
+            float ix = cellX;
+            float iy = cellY;
+            if (stacked) {
+                ix = cellX + (cellW - iconS) * 0.5f;
+                iy = "Top".equalsIgnoreCase(pos) ? cellY + cellH - iconS : cellY;
+            } else if (labelLeft) {
+                ix = cellX + cellW - iconS;
             }
+            ix = ComGL.snapPx(ix);
+            iy = ComGL.snapPx(iy);
+            drawArmorItem(slot, cfg, ix, iy, s);
 
-            if (slot.nativeStack != null && ModuleSnapshots.itemIconDrawer != null) {
-                ModuleSnapshots.itemIconDrawer.draw(slot.nativeStack, ix, iy, s, cfg.showGlint);
-            } else {
-                ComGL.drawRoundedRect(ix + 1.0f * s, iy + 1.0f * s, iconS - 2.0f * s, iconS - 2.0f * s, 2.0f * s, 0x553B485C);
-                ComGL.drawRoundedOutline(ix + 1.0f * s, iy + 1.0f * s, iconS - 2.0f * s, iconS - 2.0f * s, 2.0f * s, 0.7f, 0xAA759EE5);
+            String label = armorLabel(slot, cfg);
+            if (label.isEmpty()) {
+                continue;
             }
-
-            if (cfg.showDurabilityBar && slot.damageable && !slot.unbreakable && slot.maxDamage > 0) {
-                float pct = Math.max(0.0f, Math.min(1.0f, (slot.maxDamage - slot.damage) / (float) slot.maxDamage));
-                if (cfg.lowDurabilityIndicator && pct <= 0.15f && ((System.currentTimeMillis() / 250L) & 1L) == 0L) {
-                    ComGL.drawRoundedOutline(ix - 0.5f * s, iy - 0.5f * s, iconS + 1.0f * s, iconS + 1.0f * s, 1.5f * s, 1.0f * s, 0xCCFF3333);
-                }
-                float bw = 13.0f * s;
-                float bh = 1.6f * s;
-                ComGL.drawRect(ix + 1.5f * s, iy + iconS - 2.2f * s, bw, bh, 0xFF000000);
-                ComGL.drawRect(ix + 1.5f * s, iy + iconS - 2.2f * s, bw * pct, bh, durabilityColor(cfg, pct * 100.0f));
+            float tw = VanillaFont.getWidth(label, s);
+            float tx = labelLeft ? ix - labelGap - tw : ix + iconS + labelGap;
+            float ty = iy + (iconS - textH) * 0.5f;
+            if (stacked) {
+                tx = ix + (iconS - tw) * 0.5f;
+                ty = "Top".equalsIgnoreCase(pos) ? cellY : iy + iconS + 1.5f * s;
             }
-
-            if (cfg.itemCount && slot.count > 1) {
-                String cText = String.valueOf(slot.count);
-                float cScale = 0.78f * s;
-                drawText(cText, ix + iconS - VanillaFont.getWidth(cText, cScale), iy + iconS - VanillaFont.getLineHeight(cScale), cScale, 0xFFFFFFFF, cfg.textShadow);
-            }
-
-            boolean isArmor = i > 0 || preview;
-            boolean showDmg = !"None".equalsIgnoreCase(cfg.damageDisplayType)
-                && slot.damageable
-                && (!slot.unbreakable || !cfg.hideUnbreakableDamage)
-                && (isArmor ? cfg.showArmorDamage : cfg.showItemDamage)
-                && slot.maxDamage > 0;
-            String label = "";
-            int textCol = parseArgb(cfg.defaultDamageColor, 0xFFFFFFFF);
-            if (showDmg) {
-                int rem = Math.max(0, slot.maxDamage - slot.damage);
-                float pct = (rem * 100.0f) / slot.maxDamage;
-                if ("Percent".equalsIgnoreCase(cfg.damageDisplayType)) {
-                    label = Math.round(pct) + "%";
-                } else {
-                    label = cfg.showMaxDamage ? (rem + "/" + slot.maxDamage) : String.valueOf(rem);
-                }
-                if (!cfg.staticDamageColors) {
-                    textCol = cfg.smartArmorColors ? armorMaterialColor(slot.name, pct, cfg) : durabilityColor(cfg, pct);
-                }
-            }
-            if (cfg.itemName && slot.name != null && !slot.name.isEmpty()) {
-                label = label.isEmpty() ? slot.name : (slot.name + " " + label);
-            }
-
-            if (!label.isEmpty()) {
-                float tw = VanillaFont.getWidth(label, ts);
-                float tx = ix + iconS + 3.0f * s;
-                float ty = iy + (iconS - fs) * 0.5f;
-                if ("Left".equalsIgnoreCase(pos)) {
-                    tx = ix - tw - 3.0f * s;
-                } else if ("Top".equalsIgnoreCase(pos)) {
-                    tx = ix + (iconS - tw) * 0.5f;
-                    ty = iy - fs - 1.5f * s;
-                } else if ("Bottom".equalsIgnoreCase(pos)) {
-                    tx = ix + (iconS - tw) * 0.5f;
-                    ty = iy + iconS + 1.5f * s;
-                }
-                drawText(label, tx, ty, ts, textCol, cfg.textShadow);
-            }
-
-            if (horiz) {
-                cx += (label.isEmpty() ? 20.0f : 48.0f) * s;
-            } else {
-                cy += rowStep;
-            }
+            boolean colored = !cfg.staticDamageColors && slot.maxDamage > 0;
+            drawText(label, tx, ty, s, colored ? durabilityColor(cfg, durabilityLeft(slot) * 100.0f) : parseArgb(cfg.defaultDamageColor, 0xFFFFFFFF), cfg.textShadow);
         }
 
         if (showProtection) {
-            int pLvl = preview ? 8 : ModuleSnapshots.protectionLevel;
-            String pText = "Prot " + pLvl;
-            float pScale = 0.9f * cfg.protectionScale;
-            float pH = VanillaFont.getLineHeight(pScale);
-            float pW = VanillaFont.getWidth(pText, pScale) + 6.0f;
+            float protX = labelLeft ? x + w - protW : x;
+            float protY = y + listH + 2.0f;
             if (cfg.protectionBg) {
-                ComGL.drawRect(x, cy + 2.0f, pW, pH + 4.0f, 0x6F000000);
+                ComGL.drawRect(protX, protY, protW, protTextH + 4.0f, 0x6F000000);
             }
-            drawText(pText, x + 3.0f, cy + 4.0f, pScale, parseArgb(cfg.protectionTextColor, 0xFFFFFFFF), cfg.protectionShadow);
-            cy += pH + 6.0f;
+            drawText(protection, protX + 3.0f, protY + 2.0f, protScale, parseArgb(cfg.protectionTextColor, 0xFFFFFFFF), cfg.protectionShadow);
         }
-        float arW = horiz ? Math.max(iconS, cx - x) : (56.0f * s);
-        el.setRenderedBounds(x, y, arW, listH);
     }
 
-    private static int armorMaterialColor(String name, float pct, ModuleConfigs.ArmorStatusConfig cfg) {
-        if (pct < 25.0f) return durabilityColor(cfg, pct);
-        if (name != null) {
-            String n = name.toLowerCase();
-            if (n.contains("diamond")) return 0xFF55FFFF;
-            if (n.contains("gold")) return 0xFFFFD84D;
-            if (n.contains("iron")) return 0xFFEEEEEE;
-            if (n.contains("chain")) return 0xFFBBBBBB;
-            if (n.contains("leather")) return 0xFFB87848;
+    private static List<ModuleSnapshots.ItemSlot> armorSlots(ModuleConfigs.ArmorStatusConfig cfg, boolean preview) {
+        boolean[] wanted = {cfg.showHeldItem, cfg.showBoots, cfg.showLeggings, cfg.showChestplate, cfg.showHelmet};
+        List<ModuleSnapshots.ItemSlot> slots = new ArrayList<ModuleSnapshots.ItemSlot>();
+        for (int i = 4; i >= 0; i--) {
+            ModuleSnapshots.ItemSlot slot = preview ? ARMOR_EXAMPLE[i] : ModuleSnapshots.ARMOR_SLOTS[i];
+            if (wanted[i] && slot.present) {
+                slots.add(slot);
+            }
         }
-        return durabilityColor(cfg, pct);
+        return slots;
+    }
+
+    private static ModuleSnapshots.ItemSlot armorExample(String name, String icon, int damage, int maxDamage) {
+        ModuleSnapshots.ItemSlot slot = new ModuleSnapshots.ItemSlot();
+        slot.present = true;
+        slot.name = name;
+        slot.icon = "assets/minecraft/textures/items/" + icon + ".png";
+        slot.count = 1;
+        slot.damageable = true;
+        slot.damage = damage;
+        slot.maxDamage = maxDamage;
+        return slot;
+    }
+
+    private static float durabilityLeft(ModuleSnapshots.ItemSlot slot) {
+        return Math.max(0.0f, Math.min(1.0f, (slot.maxDamage - slot.damage) / (float) slot.maxDamage));
+    }
+
+    private static String armorLabel(ModuleSnapshots.ItemSlot slot, ModuleConfigs.ArmorStatusConfig cfg) {
+        boolean held = slot == ModuleSnapshots.ARMOR_SLOTS[0] || slot == ARMOR_EXAMPLE[0];
+        String label = "";
+        if (!"None".equalsIgnoreCase(cfg.damageDisplayType) && slot.damageable && slot.maxDamage > 0
+            && (!slot.unbreakable || !cfg.hideUnbreakableDamage) && (held ? cfg.showItemDamage : cfg.showArmorDamage)) {
+            int left = Math.max(0, slot.maxDamage - slot.damage);
+            if ("Percent".equalsIgnoreCase(cfg.damageDisplayType)) {
+                label = Math.round(durabilityLeft(slot) * 100.0f) + "%";
+            } else {
+                label = cfg.showMaxDamage ? left + "/" + slot.maxDamage : String.valueOf(left);
+            }
+        }
+        if (cfg.itemName && slot.name != null && !slot.name.isEmpty()) {
+            return label.isEmpty() ? slot.name : slot.name + " " + label;
+        }
+        return label;
+    }
+
+    private static void drawArmorItem(ModuleSnapshots.ItemSlot slot, ModuleConfigs.ArmorStatusConfig cfg, float x, float y, float s) {
+        float size = 16.0f * s;
+        if (slot.nativeStack != null && ModuleSnapshots.itemIconDrawer != null) {
+            ModuleSnapshots.itemIconDrawer.draw(slot.nativeStack, x, y, s, cfg.showGlint);
+        } else if (slot.icon != null) {
+            int texture = ClientAssets.texture(slot.icon);
+            if (texture > 0) {
+                ClientAssets.drawTexture(texture, x, y, size, size, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
+            }
+        }
+        if (cfg.showDurabilityBar && slot.damageable && !slot.unbreakable && slot.maxDamage > 0 && slot.damage > 0) {
+            float left = durabilityLeft(slot);
+            if (cfg.lowDurabilityIndicator && left <= 0.15f && ((System.currentTimeMillis() / 250L) & 1L) == 0L) {
+                ComGL.drawRoundedOutline(x - 0.5f * s, y - 0.5f * s, size + s, size + s, 1.5f * s, s, 0xCCFF3333);
+            }
+            float barX = ComGL.snapPx(x + 2.0f * s);
+            float barY = ComGL.snapPx(y + 13.0f * s);
+            ComGL.drawRect(barX, barY, 13.0f * s, 2.0f * s, 0xFF000000);
+            ComGL.drawRect(barX, barY, 13.0f * s * left, s, durabilityColor(cfg, left * 100.0f));
+        }
+        if (cfg.itemCount && slot.count > 1) {
+            String count = String.valueOf(slot.count);
+            drawText(count, x + 17.0f * s - VanillaFont.getWidth(count, s), y + 9.0f * s, s, 0xFFFFFFFF, cfg.textShadow);
+        }
     }
 
     private static int durabilityColor(ModuleConfigs.ArmorStatusConfig cfg, float pct) {
@@ -1353,14 +1352,17 @@ public final class HudRenderer {
             return;
         }
         ModuleConfigs.ScoreboardConfig cfg = ComRuntime.getModuleConfigs().scoreboard;
-        float s = cfg.useMcGuiScale ? 1.0f : cfg.scale;
-        el.setScale(s);
+        el.setScale(cfg.useMcGuiScale ? 1.0f : cfg.scale);
+        float s = el.getScale();
+        float grow = Math.max(1.0f, VanillaFont.fit(s) / s);
+        float middle = VanillaFont.centered(s);
         String title = "Com Client";
         String[] names = {"Alex", "Enderman", "Steve", "Villager"};
-        float maxW = VanillaFont.getWidth(title, 1.0f);
+        float unit = grow / VanillaFont.fit(s);
+        float maxW = VanillaFont.getWidth(title, s) * unit;
         for (int i = 0; i < names.length; i++) {
             String line = cfg.hideNumbers ? names[i] : (names[i] + ": " + (names.length - i));
-            maxW = Math.max(maxW, VanillaFont.getWidth(line, 1.0f));
+            maxW = Math.max(maxW, VanillaFont.getWidth(line, s) * unit);
         }
         float boxW = (maxW + 4.0f) * s;
         float headerH = 11.0f * s;
@@ -1385,9 +1387,9 @@ public final class HudRenderer {
         if (cfg.border && cfg.borderThickness > 0.01f) {
             ComGL.drawRoundedOutline(x, y, boxW, boxH, r, cfg.borderThickness * s, parseArgb(cfg.borderColor, 0x9F000000));
         }
-        drawText(title, x + (boxW - VanillaFont.getWidth(title, s)) * 0.5f, y + 1.0f * s, s, 0xFFFFFFFF, cfg.textShadow);
+        drawText(title, x + (boxW - VanillaFont.getWidth(title, s)) * 0.5f, y + 1.0f * s + middle, s, 0xFFFFFFFF, cfg.textShadow);
         for (int i = 0; i < names.length; i++) {
-            float ly = y + headerH + i * 9.0f * s;
+            float ly = y + headerH + i * 9.0f * s + middle;
             drawText(names[i], x + 2.0f * s, ly, s, 0xFFFFFFFF, cfg.textShadow);
             if (!cfg.hideNumbers) {
                 String num = String.valueOf(names.length - i);

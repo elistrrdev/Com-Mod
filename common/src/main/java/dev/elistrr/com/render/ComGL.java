@@ -24,12 +24,14 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
+import java.util.HashMap;
+import java.util.Map;
 
 public final class ComGL {
     private static int logoTextureId = -1;
     private static boolean logoAttempted = false;
-    private static int avatarTextureId = -1;
-    private static boolean avatarAttempted = false;
+    private static final Map<String, Integer> AVATARS = new HashMap<String, Integer>();
+    private static final Map<String, Long> AVATAR_CHECKS = new HashMap<String, Long>();
     private static int blurTextureId = -1;
     private static int blurTexW = 0;
     private static int blurTexH = 0;
@@ -49,6 +51,8 @@ public final class ComGL {
     private static final int[] kawaseW = new int[KAWASE_MAX_LEVELS];
     private static final int[] kawaseH = new int[KAWASE_MAX_LEVELS];
     private static float currentPixelScale = 2.0f;
+    private static int overlayDepth = 0;
+    private static float fade = 1.0f;
     private static int gearIconTex = -1;
     private static int starOutlineTex = -1;
     private static int starFilledTex = -1;
@@ -121,12 +125,46 @@ public final class ComGL {
         return currentPixelScale;
     }
 
+    static boolean isOverlayActive() {
+        return overlayDepth > 0;
+    }
+
+    static float getFade() {
+        return fade;
+    }
+
+    static float beginGroup(float alpha, float dx, float dy) {
+        float previous = fade;
+        fade *= alpha;
+        GL11.glPushMatrix();
+        GL11.glTranslatef(snapPx(dx), snapPx(dy), 0.0f);
+        return previous;
+    }
+
+    static void endGroup(float previousFade) {
+        GL11.glPopMatrix();
+        fade = previousFade;
+    }
+
+    public static float beginScaled(float scale) {
+        float previous = currentPixelScale;
+        GL11.glPushMatrix();
+        GL11.glScalef(scale, scale, 1.0f);
+        currentPixelScale *= scale;
+        return previous;
+    }
+
+    public static void endScaled(float previousPixelScale) {
+        GL11.glPopMatrix();
+        currentPixelScale = previousPixelScale;
+    }
+
     private static float aaFeather() {
         return Math.max(0.25f, Math.min(1.25f, 1.0f / Math.max(0.5f, currentPixelScale)));
     }
 
     public static void color(int argb) {
-        float a = ((argb >>> 24) & 0xFF) / 255.0f;
+        float a = ((argb >>> 24) & 0xFF) / 255.0f * fade;
         float r = ((argb >>> 16) & 0xFF) / 255.0f;
         float g = ((argb >>> 8) & 0xFF) / 255.0f;
         float b = (argb & 0xFF) / 255.0f;
@@ -134,7 +172,7 @@ public final class ComGL {
     }
 
     private static void colorAlphaScale(int argb, float alphaMul) {
-        float a = (((argb >>> 24) & 0xFF) / 255.0f) * alphaMul;
+        float a = (((argb >>> 24) & 0xFF) / 255.0f) * alphaMul * fade;
         float r = ((argb >>> 16) & 0xFF) / 255.0f;
         float g = ((argb >>> 8) & 0xFF) / 255.0f;
         float b = (argb & 0xFF) / 255.0f;
@@ -150,6 +188,7 @@ public final class ComGL {
 
     public static void beginOverlayF(float orthoWidth, float orthoHeight, int displayWidth, int displayHeight) {
         currentPixelScale = (orthoWidth > 0.0f && displayWidth > 0) ? (displayWidth / orthoWidth) : 2.0f;
+        overlayDepth++;
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         try {
             GL13.glActiveTexture(GL13.GL_TEXTURE0);
@@ -182,6 +221,7 @@ public final class ComGL {
     public static Runnable afterOverlayHook = null;
 
     public static void endOverlay() {
+        overlayDepth = Math.max(0, overlayDepth - 1);
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPopMatrix();
         GL11.glMatrixMode(GL11.GL_PROJECTION);
@@ -688,6 +728,17 @@ public final class ComGL {
     }
 
     private static int fillCornerPoints(float[] px, float[] py, float[] nx, float[] ny, int idx, float cx, float cy, float r, float startDeg, float endDeg, int seg) {
+        if (r <= 0.0f) {
+            double middle = Math.toRadians((startDeg + endDeg) * 0.5);
+            for (int i = 0; i <= seg; i++) {
+                px[idx] = cx;
+                py[idx] = cy;
+                nx[idx] = (float) Math.signum(Math.cos(middle));
+                ny[idx] = (float) Math.signum(Math.sin(middle));
+                idx++;
+            }
+            return idx;
+        }
         for (int i = 0; i <= seg; i++) {
             double rad = Math.toRadians(startDeg + (endDeg - startDeg) * i / seg);
             float cos = (float) Math.cos(rad);
@@ -1192,7 +1243,7 @@ public final class ComGL {
     public static void drawModuleIcon(String moduleId, float cx, float cy, float size, int argb) {
         if ("1_7_visuals".equals(moduleId)) {
             if (icon17VisualsTex <= 0) {
-                icon17VisualsTex = bake17VisualsTexture();
+                icon17VisualsTex = uploadRgbaImage(ModuleIcons.paint("1_7_visuals"), true);
             }
             drawIconTex(icon17VisualsTex, cx, cy, size, argb);
             return;
@@ -1276,7 +1327,7 @@ public final class ComGL {
         }
         if ("hit_color".equals(moduleId)) {
             if (iconHitColorTex <= 0) {
-                iconHitColorTex = bakeHitColorTexture();
+                iconHitColorTex = uploadRgbaImage(ModuleIcons.paint("hit_color"), true);
             }
             drawIconTex(iconHitColorTex, cx, cy, size, argb);
             return;
@@ -1290,7 +1341,7 @@ public final class ComGL {
         }
         if ("titles".equals(moduleId)) {
             if (iconTitlesTex <= 0) {
-                iconTitlesTex = bakeTitlesTexture();
+                iconTitlesTex = uploadRgbaImage(ModuleIcons.paint("titles"), true);
             }
             drawIconTex(iconTitlesTex, cx, cy, size, argb);
             return;
@@ -1346,7 +1397,7 @@ public final class ComGL {
         }
         if ("nametags".equals(moduleId)) {
             if (iconNametagsTex <= 0) {
-                iconNametagsTex = bakeNametagsTexture();
+                iconNametagsTex = uploadRgbaImage(ModuleIcons.paint("nametags"), true);
             }
             drawIconTex(iconNametagsTex, cx, cy, size, argb);
             return;
@@ -1381,7 +1432,7 @@ public final class ComGL {
         }
         if ("combo_counter".equals(moduleId)) {
             if (iconComboCounterTex <= 0) {
-                iconComboCounterTex = bakeComboCounterTexture();
+                iconComboCounterTex = uploadRgbaImage(ModuleIcons.paint("combo_counter"), true);
             }
             drawIconTex(iconComboCounterTex, cx, cy, size, argb);
             return;
@@ -1395,7 +1446,7 @@ public final class ComGL {
         }
         if ("time_changer".equals(moduleId)) {
             if (iconTimeChangerTex <= 0) {
-                iconTimeChangerTex = bakeTimeChangerTexture();
+                iconTimeChangerTex = uploadRgbaImage(ModuleIcons.paint("time_changer"), true);
             }
             drawIconTex(iconTimeChangerTex, cx, cy, size, argb);
             return;
@@ -1409,14 +1460,14 @@ public final class ComGL {
         }
         if ("saturation".equals(moduleId)) {
             if (iconSaturationTex <= 0) {
-                iconSaturationTex = bakeSaturationTexture();
+                iconSaturationTex = uploadRgbaImage(ModuleIcons.paint("saturation"), true);
             }
             drawIconTex(iconSaturationTex, cx, cy, size, argb);
             return;
         }
         if ("tnt_countdown".equals(moduleId)) {
             if (iconTntCountdownTex <= 0) {
-                iconTntCountdownTex = bakeTntCountdownTexture();
+                iconTntCountdownTex = uploadRgbaImage(ModuleIcons.paint("tnt_countdown"), true);
             }
             drawIconTex(iconTntCountdownTex, cx, cy, size, argb);
             return;
@@ -1430,14 +1481,14 @@ public final class ComGL {
         }
         if ("block_outline".equals(moduleId)) {
             if (iconBlockOutlineTex <= 0) {
-                iconBlockOutlineTex = bakeBlockOutlineTexture();
+                iconBlockOutlineTex = uploadRgbaImage(ModuleIcons.paint("block_outline"), true);
             }
             drawIconTex(iconBlockOutlineTex, cx, cy, size, argb);
             return;
         }
         if ("boss_bar".equals(moduleId)) {
             if (iconBossBarTex <= 0) {
-                iconBossBarTex = bakeBossBarTexture();
+                iconBossBarTex = uploadRgbaImage(ModuleIcons.paint("boss_bar"), true);
             }
             drawIconTex(iconBossBarTex, cx, cy, size, argb);
             return;
@@ -1486,7 +1537,7 @@ public final class ComGL {
         }
         if ("hurt_cam".equals(moduleId)) {
             if (iconHurtCamTex <= 0) {
-                iconHurtCamTex = bakeHurtCamTexture();
+                iconHurtCamTex = uploadRgbaImage(ModuleIcons.paint("hurt_cam"), true);
             }
             drawIconTex(iconHurtCamTex, cx, cy, size, argb);
             return;
@@ -1507,7 +1558,7 @@ public final class ComGL {
         }
         if ("action_bar".equals(moduleId)) {
             if (iconActionBarTex <= 0) {
-                iconActionBarTex = bakeActionBarTexture();
+                iconActionBarTex = uploadRgbaImage(ModuleIcons.paint("action_bar"), true);
             }
             drawIconTex(iconActionBarTex, cx, cy, size, argb);
             return;
@@ -1576,28 +1627,6 @@ public final class ComGL {
         return uploadRgbaImage(img, true);
     }
 
-    private static int bakeHitColorTexture() {
-        int s = 96;
-        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = createIconGraphics(img);
-        Path2D.Double star = new Path2D.Double();
-        int spikes = 8;
-        for (int i = 0; i < spikes * 2; i++) {
-            double ang = i * Math.PI / spikes - Math.PI * 0.5;
-            double rad = (i % 2 == 0) ? 36.0 : 17.0;
-            double px = 48.0 + Math.cos(ang) * rad;
-            double py = 48.0 + Math.sin(ang) * rad;
-            if (i == 0) star.moveTo(px, py);
-            else star.lineTo(px, py);
-        }
-        star.closePath();
-        g.fill(star);
-        g.setComposite(java.awt.AlphaComposite.Clear);
-        g.fill(new Ellipse2D.Double(39, 39, 18, 18));
-        g.dispose();
-        return uploadRgbaImage(img, true);
-    }
-
     private static int bakeScoreboardTexture() {
         int s = 96;
         BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
@@ -1609,17 +1638,6 @@ public final class ComGL {
         g.fillRoundRect(62, 44, 8, 6, 2, 2);
         g.fillRoundRect(26, 58, 22, 6, 3, 3);
         g.fillRoundRect(62, 58, 8, 6, 2, 2);
-        g.dispose();
-        return uploadRgbaImage(img, true);
-    }
-
-    private static int bakeTitlesTexture() {
-        int s = 96;
-        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = createIconGraphics(img);
-        g.fillRoundRect(18, 22, 60, 12, 5, 5);
-        g.fillRoundRect(42, 22, 12, 54, 5, 5);
-        g.fillRoundRect(26, 70, 44, 7, 3, 3);
         g.dispose();
         return uploadRgbaImage(img, true);
     }
@@ -1765,18 +1783,6 @@ public final class ComGL {
         return uploadRgbaImage(img, true);
     }
 
-    private static int bakeNametagsTexture() {
-        int s = 96;
-        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = createIconGraphics(img);
-        g.setStroke(new BasicStroke(5.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.drawRoundRect(10, 28, 76, 40, 10, 10);
-        g.fillRoundRect(22, 43, 52, 10, 5, 5);
-        g.fillRoundRect(34, 14, 28, 8, 4, 4);
-        g.dispose();
-        return uploadRgbaImage(img, true);
-    }
-
     private static int bakeParticleChangerTexture() {
         int s = 96;
         BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
@@ -1839,20 +1845,6 @@ public final class ComGL {
         return uploadRgbaImage(img, true);
     }
 
-    private static int bakeComboCounterTexture() {
-        int s = 96;
-        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = createIconGraphics(img);
-        g.setStroke(new BasicStroke(6.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.drawLine(22, 74, 74, 22);
-        g.drawLine(74, 22, 58, 22);
-        g.drawLine(74, 22, 74, 38);
-        g.drawLine(22, 22, 74, 74);
-        g.fillOval(40, 40, 16, 16);
-        g.dispose();
-        return uploadRgbaImage(img, true);
-    }
-
     private static int bakeReachDisplayTexture() {
         int s = 96;
         BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
@@ -1869,24 +1861,6 @@ public final class ComGL {
         return uploadRgbaImage(img, true);
     }
 
-    private static int bakeTimeChangerTexture() {
-        int s = 96;
-        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = createIconGraphics(img);
-        g.setStroke(new BasicStroke(5.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.fillOval(32, 32, 32, 32);
-        for (int i = 0; i < 8; i++) {
-            double a = i * Math.PI / 4.0;
-            int x1 = (int) Math.round(48.0 + Math.cos(a) * 24.0);
-            int y1 = (int) Math.round(48.0 + Math.sin(a) * 24.0);
-            int x2 = (int) Math.round(48.0 + Math.cos(a) * 34.0);
-            int y2 = (int) Math.round(48.0 + Math.sin(a) * 34.0);
-            g.drawLine(x1, y1, x2, y2);
-        }
-        g.dispose();
-        return uploadRgbaImage(img, true);
-    }
-
     private static int bakeServerAddressTexture() {
         int s = 96;
         BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
@@ -1896,32 +1870,6 @@ public final class ComGL {
         g.drawOval(32, 14, 32, 68);
         g.drawLine(16, 38, 80, 38);
         g.drawLine(16, 58, 80, 58);
-        g.dispose();
-        return uploadRgbaImage(img, true);
-    }
-
-    private static int bakeSaturationTexture() {
-        int s = 96;
-        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = createIconGraphics(img);
-        g.setStroke(new BasicStroke(6.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.fillOval(18, 18, 38, 38);
-        g.drawLine(46, 46, 70, 70);
-        g.fillOval(64, 60, 14, 14);
-        g.fillOval(58, 66, 14, 14);
-        g.dispose();
-        return uploadRgbaImage(img, true);
-    }
-
-    private static int bakeTntCountdownTexture() {
-        int s = 96;
-        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = createIconGraphics(img);
-        g.setStroke(new BasicStroke(5.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.drawRoundRect(18, 28, 60, 52, 6, 6);
-        g.fillRect(18, 46, 60, 16);
-        g.drawLine(48, 28, 56, 14);
-        g.fillOval(52, 10, 12, 12);
         g.dispose();
         return uploadRgbaImage(img, true);
     }
@@ -1963,32 +1911,6 @@ public final class ComGL {
         }
         p.closePath();
         g.fill(p);
-    }
-
-    private static int bakeBlockOutlineTexture() {
-        int s = 96;
-        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = createIconGraphics(img);
-        g.setStroke(new BasicStroke(6.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.drawRoundRect(18, 18, 60, 60, 8, 8);
-        g.drawLine(32, 32, 64, 32);
-        g.drawLine(32, 64, 64, 64);
-        g.drawLine(32, 32, 32, 64);
-        g.drawLine(64, 32, 64, 64);
-        g.dispose();
-        return uploadRgbaImage(img, true);
-    }
-
-    private static int bakeBossBarTexture() {
-        int s = 96;
-        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = createIconGraphics(img);
-        g.setStroke(new BasicStroke(5.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.drawRoundRect(10, 42, 76, 18, 8, 8);
-        g.fillRoundRect(14, 46, 52, 10, 5, 5);
-        g.fillRoundRect(30, 26, 36, 8, 4, 4);
-        g.dispose();
-        return uploadRgbaImage(img, true);
     }
 
     private static int bakeFreelookTexture() {
@@ -2088,21 +2010,6 @@ public final class ComGL {
         return uploadRgbaImage(img, true);
     }
 
-    private static int bakeHurtCamTexture() {
-        int s = 96;
-        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = createIconGraphics(img);
-        g.setStroke(new BasicStroke(5.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.drawRoundRect(20, 28, 56, 42, 10, 10);
-        g.drawOval(36, 37, 24, 24);
-        g.drawLine(12, 34, 16, 48);
-        g.drawLine(84, 34, 80, 48);
-        g.drawLine(36, 16, 48, 22);
-        g.drawLine(60, 16, 48, 22);
-        g.dispose();
-        return uploadRgbaImage(img, true);
-    }
-
     private static int bakeDamageTintTexture() {
         int s = 96;
         BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
@@ -2137,20 +2044,6 @@ public final class ComGL {
         return uploadRgbaImage(img, true);
     }
 
-    private static int bakeActionBarTexture() {
-        int s = 96;
-        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = createIconGraphics(img);
-        g.setStroke(new BasicStroke(5.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.drawRoundRect(14, 52, 68, 22, 8, 8);
-        g.fillRoundRect(24, 30, 48, 12, 6, 6);
-        g.fillRect(22, 60, 12, 6);
-        g.fillRect(42, 60, 12, 6);
-        g.fillRect(62, 60, 12, 6);
-        g.dispose();
-        return uploadRgbaImage(img, true);
-    }
-
     private static int bakeF3DisplayTexture() {
         int s = 96;
         BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
@@ -2163,33 +2056,6 @@ public final class ComGL {
         int tx = (s - fm.stringWidth(txt)) / 2;
         int ty = (s + fm.getAscent() - fm.getDescent()) / 2 + 1;
         g.drawString(txt, tx, ty);
-        g.dispose();
-        return uploadRgbaImage(img, true);
-    }
-
-    private static int bake17VisualsTexture() {
-        int s = 96;
-        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = createIconGraphics(img);
-        double cx = s * 0.5;
-        double cy = s * 0.5;
-        double r = 34.0;
-        g.setStroke(new BasicStroke(6.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.draw(new Arc2D.Double(cx - r, cy - r, r * 2.0, r * 2.0, 18.0, 144.0, Arc2D.OPEN));
-        g.draw(new Arc2D.Double(cx - r, cy - r, r * 2.0, r * 2.0, 198.0, 144.0, Arc2D.OPEN));
-        drawArrowHead(g, cx, cy, r, Math.toRadians(18.0), 1.0);
-        drawArrowHead(g, cx, cy, r, Math.toRadians(198.0), 1.0);
-        Path2D.Double eye = new Path2D.Double();
-        eye.moveTo(cx - 21.0, cy);
-        eye.quadTo(cx, cy - 17.5, cx + 21.0, cy);
-        eye.quadTo(cx, cy + 17.5, cx - 21.0, cy);
-        eye.closePath();
-        g.fill(eye);
-        g.setComposite(java.awt.AlphaComposite.Clear);
-        g.fill(new Ellipse2D.Double(cx - 8.5, cy - 8.5, 17.0, 17.0));
-        g.setComposite(java.awt.AlphaComposite.SrcOver);
-        g.setColor(Color.WHITE);
-        g.fill(new Ellipse2D.Double(cx - 4.0, cy - 4.0, 8.0, 8.0));
         g.dispose();
         return uploadRgbaImage(img, true);
     }
@@ -2462,14 +2328,14 @@ public final class ComGL {
         GL11.glDisable(GL11.GL_TEXTURE_2D);
     }
 
-    public static boolean drawAvatar(float x, float y, float size) {
-        int tex = getAvatarTexture();
+    public static boolean drawAvatar(String path, float x, float y, float size) {
+        int tex = getAvatarTexture(path);
         if (tex <= 0) {
             return false;
         }
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, tex);
-        GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+        color(0xFFFFFFFF);
         GL11.glBegin(GL11.GL_QUADS);
         GL11.glTexCoord2f(0.0f, 0.0f);
         GL11.glVertex2f(x, y);
@@ -2504,15 +2370,20 @@ public final class ComGL {
         return logoTextureId;
     }
 
-    private static int getAvatarTexture() {
-        if (avatarAttempted) {
-            return avatarTextureId;
-        }
-        avatarAttempted = true;
-        String path = System.getProperty("com.avatar.path");
+    private static int getAvatarTexture(String path) {
         if (path == null || path.trim().isEmpty()) {
             return -1;
         }
+        Integer known = AVATARS.get(path);
+        if (known != null) {
+            return known.intValue();
+        }
+        long now = System.currentTimeMillis();
+        Long next = AVATAR_CHECKS.get(path);
+        if (next != null && now < next.longValue()) {
+            return -1;
+        }
+        AVATAR_CHECKS.put(path, Long.valueOf(now + 1000L));
         File file = new File(path);
         if (!file.isFile() || file.length() != 256L) {
             return -1;
@@ -2545,11 +2416,11 @@ public final class ComGL {
             GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
             GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, 8, 8, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, rgba);
             GL11.glPopClientAttrib();
-            avatarTextureId = tex;
+            AVATARS.put(path, Integer.valueOf(tex));
+            return tex;
         } catch (Throwable ignored) {
-            avatarTextureId = -1;
+            return -1;
         }
-        return avatarTextureId;
     }
 
     static int uploadRgbaImage(BufferedImage img, boolean linear) {
@@ -2608,12 +2479,6 @@ public final class ComGL {
         }
         GL11.glPopClientAttrib();
         return tex;
-    }
-
-    static void drawImage(int tex, float x, float y, float w, float h) {
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        ClientAssets.drawTexture(tex, x, y, w, h, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
     }
 
     static void drawVerticalGradient(float x, float y, float w, float h, int top, int bottom) {

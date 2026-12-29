@@ -3,51 +3,51 @@ package dev.elistrr.com.render;
 import dev.elistrr.com.ComConstants;
 import dev.elistrr.com.ComDebug;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
-import java.io.InputStream;
+public final class ComBackground {
+    public interface Panorama {
+        void draw(Object mainMenu, int scaledW, int scaledH) throws Exception;
+    }
 
-final class ComBackground {
-    private static final float[] STOPS = {0.0f, 0.24f, 0.60f, 1.0f};
-    private static final int[] SHADE = {0xB80E1218, 0x850F1622, 0x780F1622, 0xD00E1014};
-    private static boolean attempted = false;
-    private static int texture = -1;
-    private static float imageW = 1.0f;
-    private static float imageH = 1.0f;
+    private static final float[] STOPS = {0.0f, 0.24f, 0.70f, 1.0f};
+    private static final int[] SHADE = {0x700E1218, 0x380E1218, 0x380E1218, 0x800E1014};
+    private static Panorama panorama = null;
+    private static boolean failed = false;
 
     private ComBackground() {
     }
 
-    static void draw(float w, float h) {
-        load();
-        ComGL.drawRect(0.0f, 0.0f, w, h, ComConstants.COLOR_BG_BASE);
-        if (texture > 0) {
-            float scale = Math.max(w / imageW, h / imageH);
-            float drawW = imageW * scale;
-            float drawH = imageH * scale;
-            ComGL.drawImage(texture, (w - drawW) * 0.5f, (h - drawH) * 0.5f, drawW, drawH);
-        }
-        for (int i = 0; i + 1 < STOPS.length; i++) {
-            ComGL.drawVerticalGradient(0.0f, STOPS[i] * h, w, (STOPS[i + 1] - STOPS[i]) * h, SHADE[i], SHADE[i + 1]);
+    public static void setPanorama(Panorama source) {
+        panorama = source;
+    }
+
+    static void draw(Object mainMenu, int scaledW, int scaledH, int displayW, int displayH) {
+        boolean drawn = drawPanorama(mainMenu, scaledW, scaledH);
+        ComGL.beginOverlayF(scaledW, scaledH, displayW, displayH);
+        try {
+            if (drawn) {
+                ComGL.blurCurrentFramebufferF(displayW, displayH, scaledW, scaledH);
+            } else {
+                ComGL.drawRect(0.0f, 0.0f, scaledW, scaledH, ComConstants.COLOR_BG_BASE);
+            }
+            for (int i = 0; i + 1 < STOPS.length; i++) {
+                ComGL.drawVerticalGradient(0.0f, STOPS[i] * scaledH, scaledW, (STOPS[i + 1] - STOPS[i]) * scaledH, SHADE[i], SHADE[i + 1]);
+            }
+        } finally {
+            ComGL.endOverlay();
         }
     }
 
-    private static void load() {
-        if (attempted) {
-            return;
+    private static boolean drawPanorama(Object mainMenu, int scaledW, int scaledH) {
+        if (panorama == null || failed) {
+            return false;
         }
-        attempted = true;
-        try (InputStream in = ComBackground.class.getResourceAsStream("/assets/com/wallpaper.jpg")) {
-            BufferedImage img = in == null ? null : ImageIO.read(in);
-            if (img == null) {
-                ComDebug.log("wallpaper not found");
-                return;
-            }
-            imageW = img.getWidth();
-            imageH = img.getHeight();
-            texture = ComGL.uploadRgbaImage(img, true);
+        try {
+            panorama.draw(mainMenu, scaledW, scaledH);
+            return true;
         } catch (Throwable ex) {
-            ComDebug.log("wallpaper failed: " + ex);
+            failed = true;
+            ComDebug.log("panorama failed: " + ex);
+            return false;
         }
     }
 }

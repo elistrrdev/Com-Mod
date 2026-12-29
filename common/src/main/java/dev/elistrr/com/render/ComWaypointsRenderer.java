@@ -67,6 +67,19 @@ public final class ComWaypointsRenderer {
         searchFocused = false;
     }
 
+    static boolean isModalOpen() {
+        return modalOpen;
+    }
+
+    private static int indexOf(int[] values, int wanted) {
+        for (int i = 0; i < values.length; i++) {
+            if (values[i] == wanted) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
     static void closeModal() {
         modalOpen = false;
         editingId = null;
@@ -134,12 +147,11 @@ public final class ComWaypointsRenderer {
         float filterY = topY + 18.0f;
         int[] dims = {99, 0, -1, 1};
         String[] labels = {"ALL", "OVERWORLD", "NETHER", "END"};
-        float fx = px;
+        float[] widths = new float[dims.length];
         for (int i = 0; i < dims.length; i++) {
-            float fw = Math.max(30.0f, ComFont.semibold().getWidth(labels[i], 6.4f) + 12.0f);
-            ComUi.pill(fx, filterY, fw, 12.5f, labels[i], 6.4f, dimFilter == dims[i], hit(mx, my, fx, filterY, fw, 12.5f));
-            fx += fw + 3.5f;
+            widths[i] = Math.max(30.0f, ComFont.semibold().getWidth(labels[i], 6.4f) + 12.0f);
         }
+        float fx = ComUi.pills("waypoint filter", px, filterY, 12.5f, 3.5f, widths, labels, 6.4f, indexOf(dims, dimFilter), mx, my);
         String worldTag = !modOn ? "Module Disabled" : (inWorld ? WaypointManager.currentWorldKey : "All Worlds");
         ComFont.regular().drawRightString(ComUi.fit(ComFont.regular(), worldTag, px + pw - fx - 4.0f, 6.2f), px + pw, filterY + 3.2f, 6.2f, modOn ? 0xFF9EA6B5 : 0xFFFF8888);
 
@@ -236,12 +248,8 @@ public final class ComWaypointsRenderer {
         ComFont.semibold().drawString("DIMENSION", fx, y, 6.2f, 0xFF9EA6B5);
         int[] dims = {0, -1, 1};
         String[] dLabels = {"OVERWORLD", "NETHER", "END"};
-        float dx = fx;
-        for (int i = 0; i < 3; i++) {
-            float dw = (fw - 8.0f) / 3.0f;
-            ComUi.pill(dx, y + 9.0f, dw, 14.0f, dLabels[i], 6.8f, formDim == dims[i], hit(mx, my, dx, y + 9.0f, dw, 14.0f));
-            dx += dw + 4.0f;
-        }
+        float dw = (fw - 8.0f) / 3.0f;
+        ComUi.pills("waypoint dimension", fx, y + 9.0f, 14.0f, 4.0f, new float[]{dw, dw, dw}, dLabels, 6.8f, indexOf(dims, formDim), mx, my);
         y += 32.5f;
 
         ComFont.semibold().drawString("COLOR & DISPLAY", fx, y, 6.2f, 0xFF9EA6B5);
