@@ -233,14 +233,26 @@ public abstract class MinecraftMixin {
         return SavesFolder.NAME;
     }
 
+    private boolean comPlaying() {
+        try {
+            return Mouse.isGrabbed() && fCurrentScreen != null && fCurrentScreen.get(this) == null;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     @Inject(method = "al()V", at = @At("HEAD"), remap = false)
     private void comClickMouse(CallbackInfo ci) {
-        CpsTracker.recordValidLeft();
+        if (comPlaying()) {
+            CpsTracker.recordValidLeft();
+        }
     }
 
     @Inject(method = "am()V", at = @At("HEAD"), remap = false)
     private void comRightClickMouse(CallbackInfo ci) {
-        CpsTracker.recordValidRight();
+        if (comPlaying()) {
+            CpsTracker.recordValidRight();
+        }
     }
 
     @Redirect(
@@ -262,7 +274,7 @@ public abstract class MinecraftMixin {
         remap = false
     )
     private void comRedirectMouseKeyState(int keyCode, boolean pressed) {
-        if (pressed) {
+        if (pressed && comPlaying()) {
             if (keyCode == -100) {
                 CpsTracker.recordRawLeft();
             } else if (keyCode == -99) {
@@ -440,7 +452,7 @@ public abstract class MinecraftMixin {
                 ModuleSnapshots.keyS = isKeyBindDown(fKeyBack.get(gs));
                 ModuleSnapshots.keyD = isKeyBindDown(fKeyRight.get(gs));
                 ModuleSnapshots.keySpace = isKeyBindDown(fKeyJump.get(gs));
-                ModuleSnapshots.updateMouseButtons(lmbDown, rmbDown);
+                ModuleSnapshots.updateMouseButtons(inWorldNoGui && Mouse.isGrabbed(), lmbDown, rmbDown);
                 ModuleSnapshots.labelW = keyLabel(fKeyForward.get(gs), "W");
                 ModuleSnapshots.labelA = keyLabel(fKeyLeft.get(gs), "A");
                 ModuleSnapshots.labelS = keyLabel(fKeyBack.get(gs), "S");

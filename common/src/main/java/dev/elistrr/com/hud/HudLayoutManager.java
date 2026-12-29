@@ -41,18 +41,16 @@ public class HudLayoutManager {
 
     public void loadPositionsFromProfile() {
         java.util.Map<String, dev.elistrr.com.config.ProfileData.HudPos> saved = ComRuntime.getProfiles().getActiveProfile().hudPositions;
-        if (saved == null) {
-            return;
-        }
         for (HudElement el : elements) {
-            dev.elistrr.com.config.ProfileData.HudPos pos = saved.get(el.getModuleId());
-            if (pos != null) {
-                el.setNormalizedPos(pos.nx, pos.ny);
-                el.setScale(pos.scale);
-                el.clearRenderedBounds();
+            dev.elistrr.com.config.ProfileData.HudPos pos = saved == null ? null : saved.get(el.getModuleId());
+            if (pos == null) {
+                el.resetPosition();
+                continue;
             }
+            el.restorePosition(pos.nx, pos.ny, pos.anchorX, pos.anchorY);
+            el.setScale(pos.scale);
         }
-        dev.elistrr.com.ComDebug.log("HUD loaded positions count=" + saved.size());
+        dev.elistrr.com.ComDebug.log("HUD loaded positions count=" + (saved == null ? 0 : saved.size()));
     }
 
     public void savePositionsToProfile() {
@@ -61,7 +59,7 @@ public class HudLayoutManager {
             prof.hudPositions = new java.util.LinkedHashMap<String, dev.elistrr.com.config.ProfileData.HudPos>();
         }
         for (HudElement el : elements) {
-            prof.hudPositions.put(el.getModuleId(), new dev.elistrr.com.config.ProfileData.HudPos(el.getNx(), el.getNy(), el.getScale()));
+            prof.hudPositions.put(el.getModuleId(), new dev.elistrr.com.config.ProfileData.HudPos(el.getNx(), el.getNy(), el.getAnchorX(), el.getAnchorY(), el.getScale()));
         }
         ComRuntime.getProfiles().saveDefaultStore();
     }

@@ -6,11 +6,11 @@ import com.google.gson.reflect.TypeToken;
 import dev.elistrr.com.ComDebug;
 import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.config.ModuleConfigs;
+import dev.elistrr.com.config.SafeStore;
 import org.lwjgl.input.Keyboard;
 
 import java.io.File;
-import java.io.FileReader;
-import java.io.FileWriter;
+import java.io.Reader;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.List;
@@ -76,58 +76,31 @@ public final class WaypointManager {
         if (!f.exists()) {
             return;
         }
-        FileReader reader = null;
-        try {
-            reader = new FileReader(f);
-            Type listType = new TypeToken<List<Waypoint>>() {}.getType();
-            List<Waypoint> parsed = GSON.fromJson(reader, listType);
-            WAYPOINTS.clear();
-            if (parsed != null) {
-                for (Waypoint wp : parsed) {
-                    if (wp != null) {
-                        if (wp.id == null || wp.id.isEmpty()) wp.id = UUID.randomUUID().toString();
-                        if (wp.name == null) wp.name = "Waypoint";
-                        if (wp.color == null || wp.color.isEmpty()) wp.color = "#ff55aaff";
-                        if (wp.worldKey == null || wp.worldKey.isEmpty()) wp.worldKey = "default";
-                        WAYPOINTS.add(wp);
-                    }
-                }
+        List<Waypoint> parsed = SafeStore.load(f, new SafeStore.Parser<List<Waypoint>>() {
+            @Override
+            public List<Waypoint> parse(Reader reader) {
+                Type listType = new TypeToken<List<Waypoint>>() {}.getType();
+                return GSON.fromJson(reader, listType);
             }
-            ComDebug.log("waypoints loaded count=" + WAYPOINTS.size());
-        } catch (Throwable ex) {
-            ComDebug.log("waypoints load error: " + ex);
-        } finally {
-            if (reader != null) {
-                try {
-                    reader.close();
-                } catch (Throwable ignored) {
+        });
+        WAYPOINTS.clear();
+        if (parsed != null) {
+            for (Waypoint wp : parsed) {
+                if (wp != null) {
+                    if (wp.id == null || wp.id.isEmpty()) wp.id = UUID.randomUUID().toString();
+                    if (wp.name == null) wp.name = "Waypoint";
+                    if (wp.color == null || wp.color.isEmpty()) wp.color = "#ff55aaff";
+                    if (wp.worldKey == null || wp.worldKey.isEmpty()) wp.worldKey = "default";
+                    WAYPOINTS.add(wp);
                 }
             }
         }
+        ComDebug.log("waypoints loaded count=" + WAYPOINTS.size());
     }
 
     public static synchronized void save() {
         ensureLoaded();
-        File f = getFile();
-        File parent = f.getParentFile();
-        if (parent != null && !parent.exists()) {
-            parent.mkdirs();
-        }
-        FileWriter writer = null;
-        try {
-            writer = new FileWriter(f);
-            GSON.toJson(WAYPOINTS, writer);
-            writer.flush();
-        } catch (Throwable ex) {
-            ComDebug.log("waypoints save error: " + ex);
-        } finally {
-            if (writer != null) {
-                try {
-                    writer.close();
-                } catch (Throwable ignored) {
-                }
-            }
-        }
+        SafeStore.save(getFile(), GSON.toJson(WAYPOINTS));
     }
 
     public static boolean isDisplayVisible() {

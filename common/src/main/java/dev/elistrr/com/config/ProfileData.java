@@ -17,14 +17,18 @@ public class ProfileData {
     public static class HudPos {
         public float nx;
         public float ny;
+        public float anchorX = -1.0f;
+        public float anchorY = -1.0f;
         public float scale = 1.0f;
 
         public HudPos() {
         }
 
-        public HudPos(float nx, float ny, float scale) {
+        public HudPos(float nx, float ny, float anchorX, float anchorY, float scale) {
             this.nx = nx;
             this.ny = ny;
+            this.anchorX = anchorX;
+            this.anchorY = anchorY;
             this.scale = scale;
         }
     }

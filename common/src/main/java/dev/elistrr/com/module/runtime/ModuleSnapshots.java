@@ -90,6 +90,8 @@ public final class ModuleSnapshots {
     public static boolean keyRmb = false;
     public static boolean lmbTapped = false;
     public static boolean rmbTapped = false;
+    private static boolean lmbFromMenu = false;
+    private static boolean rmbFromMenu = false;
     public static String labelW = "W";
     public static String labelA = "A";
     public static String labelS = "S";
@@ -195,9 +197,11 @@ public final class ModuleSnapshots {
         if (Math.abs(mouseDotY) < 0.05f) mouseDotY = 0.0f;
     }
 
-    public static void updateMouseButtons(boolean lmbDown, boolean rmbDown) {
-        keyLmb = lmbDown || lmbTapped;
-        keyRmb = rmbDown || rmbTapped;
+    public static void updateMouseButtons(boolean playing, boolean lmbDown, boolean rmbDown) {
+        lmbFromMenu = lmbDown && (lmbFromMenu || !playing);
+        rmbFromMenu = rmbDown && (rmbFromMenu || !playing);
+        keyLmb = playing && !lmbFromMenu && (lmbDown || lmbTapped);
+        keyRmb = playing && !rmbFromMenu && (rmbDown || rmbTapped);
         lmbTapped = false;
         rmbTapped = false;
     }

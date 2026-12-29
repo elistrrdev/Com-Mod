@@ -8,6 +8,7 @@ public final class ModuleRegistry {
     private static final List<ModuleMeta> MODULES = new ArrayList<ModuleMeta>();
 
     static {
+        addImpl("1_7_visuals", "1.7 Visuals", "Revert certain visuals and animations to how they behaved on 1.7.", ModuleCategory.MECHANIC);
         addImpl("fps", "FPS", "Display your FPS on the HUD.", ModuleCategory.HUD);
         addImpl("cps", "CPS", "Displays your clicking speed on the HUD.", ModuleCategory.HUD);
         addImpl("toggle_sneak_sprint", "Toggle Sprint/Sneak", "Make the sprinting and sneaking keys toggleable instead of needing to be held down.", ModuleCategory.MECHANIC);
@@ -54,7 +55,6 @@ public final class ModuleRegistry {
         addImpl("overlay", "Overlay", "Configure various texture overlays, tweaks, and modifiers.", ModuleCategory.SERVER);
         addImpl("action_bar", "Action Bar", "Allows you to move and scale Minecraft's action bar.", ModuleCategory.HUD);
         addImpl("f3_display", "F3 Display", "Allows you to move and customize the F3 Debug Screen.", ModuleCategory.HUD);
-        addImpl("1_7_visuals", "1.7 Visuals", "Revert certain visuals and animations to how they behaved on 1.7.", ModuleCategory.MECHANIC);
     }
 
     private ModuleRegistry() {

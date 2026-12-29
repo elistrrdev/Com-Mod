@@ -850,18 +850,16 @@ public abstract class GuiIngameMixin {
             float drawX;
             float drawY;
             if (cfg.lockToVanillaPosition || el == null) {
-                drawX = sw - boxW - 1.0f;
-                drawY = sh * 0.5f + bodyH / 3.0f - boxH;
+                drawX = sw - boxW * s - 1.0f;
+                drawY = sh * 0.5f + (bodyH / 3.0f - boxH) * s;
                 if (el != null) {
                     el.setScale(s);
                     el.setRenderedBounds(drawX, drawY, boxW * s, boxH * s);
                 }
             } else {
-                drawX = el.getX(sw);
-                drawY = el.getY(sh);
-                if (drawX + boxW * s > sw) drawX = Math.max(0.0f, sw - boxW * s);
-                if (drawY + boxH * s > sh) drawY = Math.max(0.0f, sh - boxH * s);
                 el.setScale(s);
+                drawX = el.getX(sw, boxW * s);
+                drawY = el.getY(sh, boxH * s);
                 el.setRenderedBounds(drawX, drawY, boxW * s, boxH * s);
             }
             float r = cfg.roundedCorners ? 3.0f : 0.0f;

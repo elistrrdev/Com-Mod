@@ -3,7 +3,6 @@ package dev.elistrr.com.module.runtime;
 import dev.elistrr.com.ComDebug;
 import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.config.ModuleConfigs;
-import org.lwjgl.input.Mouse;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -19,20 +18,6 @@ public final class CpsTracker {
     private static long lastLogMs = 0L;
 
     private CpsTracker() {
-    }
-
-    public static void recordMenuClick() {
-        if (!Mouse.getEventButtonState()) {
-            return;
-        }
-        int button = Mouse.getEventButton();
-        if (button == 0) {
-            recordRawLeft();
-            recordValidLeft();
-        } else if (button == 1) {
-            recordRawRight();
-            recordValidRight();
-        }
     }
 
     public static synchronized void recordRawLeft() {

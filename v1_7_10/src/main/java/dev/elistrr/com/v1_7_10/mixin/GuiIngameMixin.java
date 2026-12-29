@@ -716,6 +716,24 @@ public abstract class GuiIngameMixin {
         }
     }
 
+    private static void comEnableBlend() {
+        GL11.glEnable(GL11.GL_BLEND);
+        org.lwjgl.opengl.GL14.glBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
+    }
+
+    private static String comTabName(Object scoreboard, String name) {
+        try {
+            Object team = scoreboard == null ? null : mSbPlayerTeam.invoke(scoreboard, name);
+            return team == null ? name : String.valueOf(mTeamFormat.invoke(null, team, name));
+        } catch (Throwable ignored) {
+            return name;
+        }
+    }
+
+    private static boolean comIsBlank(String text) {
+        return text.replaceAll("\u00a7.", "").trim().isEmpty();
+    }
+
     private static void comDrawScoreboard(Object fontRenderer, Object sb, java.util.List<Object> filtered, int width, int height) {
         try {
             dev.elistrr.com.config.ModuleConfigs.ScoreboardConfig cfg = ComRuntime.getModuleConfigs().scoreboard;
@@ -744,18 +762,16 @@ public abstract class GuiIngameMixin {
             float drawX;
             float drawY;
             if (cfg.lockToVanillaPosition || el == null) {
-                drawX = width - boxW - 1.0f;
-                drawY = height * 0.5f + bodyH / 3.0f - boxH;
+                drawX = width - boxW * s - 1.0f;
+                drawY = height * 0.5f + (bodyH / 3.0f - boxH) * s;
                 if (el != null) {
                     el.setScale(s);
                     el.setRenderedBounds(drawX, drawY, boxW * s, boxH * s);
                 }
             } else {
-                drawX = el.getX(width);
-                drawY = el.getY(height);
-                if (drawX + boxW * s > width) drawX = Math.max(0.0f, width - boxW * s);
-                if (drawY + boxH * s > height) drawY = Math.max(0.0f, height - boxH * s);
                 el.setScale(s);
+                drawX = el.getX(width, boxW * s);
+                drawY = el.getY(height, boxH * s);
                 el.setRenderedBounds(drawX, drawY, boxW * s, boxH * s);
             }
             float r = cfg.roundedCorners ? 3.0f : 0.0f;
@@ -766,8 +782,7 @@ public abstract class GuiIngameMixin {
             try {
                 GL11.glTranslatef(drawX, drawY, 0.0f);
                 GL11.glScalef(s, s, 1.0f);
-                GL11.glEnable(GL11.GL_BLEND);
-                GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                comEnableBlend();
                 if (r > 0.1f) {
                     dev.elistrr.com.render.ComGL.drawRoundedRectCorners(0.0f, 0.0f, boxW, hdrH, r, r, 0.0f, 0.0f, hdrCol);
                     dev.elistrr.com.render.ComGL.drawRoundedRectCorners(0.0f, hdrH, boxW, bodyH, 0.0f, 0.0f, r, r, bgCol);
@@ -972,6 +987,8 @@ public abstract class GuiIngameMixin {
             String selfName = String.valueOf(Class.forName("yz").getMethod("b_").invoke(player));
             Field fName = Class.forName("bjl").getField("a");
             Field fPing = Class.forName("bjl").getField("b");
+            Object world = fWorld.get(mc);
+            Object scoreboard = world == null ? null : Class.forName("ahb").getMethod("W").invoke(world);
 
             java.util.List<Object> list = new java.util.ArrayList<Object>();
             java.util.List<Object> selfList = new java.util.ArrayList<Object>();
@@ -1002,17 +1019,21 @@ public abstract class GuiIngameMixin {
             if (el != null) {
                 el.setScale(s);
                 if (!cfg.lockToVanillaPosition) {
-                    drawX = el.getX(sw);
-                    drawY = el.getY(sh);
+                    drawX = el.getX(sw, boxW * s);
+                    drawY = el.getY(sh, boxH * s);
                 }
                 el.setRenderedBounds(drawX, drawY, boxW * s, boxH * s);
             }
             int bgCol = dev.elistrr.com.module.runtime.TabEditorState.parseArgb(cfg.backgroundColor, 0x80000000);
             int baseRowCol = dev.elistrr.com.module.runtime.TabEditorState.parseArgb(cfg.rowColor, 0x20FFFFFF);
+            GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT);
             GL11.glPushMatrix();
             try {
                 GL11.glTranslatef(drawX, drawY, 0.0f);
                 GL11.glScalef(s, s, 1.0f);
+                GL11.glDisable(GL11.GL_DEPTH_TEST);
+                GL11.glDisable(GL11.GL_LIGHTING);
+                comEnableBlend();
                 dev.elistrr.com.render.ComGL.drawRect(-1.0f, -1.0f, cols * colW + 1.0f, rows * 9.0f + 1.0f, bgCol);
                 for (int i = 0; i < totalSlots; i++) {
                     int sx = (i % cols) * colW;
@@ -1031,12 +1052,15 @@ public abstract class GuiIngameMixin {
                     } else {
                         rCol = baseRowCol;
                     }
+                    comEnableBlend();
                     dev.elistrr.com.render.ComGL.drawRect(sx, sy, colW - 1.0f, 8.0f, rCol);
                     if (info == null) continue;
                     int nameCol = (isSelf && cfg.highlightOwnName) ? (dev.elistrr.com.module.runtime.TabEditorState.parseArgb(cfg.ownNameColor, 0xFFFF0000) | 0xFF000000) : 0xFFFFFFFF;
                     GL11.glEnable(GL11.GL_TEXTURE_2D);
                     GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
-                    mFrDraw.invoke(fr, nm, Integer.valueOf(sx), Integer.valueOf(sy), Integer.valueOf(nameCol), Boolean.valueOf(cfg.addShadowForName));
+                    String shown = comTabName(scoreboard, nm);
+                    if (comIsBlank(shown)) continue;
+                    mFrDraw.invoke(fr, shown, Integer.valueOf(sx), Integer.valueOf(sy), Integer.valueOf(nameCol), Boolean.valueOf(cfg.addShadowForName));
                     if (!cfg.hidePing && (!cfg.hidePingIfOver500 || ping <= 500)) {
                         if (cfg.displayPingAsNumber) {
                             String pStr = String.valueOf(Math.max(0, ping));
@@ -1049,6 +1073,7 @@ public abstract class GuiIngameMixin {
                 }
             } finally {
                 GL11.glPopMatrix();
+                GL11.glPopAttrib();
             }
         } catch (Throwable ex) {
             ComDebug.log("1.7.10 tab editor error: " + ex);

@@ -338,12 +338,12 @@ public final class HudRenderer {
         String inner = ToggleSprintSneakController.getHudText(preview);
         if (inner.isEmpty() && !preview) return;
         if (cfg.iconMode) {
-            float x = el.getX(scaledW);
-            float y = el.getY(scaledH);
             float s = st.scale;
             float iconBox = 14.0f * s;
             float boxW = st.showBackground && st.staticWidth ? st.bgWidth * s : iconBox + 6.0f * s;
             float boxH = st.showBackground && st.staticHeight ? st.bgHeight * s : iconBox;
+            float x = el.getX(scaledW, boxW);
+            float y = el.getY(scaledH, boxH);
             el.setRenderedBounds(x, y, boxW, boxH);
             drawBgAndBorder(x, y, boxW, boxH, st);
             ComGL.drawModuleIcon("toggle_sneak_sprint", x + boxW * 0.5f, y + boxH * 0.5f, 10.5f * s, parseArgb(st.textColor, 0xFFFFFFFF));
@@ -419,8 +419,8 @@ public final class HudRenderer {
             totalH = lineH + pad * 1.6f;
         }
 
-        float bx = el.getX(scaledW);
-        float by = el.getY(scaledH);
+        float bx = el.getX(scaledW, totalW);
+        float by = el.getY(scaledH, totalH);
         if (bx + totalW > scaledW) bx = Math.max(0.0f, scaledW - totalW);
         if (by + totalH > scaledH) by = Math.max(0.0f, scaledH - totalH);
         el.setRenderedBounds(bx, by, totalW, totalH);
@@ -505,7 +505,7 @@ public final class HudRenderer {
         float box = cfg.boxSize * s;
         float gap = 2.0f * s;
         float totalW = box * 3.0f + gap * 2.0f;
-        float x = el.getX(scaledW);
+        float x = el.getX(scaledW, totalW);
         float y = el.getY(scaledH);
         float cy = y;
 
@@ -722,17 +722,21 @@ public final class HudRenderer {
         float iconS = 16.0f * s;
         float step = (cfg.vanillaMode ? 17.0f : (cfg.movePiecesIndividually ? 23.0f : 20.0f)) * s;
         float x = el.getX(scaledW);
-        float y = el.getY(scaledH);
         float ts = 0.88f * s;
         float fs = VanillaFont.getLineHeight(ts);
-        float cx = x;
-        float cy = y;
 
         String pos = cfg.vanillaMode ? "Right" : (cfg.damagePosition == null ? "Auto" : cfg.damagePosition);
         if ("Auto".equalsIgnoreCase(pos)) {
             pos = x > scaledW * 0.5f ? "Left" : "Right";
         }
 
+        boolean showProtection = cfg.protection && (!cfg.onlyShowInInventory || ModuleSnapshots.inventoryOpen || preview);
+        float rowStep = (("Top".equalsIgnoreCase(pos) || "Bottom".equalsIgnoreCase(pos)) ? 26.0f : 20.0f) * s;
+        float protH = showProtection ? VanillaFont.getLineHeight(0.9f * cfg.protectionScale) + 6.0f : 0.0f;
+        float listH = horiz ? 24.0f * s : Math.max(step, slots.size() * rowStep + protH);
+        float y = el.getY(scaledH, listH);
+        float cx = x;
+        float cy = y;
         if (!cfg.vanillaMode && cfg.style.showBackground && !slots.isEmpty()) {
             float bgW = horiz ? slots.size() * 44.0f * s : 64.0f * s;
             float bgH = horiz ? 24.0f * s : slots.size() * step;
@@ -825,11 +829,11 @@ public final class HudRenderer {
             if (horiz) {
                 cx += (label.isEmpty() ? 20.0f : 48.0f) * s;
             } else {
-                cy += (("Top".equalsIgnoreCase(pos) || "Bottom".equalsIgnoreCase(pos)) ? 26.0f : 20.0f) * s;
+                cy += rowStep;
             }
         }
 
-        if (cfg.protection && (!cfg.onlyShowInInventory || ModuleSnapshots.inventoryOpen || preview)) {
+        if (showProtection) {
             int pLvl = preview ? 8 : ModuleSnapshots.protectionLevel;
             String pText = "Prot " + pLvl;
             float pScale = 0.9f * cfg.protectionScale;
@@ -842,9 +846,7 @@ public final class HudRenderer {
             cy += pH + 6.0f;
         }
         float arW = horiz ? Math.max(iconS, cx - x) : (56.0f * s);
-        float arH = horiz ? (24.0f * s) : Math.max(step, cy - y);
-        float arX = ("Left".equalsIgnoreCase(pos) && !horiz) ? x : x;
-        el.setRenderedBounds(arX, y, arW, arH);
+        el.setRenderedBounds(x, y, arW, listH);
     }
 
     private static int armorMaterialColor(String name, float pct, ModuleConfigs.ArmorStatusConfig cfg) {
@@ -886,8 +888,8 @@ public final class HudRenderer {
         boolean drawBg = st.showBackground || forceBg;
         float boxW = (drawBg && st.staticWidth) ? Math.max(autoW, st.bgWidth * s) : autoW;
         float boxH = (drawBg && st.staticHeight) ? Math.max(autoH, st.bgHeight * s) : autoH;
-        float x = el.getX(scaledW);
-        float y = el.getY(scaledH);
+        float x = el.getX(scaledW, boxW);
+        float y = el.getY(scaledH, boxH);
         if (x + boxW > scaledW) x = Math.max(0.0f, scaledW - boxW);
         if (y + boxH > scaledH) y = Math.max(0.0f, scaledH - boxH);
         el.setRenderedBounds(x, y, boxW, boxH);
@@ -1018,9 +1020,6 @@ public final class HudRenderer {
             list.addAll(bad);
         }
 
-        float x = el.getX(scaledW);
-        float y = el.getY(scaledH);
-        float lineH = VanillaFont.getLineHeight(s);
         boolean blinkOn = !cfg.blink || ((System.currentTimeMillis() / 250L) % 2L == 0L);
 
         if ("Minimal".equalsIgnoreCase(cfg.mode) || "Vanilla".equalsIgnoreCase(cfg.mode)) {
@@ -1028,16 +1027,18 @@ public final class HudRenderer {
             float tile = (vanilla ? 24.0f : 22.0f) * s;
             float gap = (vanilla && cfg.useVanillaSpacing ? 25.0f : (vanilla ? 26.0f : 24.0f)) * s;
             int tpl = Math.max(1, cfg.tilesPerLine);
-            float maxRx = x + tile;
-            float maxRy = y + tile;
+            int lineLen = Math.min(tpl, list.size());
+            int lineCount = (list.size() + tpl - 1) / tpl;
+            float gridW = ((cfg.horizontal ? lineLen : lineCount) - 1) * gap + tile;
+            float gridH = ((cfg.horizontal ? lineCount : lineLen) - 1) * (tile + 4.0f * s) + tile;
+            float x = el.getX(scaledW, gridW);
+            float y = el.getY(scaledH, gridH);
             for (int i = 0; i < list.size(); i++) {
                 ModuleSnapshots.PotionEntry e = list.get(i);
                 int row = i / tpl;
                 int col = i % tpl;
                 float tx = x + (cfg.horizontal ? col * gap : row * gap);
                 float ty = y + (cfg.horizontal ? row * (tile + 4.0f * s) : col * (tile + 4.0f * s));
-                if (tx + tile > maxRx) maxRx = tx + tile;
-                if (ty + tile > maxRy) maxRy = ty + tile;
                 if (st.showBackground) {
                     drawBgAndBorder(tx, ty, tile, tile, st);
                 } else {
@@ -1076,10 +1077,11 @@ public final class HudRenderer {
                     drawText(amp, ax, ay, as, ic, st.textShadow);
                 }
             }
-            el.setRenderedBounds(x, y, maxRx - x, maxRy - y);
+            el.setRenderedBounds(x, y, gridW, gridH);
             return;
         }
 
+        float lineH = VanillaFont.getLineHeight(s);
         float rowH = 18.0f * s;
         float maxW = 60.0f * s;
         for (int i = 0; i < list.size(); i++) {
@@ -1090,9 +1092,13 @@ public final class HudRenderer {
             float w2 = dur.isEmpty() ? 0.0f : VanillaFont.getWidth(dur, 0.85f * s);
             maxW = Math.max(maxW, Math.max(w1, w2) + 18.0f * s);
         }
-        el.setRenderedBounds(x - 3.0f * s, y - 2.0f * s, maxW + 6.0f * s, list.size() * rowH + 4.0f * s);
+        float listW = maxW + 6.0f * s;
+        float listH = list.size() * rowH + 4.0f * s;
+        float x = el.getX(scaledW, listW) + 3.0f * s;
+        float y = el.getY(scaledH, listH) + 2.0f * s;
+        el.setRenderedBounds(x - 3.0f * s, y - 2.0f * s, listW, listH);
         if (st.showBackground) {
-            drawBgAndBorder(x - 3.0f * s, y - 2.0f * s, maxW + 6.0f * s, list.size() * rowH + 4.0f * s, st);
+            drawBgAndBorder(x - 3.0f * s, y - 2.0f * s, listW, listH, st);
         }
         for (int i = 0; i < list.size(); i++) {
             ModuleSnapshots.PotionEntry e = list.get(i);
@@ -1185,8 +1191,6 @@ public final class HudRenderer {
         el.setScale(s);
         float yaw = preview ? 180.0f : ModuleSnapshots.yaw;
         float normYaw = ((yaw % 360.0f) + 360.0f) % 360.0f;
-        float x = el.getX(scaledW);
-        float y = el.getY(scaledH);
         String style = cfg.hudStyle == null ? "Normal" : cfg.hudStyle;
 
         if ("Simple".equalsIgnoreCase(style)) {
@@ -1196,6 +1200,8 @@ public final class HudRenderer {
             float pad = 4.0f * s;
             float bw = tw + pad * 2.0f;
             float bh = th + pad * 1.5f;
+            float x = el.getX(scaledW, bw);
+            float y = el.getY(scaledH, bh);
             el.setRenderedBounds(x, y, bw, bh);
             if (cfg.style.showBackground) drawBgAndBorder(x, y, bw, bh, cfg.style);
             drawText(dir, x + pad, y + pad * 0.75f, s, parseArgb(cfg.directionColor, 0xFFFFFFFF), cfg.textShadow);
@@ -1205,6 +1211,8 @@ public final class HudRenderer {
             String[] labels = {"S", "SW", "W", "NW", "N", "NE", "E", "SE"};
             float w = 84.0f * s;
             float h = 14.0f * s;
+            float x = el.getX(scaledW, w);
+            float y = el.getY(scaledH, h);
             el.setRenderedBounds(x, y, w, h);
             int idx = Math.round(normYaw / 45.0f) % 8;
             String prev = labels[(idx + 7) % 8];
@@ -1221,6 +1229,9 @@ public final class HudRenderer {
         }
         if ("Real Compass".equalsIgnoreCase(style)) {
             float rad = 20.0f * s;
+            float size = rad * 2.0f + 4.0f * s;
+            float x = el.getX(scaledW, size) + 2.0f * s;
+            float y = el.getY(scaledH, size) + 2.0f * s;
             float cx = x + rad;
             float cy = y + rad;
             el.setRenderedBounds(x - 2.0f * s, y - 2.0f * s, rad * 2.0f + 4.0f * s, rad * 2.0f + 4.0f * s);
@@ -1243,7 +1254,8 @@ public final class HudRenderer {
 
         float barW = cfg.width * 0.45f * s;
         float barH = (cfg.showMarkerValue ? 20.0f : 14.0f) * s;
-        if (x + barW > scaledW) x = Math.max(0.0f, scaledW - barW);
+        float x = el.getX(scaledW, barW);
+        float y = el.getY(scaledH, barH);
         el.setRenderedBounds(x, y, barW, barH);
         if (cfg.style.showBackground) {
             drawBgAndBorder(x, y, barW, barH, cfg.style);
@@ -1353,8 +1365,8 @@ public final class HudRenderer {
         float headerH = 11.0f * s;
         float bodyH = names.length * 9.0f * s;
         float boxH = headerH + bodyH;
-        float x = cfg.lockToVanillaPosition ? (scaledW - boxW - 1.0f) : el.getX(scaledW);
-        float y = cfg.lockToVanillaPosition ? (scaledH * 0.5f + bodyH / 3.0f - boxH) : el.getY(scaledH);
+        float x = cfg.lockToVanillaPosition ? (scaledW - boxW - 1.0f) : el.getX(scaledW, boxW);
+        float y = cfg.lockToVanillaPosition ? (scaledH * 0.5f + bodyH / 3.0f - boxH) : el.getY(scaledH, boxH);
         x = Math.max(0.0f, Math.min(x, scaledW - boxW));
         y = Math.max(0.0f, Math.min(y, scaledH - boxH));
         el.setRenderedBounds(x, y, boxW, boxH);
@@ -1406,8 +1418,8 @@ public final class HudRenderer {
         float gap = (tw > 0.0f && sw > 0.0f) ? 4.0f * s : 0.0f;
         float boxH = Math.max(14.0f, tH + gap + sH + 2.0f * s);
 
-        float leftX = cfg.lockToVanillaPosition ? (scaledW * 0.5f - boxW * 0.5f) : el.getX(scaledW);
-        float topY = cfg.lockToVanillaPosition ? (scaledH * 0.42f - boxH * 0.5f) : el.getY(scaledH);
+        float leftX = cfg.lockToVanillaPosition ? (scaledW * 0.5f - boxW * 0.5f) : el.getX(scaledW, boxW);
+        float topY = cfg.lockToVanillaPosition ? (scaledH * 0.42f - boxH * 0.5f) : el.getY(scaledH, boxH);
         if (leftX + boxW > scaledW) leftX = Math.max(0.0f, scaledW - boxW);
         if (topY + boxH > scaledH) topY = Math.max(0.0f, scaledH - boxH);
         float cx = leftX + boxW * 0.5f;
@@ -1440,8 +1452,8 @@ public final class HudRenderer {
             float nh = VanillaFont.getLineHeight(s * 0.85f);
             float totalW = bw + 4.0f * s + nw + pad * 2.0f;
             float totalH = Math.max(bh, nh) + pad * 2.0f;
-            float x = el.getX(scaledW);
-            float y = el.getY(scaledH);
+            float x = el.getX(scaledW, totalW);
+            float y = el.getY(scaledH, totalH);
             if (x + totalW > scaledW) x = Math.max(0.0f, scaledW - totalW);
             if (y + totalH > scaledH) y = Math.max(0.0f, scaledH - totalH);
             el.setRenderedBounds(x, y, totalW, totalH);
@@ -1480,8 +1492,8 @@ public final class HudRenderer {
         float padY = 3.0f * s;
         float boxW = pw + nw + padX * 2.0f;
         float boxH = textH + padY * 2.0f;
-        float x = el.getX(scaledW);
-        float y = el.getY(scaledH);
+        float x = el.getX(scaledW, boxW);
+        float y = el.getY(scaledH, boxH);
         if (x + boxW > scaledW) x = Math.max(0.0f, scaledW - boxW);
         if (y + boxH > scaledH) y = Math.max(0.0f, scaledH - boxH);
         el.setRenderedBounds(x, y, boxW, boxH);
@@ -1528,10 +1540,10 @@ public final class HudRenderer {
         float cell = 18.0f * s;
         float gap = cfg.grouped ? (2.0f * s) : (4.0f * s);
         float pad = 3.0f * s;
-        float x = el.getX(scaledW);
-        float y = el.getY(scaledH);
         float totalW = count * cell + (count - 1) * gap + pad * 2.0f;
         float totalH = cell + pad * 2.0f;
+        float x = el.getX(scaledW, totalW);
+        float y = el.getY(scaledH, totalH);
         if (x + totalW > scaledW) x = Math.max(0.0f, scaledW - totalW);
         if (y + totalH > scaledH) y = Math.max(0.0f, scaledH - totalH);
         el.setRenderedBounds(x, y, totalW, totalH);
@@ -1590,8 +1602,8 @@ public final class HudRenderer {
         float nh = VanillaFont.getLineHeight(s);
         float totalW = iconSize + 3.0f * s + nw + pad * 2.0f;
         float totalH = Math.max(iconSize, nh) + pad * 2.0f;
-        float x = el.getX(scaledW);
-        float y = el.getY(scaledH);
+        float x = el.getX(scaledW, totalW);
+        float y = el.getY(scaledH, totalH);
         if (x + totalW > scaledW) x = Math.max(0.0f, scaledW - totalW);
         if (y + totalH > scaledH) y = Math.max(0.0f, scaledH - totalH);
         el.setRenderedBounds(x, y, totalW, totalH);
@@ -1690,8 +1702,8 @@ public final class HudRenderer {
         float contentW = iconSize + gap + textW;
         float boxW = st.showBackground && st.staticWidth ? Math.max(contentW + padX * 2.0f, st.bgWidth * s) : (contentW + padX * 2.0f);
         float boxH = st.showBackground && st.staticHeight ? Math.max(iconSize + padY * 2.0f, st.bgHeight * s) : (Math.max(iconSize, lineH) + padY * 2.0f);
-        float x = el.getX(scaledW);
-        float y = el.getY(scaledH);
+        float x = el.getX(scaledW, boxW);
+        float y = el.getY(scaledH, boxH);
         if (x + boxW > scaledW) x = Math.max(0.0f, scaledW - boxW);
         if (y + boxH > scaledH) y = Math.max(0.0f, scaledH - boxH);
         el.setRenderedBounds(x, y, boxW, boxH);
@@ -1737,8 +1749,8 @@ public final class HudRenderer {
         float barH = 5.0f * s;
         float textH = cfg.renderText ? (VanillaFont.getLineHeight(s) + 1.0f * s) : 0.0f;
         float totalH = textH + (cfg.renderHealth ? barH : 0.0f);
-        float x = cfg.lockToVanillaPosition ? (scaledW - barW) * 0.5f : el.getX(scaledW);
-        float y = cfg.lockToVanillaPosition ? 3.0f : el.getY(scaledH);
+        float x = cfg.lockToVanillaPosition ? (scaledW - barW) * 0.5f : el.getX(scaledW, barW);
+        float y = cfg.lockToVanillaPosition ? 3.0f : el.getY(scaledH, totalH);
         if (x + barW > scaledW) x = Math.max(0.0f, scaledW - barW);
         if (y + totalH > scaledH) y = Math.max(0.0f, scaledH - totalH);
         el.setRenderedBounds(x, y, barW, Math.max(8.0f * s, totalH));
@@ -1771,8 +1783,8 @@ public final class HudRenderer {
         }
         float tw = VanillaFont.getWidth(text, s);
         float th = VanillaFont.getLineHeight(s);
-        float x = cfg.lockToVanillaPosition ? (scaledW - tw) * 0.5f : el.getX(scaledW);
-        float y = cfg.lockToVanillaPosition ? (scaledH - 68.0f) : el.getY(scaledH);
+        float x = cfg.lockToVanillaPosition ? (scaledW - tw) * 0.5f : el.getX(scaledW, tw);
+        float y = cfg.lockToVanillaPosition ? (scaledH - 68.0f) : el.getY(scaledH, th);
         if (x + tw > scaledW) x = Math.max(0.0f, scaledW - tw);
         if (y + th > scaledH) y = Math.max(0.0f, scaledH - th);
         el.setRenderedBounds(x, y, Math.max(20.0f * s, tw), Math.max(8.0f * s, th));
@@ -1857,8 +1869,8 @@ public final class HudRenderer {
         }
         float boxW = maxW + 6.0f * s;
         float boxH = lines.size() * lineH + 4.0f * s;
-        float x = el.getX(scaledW);
-        float y = el.getY(scaledH);
+        float x = el.getX(scaledW, boxW);
+        float y = el.getY(scaledH, boxH);
         if (x + boxW > scaledW) x = Math.max(0.0f, scaledW - boxW);
         if (y + boxH > scaledH) y = Math.max(0.0f, scaledH - boxH);
         el.setRenderedBounds(x, y, boxW, boxH);

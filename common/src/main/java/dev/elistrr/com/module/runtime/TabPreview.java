@@ -56,8 +56,8 @@ public final class TabPreview {
         float boxW = cols * colW;
         float boxH = rows * 9.0f + 1.0f + (header ? 10.0f : 0.0f) + (footer ? 10.0f : 0.0f);
 
-        float x = cfg.lockToVanillaPosition ? (scaledW - boxW * s) * 0.5f : el.getX(scaledW);
-        float y = cfg.lockToVanillaPosition ? 10.0f : el.getY(scaledH);
+        float x = cfg.lockToVanillaPosition ? (scaledW - boxW * s) * 0.5f : el.getX(scaledW, boxW * s);
+        float y = cfg.lockToVanillaPosition ? 10.0f : el.getY(scaledH, boxH * s);
         x = Math.max(0.0f, Math.min(x, scaledW - boxW * s));
         y = Math.max(0.0f, Math.min(y, scaledH - boxH * s));
         el.setRenderedBounds(x, y, boxW * s, boxH * s);

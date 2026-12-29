@@ -243,9 +243,19 @@ public abstract class MinecraftMixin {
         ComDebug.log("1.8.9 borderless complete " + fDisplayW.getInt(mc) + "x" + fDisplayH.getInt(mc));
     }
 
+    private boolean comPlaying() {
+        try {
+            return Mouse.isGrabbed() && fCurrentScreen != null && fCurrentScreen.get(this) == null;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     @Inject(method = "aw()V", at = @At("HEAD"), remap = false)
     private void comClickMouse(CallbackInfo ci) {
-        CpsTracker.recordValidLeft();
+        if (comPlaying()) {
+            CpsTracker.recordValidLeft();
+        }
         try {
             if (fActionTimer != null && fWorld != null && fWorld.get(this) != null) {
                 fActionTimer.setInt(this, 0);
@@ -266,7 +276,9 @@ public abstract class MinecraftMixin {
 
     @Inject(method = "ax()V", at = @At("HEAD"), remap = false)
     private void comRightClickMouse(CallbackInfo ci) {
-        CpsTracker.recordValidRight();
+        if (comPlaying()) {
+            CpsTracker.recordValidRight();
+        }
     }
 
     @Redirect(
@@ -288,7 +300,7 @@ public abstract class MinecraftMixin {
         remap = false
     )
     private void comRedirectMouseKeyState(int keyCode, boolean pressed) {
-        if (pressed) {
+        if (pressed && comPlaying()) {
             if (keyCode == -100) {
                 CpsTracker.recordRawLeft();
             } else if (keyCode == -99) {
@@ -451,7 +463,7 @@ public abstract class MinecraftMixin {
                 ModuleSnapshots.keyS = isKeyBindDown(fKeyBack.get(gs));
                 ModuleSnapshots.keyD = isKeyBindDown(fKeyRight.get(gs));
                 ModuleSnapshots.keySpace = isKeyBindDown(fKeyJump.get(gs));
-                ModuleSnapshots.updateMouseButtons(lmbDown, rmbDown);
+                ModuleSnapshots.updateMouseButtons(inWorldNoGui && Mouse.isGrabbed(), lmbDown, rmbDown);
                 ModuleSnapshots.labelW = keyLabel(fKeyForward.get(gs), "W");
                 ModuleSnapshots.labelA = keyLabel(fKeyLeft.get(gs), "A");
                 ModuleSnapshots.labelS = keyLabel(fKeyBack.get(gs), "S");

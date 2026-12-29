@@ -237,8 +237,8 @@ public final class ComHudEditorRenderer {
             float delta = (dx + dy) * 0.008f;
             draggingElement.setScale(resizeStartScale + delta);
             syncHudScaleToConfig(draggingElement);
-            float nx = resizeRight ? resizeAnchorX : resizeAnchorX - draggingElement.getRenderW();
-            float ny = resizeBottom ? resizeAnchorY : resizeAnchorY - draggingElement.getRenderH();
+            float nx = resizeRight ? resizeAnchorX : resizeAnchorX - draggingElement.getScaledRenderW();
+            float ny = resizeBottom ? resizeAnchorY : resizeAnchorY - draggingElement.getScaledRenderH();
             draggingElement.setPosition(nx, ny, scaledW, scaledH);
         } else {
             String id = draggingElement.getModuleId();
@@ -250,6 +250,8 @@ public final class ComHudEditorRenderer {
                 ComRuntime.getModuleConfigs().titles.lockToVanillaPosition = false;
             } else if ("boss_bar".equals(id)) {
                 ComRuntime.getModuleConfigs().bossBar.lockToVanillaPosition = false;
+            } else if ("action_bar".equals(id)) {
+                ComRuntime.getModuleConfigs().actionBar.lockToVanillaPosition = false;
             }
             ComRuntime.getHud().moveWithSnap(draggingElement, mouseX - dragOffsetX, mouseY - dragOffsetY, scaledW, scaledH);
         }

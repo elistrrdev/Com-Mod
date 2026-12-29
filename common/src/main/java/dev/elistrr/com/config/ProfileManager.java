@@ -45,41 +45,33 @@ public class ProfileManager {
     }
 
     private synchronized void loadDefaultStore() {
-        File file = getStoreFile();
-        if (!file.isFile()) {
+        StoreData store = SafeStore.load(getStoreFile(), new SafeStore.Parser<StoreData>() {
+            @Override
+            public StoreData parse(Reader reader) {
+                StoreData data = GSON.fromJson(reader, StoreData.class);
+                if (data == null || data.profiles == null) {
+                    return null;
+                }
+                data.profiles.removeAll(java.util.Collections.singleton(null));
+                return data.profiles.isEmpty() ? null : data;
+            }
+        });
+        if (store == null) {
             return;
         }
-        try (Reader reader = new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8)) {
-            StoreData store = GSON.fromJson(reader, StoreData.class);
-            if (store != null && store.profiles != null && !store.profiles.isEmpty()) {
-                profiles.clear();
-                for (ProfileData p : store.profiles) {
-                    if (p == null) {
-                        continue;
-                    }
-                    normalizeProfile(p);
-                    profiles.add(p);
-                }
-                activeIndex = Math.max(0, Math.min(profiles.size() - 1, store.activeIndex));
-            }
-        } catch (Throwable ignored) {
+        profiles.clear();
+        for (ProfileData p : store.profiles) {
+            normalizeProfile(p);
+            profiles.add(p);
         }
+        activeIndex = Math.max(0, Math.min(profiles.size() - 1, store.activeIndex));
     }
 
     public synchronized void saveDefaultStore() {
-        File file = getStoreFile();
-        File parent = file.getParentFile();
-        if (parent != null && !parent.exists()) {
-            parent.mkdirs();
-        }
         StoreData store = new StoreData();
         store.activeIndex = activeIndex;
         store.profiles = new ArrayList<ProfileData>(profiles);
-        try (Writer writer = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {
-            GSON.toJson(store, writer);
-        } catch (Throwable ex) {
-            dev.elistrr.com.ComDebug.log("ProfileManager save error: " + ex);
-        }
+        SafeStore.save(getStoreFile(), GSON.toJson(store));
     }
 
     private static void normalizeProfile(ProfileData p) {
@@ -126,13 +118,27 @@ public class ProfileManager {
         }
     }
 
-    public synchronized ProfileData createProfile(String name) {
-        ProfileData next = new ProfileData();
-        next.name = name == null || name.trim().isEmpty() ? "Profile " + (profiles.size() + 1) : name.trim();
+    public synchronized ProfileData copyActiveProfile() {
+        ProfileData next = GSON.fromJson(GSON.toJson(getActiveProfile()), ProfileData.class);
+        normalizeProfile(next);
+        int number = profiles.size() + 1;
+        while (hasProfile("Profile " + number)) {
+            number++;
+        }
+        next.name = "Profile " + number;
         profiles.add(next);
         activeIndex = profiles.size() - 1;
         saveDefaultStore();
         return next;
+    }
+
+    private boolean hasProfile(String name) {
+        for (ProfileData p : profiles) {
+            if (name.equalsIgnoreCase(p.name)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public synchronized boolean deleteProfile(int index) {

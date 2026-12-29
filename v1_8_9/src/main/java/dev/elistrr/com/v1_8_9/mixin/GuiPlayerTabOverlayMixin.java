@@ -260,8 +260,8 @@ public abstract class GuiPlayerTabOverlayMixin {
             if (el != null) {
                 el.setScale(s);
                 if (!cfg.lockToVanillaPosition) {
-                    drawX = el.getX(width);
-                    drawY = el.getY(heightFallback(width));
+                    drawX = el.getX(width, boxW * s);
+                    drawY = el.getY(heightFallback(width), boxH * s);
                 }
                 el.setRenderedBounds(drawX, drawY, boxW * s, boxH * s);
             }

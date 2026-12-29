@@ -37,6 +37,9 @@ public final class ComTick {
         }
         nametagsWasDown = nametags;
 
+        if (dev.elistrr.com.hud.HudElement.consumeAnchorsAdopted()) {
+            ComRuntime.getHud().savePositionsToProfile();
+        }
         PackTextureEffects.applyAll();
         if (OverlayState.refreshChunkOptions() && inWorld) {
             LOAD_RENDERERS.call(Mc.RENDER_GLOBAL.get(mc));
