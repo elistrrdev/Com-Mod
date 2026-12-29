@@ -21,9 +21,13 @@ jar {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 
     from(project(':common').sourceSets.main.output)
+    from(rootProject.file('LICENSE')) {
+        rename { 'LICENSE.txt' }
+    }
     from {
         configurations.shade.collect { it.isDirectory() ? it : zipTree(it) }
     } {
+        exclude 'LICENSE.txt'
         exclude 'META-INF/MANIFEST.MF'
         exclude 'META-INF/*.SF'
         exclude 'META-INF/*.DSA'
