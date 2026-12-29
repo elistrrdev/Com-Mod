@@ -1,6 +1,7 @@
 package dev.elistrr.com.render;
 
 import org.lwjgl.BufferUtils;
+import org.lwjgl.opengl.Display;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
@@ -54,6 +55,12 @@ public final class ComGL {
     private static int resetIconTex = -1;
     private static int pencilIconTex = -1;
     private static int gridIconTex = -1;
+    private static int modsIconTex = -1;
+    private static int optionsIconTex = -1;
+    private static int globeIconTex = -1;
+    private static int searchIconTex = -1;
+    private static int moveIconTex = -1;
+    private static int checkIconTex = -1;
     private static int compactIconTex = -1;
     private static int icon17VisualsTex = -1;
     private static int iconFpsTex = -1;
@@ -135,7 +142,10 @@ public final class ComGL {
     }
 
     public static void beginOverlay(int scaledWidth, int scaledHeight) {
-        beginOverlayF(scaledWidth, scaledHeight, scaledWidth * 2, scaledHeight * 2);
+        int displayWidth = Display.getWidth();
+        int displayHeight = Display.getHeight();
+        boolean known = displayWidth > 0 && displayHeight > 0;
+        beginOverlayF(scaledWidth, scaledHeight, known ? displayWidth : scaledWidth * 2, known ? displayHeight : scaledHeight * 2);
     }
 
     public static void beginOverlayF(float orthoWidth, float orthoHeight, int displayWidth, int displayHeight) {
@@ -494,6 +504,72 @@ public final class ComGL {
         return Math.round(v * ps) / ps;
     }
 
+    public static float linePx() {
+        float ps = Math.max(1.0f, currentPixelScale);
+        return Math.max(1.0f, (float) Math.floor(ps * 0.5f + 0.001f)) / ps;
+    }
+
+    public static void drawLine(float x, float y, float length, boolean vertical, int argb) {
+        float sx = snapPx(x);
+        float sy = snapPx(y);
+        float line = linePx();
+        if (vertical) {
+            drawRect(sx, sy, line, snapPx(y + length) - sy, argb);
+        } else {
+            drawRect(sx, sy, snapPx(x + length) - sx, line, argb);
+        }
+    }
+
+    public static void drawBorder(float x, float y, float w, float h, float radius, int argb) {
+        float sx = snapPx(x);
+        float sy = snapPx(y);
+        float sw = snapPx(x + w) - sx;
+        float sh = snapPx(y + h) - sy;
+        float line = linePx();
+        if (sw <= line * 2.0f || sh <= line * 2.0f) {
+            drawRect(sx, sy, sw, sh, argb);
+            return;
+        }
+        float half = 0.5f / Math.max(1.0f, currentPixelScale);
+        float r = Math.min(radius, Math.min(sw, sh) * 0.5f);
+        if (r <= line + half) {
+            drawRect(sx, sy, sw, line, argb);
+            drawRect(sx, sy + sh - line, sw, line, argb);
+            drawRect(sx, sy + line, line, sh - line * 2.0f, argb);
+            drawRect(sx + sw - line, sy + line, line, sh - line * 2.0f, argb);
+            return;
+        }
+        int seg = Math.max(10, Math.min(24, (int) Math.ceil(r * currentPixelScale * 0.8f)));
+        int count = (seg + 1) * 4;
+        float[] px = new float[count];
+        float[] py = new float[count];
+        float[] nx = new float[count];
+        float[] ny = new float[count];
+        int idx = 0;
+        idx = fillCornerPoints(px, py, nx, ny, idx, sx + sw - r, sy + r, r, -90.0f, 0.0f, seg);
+        idx = fillCornerPoints(px, py, nx, ny, idx, sx + sw - r, sy + sh - r, r, 0.0f, 90.0f, seg);
+        idx = fillCornerPoints(px, py, nx, ny, idx, sx + r, sy + sh - r, r, 90.0f, 180.0f, seg);
+        fillCornerPoints(px, py, nx, ny, idx, sx + r, sy + r, r, 180.0f, 270.0f, seg);
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        drawRing(px, py, nx, ny, half, 0.0f, -half, 1.0f, argb);
+        if (line > half * 2.0f) {
+            drawRing(px, py, nx, ny, -half, 1.0f, half - line, 1.0f, argb);
+        }
+        drawRing(px, py, nx, ny, half - line, 1.0f, -half - line, 0.0f, argb);
+    }
+
+    private static void drawRing(float[] px, float[] py, float[] nx, float[] ny, float outer, float outerAlpha, float inner, float innerAlpha, int argb) {
+        GL11.glBegin(GL11.GL_QUAD_STRIP);
+        for (int i = 0; i <= px.length; i++) {
+            int k = i % px.length;
+            colorAlphaScale(argb, outerAlpha);
+            GL11.glVertex2f(px[k] + nx[k] * outer, py[k] + ny[k] * outer);
+            colorAlphaScale(argb, innerAlpha);
+            GL11.glVertex2f(px[k] + nx[k] * inner, py[k] + ny[k] * inner);
+        }
+        GL11.glEnd();
+    }
+
     public static void drawRoundedRect(float x, float y, float w, float h, float radius, int argb) {
         drawRoundedRectCorners(x, y, w, h, radius, radius, radius, radius, argb);
     }
@@ -521,7 +597,7 @@ public final class ComGL {
             drawRect(sx, sy, sw, sh, argb);
             return;
         }
-        float aa = aaFeather();
+        float half = 0.5f / Math.max(1.0f, currentPixelScale);
         float maxUsed = Math.max(Math.max(rTL, rTR), Math.max(rBR, rBL));
         int seg = Math.max(12, Math.min(24, (int) Math.ceil(maxUsed * currentPixelScale * 0.8f)));
         int count = (seg + 1) * 4;
@@ -538,21 +614,12 @@ public final class ComGL {
         color(argb);
         GL11.glBegin(GL11.GL_TRIANGLE_FAN);
         GL11.glVertex2f(sx + sw * 0.5f, sy + sh * 0.5f);
-        for (int i = 0; i < count; i++) {
-            GL11.glVertex2f(px[i], py[i]);
-        }
-        GL11.glVertex2f(px[0], py[0]);
-        GL11.glEnd();
-
-        GL11.glBegin(GL11.GL_QUAD_STRIP);
         for (int i = 0; i <= count; i++) {
             int k = i % count;
-            color(argb);
-            GL11.glVertex2f(px[k], py[k]);
-            colorAlphaScale(argb, 0.0f);
-            GL11.glVertex2f(px[k] + nx[k] * aa, py[k] + ny[k] * aa);
+            GL11.glVertex2f(px[k] - nx[k] * half, py[k] - ny[k] * half);
         }
         GL11.glEnd();
+        drawRing(px, py, nx, ny, half, 0.0f, -half, 1.0f, argb);
     }
 
     public static void drawRoundedOutline(float x, float y, float w, float h, float radius, float lineWidth, int argb) {
@@ -759,21 +826,104 @@ public final class ComGL {
     }
 
     public static void drawSearchIcon(float cx, float cy, float r, int argb) {
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glLineWidth(1.1f);
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
-        color(argb);
-        GL11.glBegin(GL11.GL_LINE_LOOP);
-        for (int i = 0; i < 16; i++) {
-            double rad = Math.PI * 2.0 * i / 16.0;
-            GL11.glVertex2f((float) (cx + Math.cos(rad) * r), (float) (cy + Math.sin(rad) * r));
+        if (searchIconTex <= 0) {
+            searchIconTex = bakeSearchTexture();
         }
-        GL11.glEnd();
-        GL11.glBegin(GL11.GL_LINES);
-        GL11.glVertex2f(cx + r * 0.7f, cy + r * 0.7f);
-        GL11.glVertex2f(cx + r * 1.55f, cy + r * 1.55f);
-        GL11.glEnd();
-        GL11.glDisable(GL11.GL_LINE_SMOOTH);
+        drawIconTex(searchIconTex, cx, cy, r * 3.2f, argb);
+    }
+
+    public static void drawModsIcon(float cx, float cy, float size, int argb) {
+        if (modsIconTex <= 0) {
+            modsIconTex = bakeModsTexture();
+        }
+        drawIconTex(modsIconTex, cx, cy, size, argb);
+    }
+
+    public static void drawOptionsIcon(float cx, float cy, float size, int argb) {
+        if (optionsIconTex <= 0) {
+            optionsIconTex = bakeOptionsTexture();
+        }
+        drawIconTex(optionsIconTex, cx, cy, size, argb);
+    }
+
+    public static void drawMoveIcon(float cx, float cy, float size, int argb) {
+        if (moveIconTex <= 0) {
+            moveIconTex = bakeMoveTexture();
+        }
+        drawIconTex(moveIconTex, cx, cy, size, argb);
+    }
+
+    public static void drawCheckIcon(float cx, float cy, float size, int argb) {
+        if (checkIconTex <= 0) {
+            checkIconTex = bakeCheckTexture();
+        }
+        drawIconTex(checkIconTex, cx, cy, size, argb);
+    }
+
+    private static int bakeSearchTexture() {
+        BufferedImage img = new BufferedImage(96, 96, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(9.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(new Ellipse2D.Double(12.0, 12.0, 52.0, 52.0));
+        g.drawLine(58, 58, 83, 83);
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeModsTexture() {
+        BufferedImage img = new BufferedImage(96, 96, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(8.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        for (int i = 0; i < 4; i++) {
+            g.drawRoundRect(14 + (i % 2) * 40, 14 + (i / 2) * 40, 28, 28, 5, 5);
+        }
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeOptionsTexture() {
+        BufferedImage img = new BufferedImage(96, 96, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(8.0f));
+        g.draw(new Ellipse2D.Double(38.0, 38.0, 20.0, 20.0));
+        g.draw(new Ellipse2D.Double(22.0, 22.0, 52.0, 52.0));
+        float tooth = (float) (37.0 * Math.PI / 8.0);
+        g.setStroke(new BasicStroke(13.0f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10.0f, new float[]{tooth, tooth}, tooth * 0.5f));
+        g.draw(new Ellipse2D.Double(11.0, 11.0, 74.0, 74.0));
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeMoveTexture() {
+        BufferedImage img = new BufferedImage(96, 96, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(8.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.translate(48.0, 48.0);
+        for (int i = 0; i < 4; i++) {
+            Path2D.Double arrow = new Path2D.Double();
+            arrow.moveTo(0.0, 0.0);
+            arrow.lineTo(0.0, -38.0);
+            arrow.moveTo(-12.0, -26.0);
+            arrow.lineTo(0.0, -38.0);
+            arrow.lineTo(12.0, -26.0);
+            g.draw(arrow);
+            g.rotate(Math.PI * 0.5);
+        }
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeCheckTexture() {
+        BufferedImage img = new BufferedImage(96, 96, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(13.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        Path2D.Double check = new Path2D.Double();
+        check.moveTo(20.0, 50.0);
+        check.lineTo(40.0, 69.0);
+        check.lineTo(76.0, 29.0);
+        g.draw(check);
+        g.dispose();
+        return uploadRgbaImage(img, true);
     }
 
     public static void drawPencilIcon(float cx, float cy, float half, int argb) {
@@ -2272,35 +2422,22 @@ public final class ComGL {
         GL11.glDisable(GL11.GL_SCISSOR_TEST);
     }
 
-    public static void drawGlobeIcon(float cx, float cy, float radius, float thickness, int argb) {
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glLineWidth(thickness);
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
-        color(argb);
-        int seg = 28;
-        GL11.glBegin(GL11.GL_LINE_LOOP);
-        for (int i = 0; i < seg; i++) {
-            double rad = Math.PI * 2.0 * i / seg;
-            GL11.glVertex2f((float) (cx + Math.cos(rad) * radius), (float) (cy + Math.sin(rad) * radius));
+    public static void drawGlobeIcon(float cx, float cy, float size, int argb) {
+        if (globeIconTex <= 0) {
+            globeIconTex = bakeGlobeTexture();
         }
-        GL11.glEnd();
-        GL11.glBegin(GL11.GL_LINE_LOOP);
-        for (int i = 0; i < seg; i++) {
-            double rad = Math.PI * 2.0 * i / seg;
-            GL11.glVertex2f((float) (cx + Math.cos(rad) * radius * 0.45f), (float) (cy + Math.sin(rad) * radius));
-        }
-        GL11.glEnd();
-        GL11.glBegin(GL11.GL_LINES);
-        GL11.glVertex2f(cx - radius, cy);
-        GL11.glVertex2f(cx + radius, cy);
-        float lat = radius * 0.48f;
-        float halfW = (float) Math.sqrt(Math.max(0.0f, radius * radius - lat * lat));
-        GL11.glVertex2f(cx - halfW, cy - lat);
-        GL11.glVertex2f(cx + halfW, cy - lat);
-        GL11.glVertex2f(cx - halfW, cy + lat);
-        GL11.glVertex2f(cx + halfW, cy + lat);
-        GL11.glEnd();
-        GL11.glDisable(GL11.GL_LINE_SMOOTH);
+        drawIconTex(globeIconTex, cx, cy, size, argb);
+    }
+
+    private static int bakeGlobeTexture() {
+        BufferedImage img = new BufferedImage(96, 96, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(7.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(new Ellipse2D.Double(10.0, 10.0, 76.0, 76.0));
+        g.draw(new Ellipse2D.Double(31.0, 10.0, 34.0, 76.0));
+        g.drawLine(10, 48, 86, 48);
+        g.dispose();
+        return uploadRgbaImage(img, true);
     }
 
     public static void drawLogo(float cx, float cy, float size, int tintArgb) {
@@ -2471,6 +2608,25 @@ public final class ComGL {
         }
         GL11.glPopClientAttrib();
         return tex;
+    }
+
+    static void drawImage(int tex, float x, float y, float w, float h) {
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        ClientAssets.drawTexture(tex, x, y, w, h, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+    }
+
+    static void drawVerticalGradient(float x, float y, float w, float h, int top, int bottom) {
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glBegin(GL11.GL_QUADS);
+        color(top);
+        GL11.glVertex2f(x, y);
+        color(bottom);
+        GL11.glVertex2f(x, y + h);
+        GL11.glVertex2f(x + w, y + h);
+        color(top);
+        GL11.glVertex2f(x + w, y);
+        GL11.glEnd();
     }
 
     private static int[] downsampleRgba(int[] src, int sw, int sh, int dw, int dh) {

@@ -205,7 +205,7 @@ public final class ComModuleSettingsRenderer {
         }
 
         boolean hoverBack = hit(mx, my, px, py, 16.0f, 16.0f);
-        ComGL.drawRoundedRect(px, py, 16.0f, 16.0f, 8.0f, hoverBack ? 0xFF474E5A : 0x8023272E);
+        ComGL.drawRoundedRect(px, py, 16.0f, 16.0f, 8.0f, hoverBack ? ComUi.BUTTON_HOVER : ComUi.BUTTON);
         ComGL.drawBackArrow(px + 8.0f, py + 8.0f, 3.8f, 0xFFFFFFFF);
 
         String title = meta.getName().toUpperCase();
@@ -229,21 +229,12 @@ public final class ComModuleSettingsRenderer {
             hudBtnX = resetBtnX - 16.0f;
             boolean hoverMove = hit(mx, my, hudBtnX, py + 1.0f, 14.0f, 14.0f);
             ComGL.drawRoundedRect(hudBtnX, py + 1.0f, 14.0f, 14.0f, 2.5f, hoverMove ? 0x55474E5A : 0x00000000);
-            drawMoveCrossIcon(hudBtnX + 7.0f, py + 8.0f, 3.8f, hoverMove ? 0xFFFFFFFF : 0xFFD0D6E0);
+            ComGL.drawMoveIcon(hudBtnX + 7.0f, py + 8.0f, 9.5f, hoverMove ? 0xFFFFFFFF : 0xFFD0D6E0);
         }
 
         float searchW = 84.0f;
         float searchX = hudBtnX - searchW - 4.0f;
-        ComCursor.text(mx, my, searchX, py + 1.0f, searchW, 14.0f);
-        ComGL.drawRoundedRect(searchX, py + 1.0f, searchW, 14.0f, 3.0f, searchFocused ? 0xFF2B3038 : 0xB820242B);
-        ComGL.drawRoundedOutline(searchX, py + 1.0f, searchW, 14.0f, 3.0f, 0.7f, searchFocused ? ComConstants.COLOR_ACCENT : 0x2AFFFFFF);
-        ComGL.drawSearchIcon(searchX + 7.0f, py + 7.5f, 2.4f, 0xFFB0B8C5);
-        if (searchSelectedAll && !searchText.isEmpty()) {
-            float selW = Math.min(searchW - 18.0f, ComFont.medium().getWidth(truncate(searchText, 14), 6.6f) + 2.0f);
-            ComGL.drawRoundedRect(searchX + 12.5f, py + 3.0f, selW, 9.6f, 1.5f, 0x70759EE5);
-        }
-        String shown = searchText.isEmpty() ? (searchFocused ? "_" : "search...") : (searchText + (searchFocused && !searchSelectedAll ? "_" : ""));
-        ComFont.medium().drawString(truncate(shown, 14), searchX + 13.5f, py + 4.3f, 6.6f, searchText.isEmpty() ? 0xFF8C95A5 : 0xFFFFFFFF);
+        ComUi.searchField(mx, my, searchX, py + 1.0f, searchW, 14.0f, searchText, searchFocused, searchSelectedAll, "search...", 6.6f);
 
         float descY = py + 19.0f;
         ComFont.regular().drawString(meta.getDescription(), px + 2.0f, descY, 6.6f, 0xFFAAB3C2);
@@ -287,8 +278,7 @@ public final class ComModuleSettingsRenderer {
             lastThumbY = thumbY;
             lastThumbH = thumbH;
             boolean hoverBar = hit(mx, my, barX - 3.0f, thumbY, 8.5f, thumbH);
-            ComGL.drawRoundedRect(barX, listY, 2.5f, listH, 1.0f, 0x22FFFFFF);
-            ComGL.drawRoundedRect(barX, thumbY, 2.5f, thumbH, 1.0f, (draggingScrollbar || hoverBar) ? 0xCCFFFFFF : 0x88FFFFFF);
+            ComUi.scrollbar(barX, listY, listH, thumbY, thumbH, draggingScrollbar || hoverBar);
         } else {
             draggingScrollbar = false;
             lastListH = 0.0f;
@@ -620,8 +610,7 @@ public final class ComModuleSettingsRenderer {
         }
 
         if (row.type == RowType.SECTION) {
-            ComFont.bold().drawString(row.label, x + 1.0f, y + 2.5f, 6.1f, 0xFFA2AAB8);
-            ComGL.drawRect(x + 1.0f, y + h - 1.5f, w - 2.0f, 0.5f, 0x1CFFFFFF);
+            ComFont.bold().drawString(row.label, x + 1.0f, y + 2.5f, 6.4f, ComUi.SECTION_TEXT);
             return;
         }
 
@@ -710,11 +699,7 @@ public final class ComModuleSettingsRenderer {
             ComFont.medium().drawString(row.label, x + 1.0f, y + 3.2f, 6.8f, 0xFFE3E8F0);
             String valText = row.isFloat ? String.format("%.2f", Float.valueOf(rawVal)) : String.valueOf((int) rawVal);
             ComFont.medium().drawRightString(valText, x + labelW + valueW - 5.0f, y + 3.6f, 6.3f, 0xFFB7C0CE);
-            ComGL.drawRoundedRect(trackX, trackY, trackW, 2.2f, 1.1f, 0xFF1A1D22);
-            if (norm > 0.0f) {
-                ComGL.drawRoundedRect(trackX, trackY, trackW * norm, 2.2f, 1.1f, ComConstants.COLOR_ACCENT);
-            }
-            ComGL.drawRoundedRect(trackX + trackW * norm - 3.0f, trackY - 1.9f, 6.0f, 6.0f, 3.0f, ComConstants.COLOR_ACCENT);
+            ComUi.slider(trackX, trackY, trackW, norm);
 
             if (modified) {
                 float rx = x + w - 6.0f;
@@ -730,25 +715,14 @@ public final class ComModuleSettingsRenderer {
             float resetReserve = modified ? 14.0f : 0.0f;
             ComFont.medium().drawString(row.label, x + 1.0f, y + 3.2f, 6.8f, 0xFFE3E8F0);
             float hexW = 58.0f;
-            float swatchS = 10.0f;
+            float swatchS = 12.0f;
             float hexX = x + w - resetReserve - hexW;
             float swatchX = hexX - swatchS - 4.0f;
             boolean editing = row.id.equals(editingColorId);
 
-            int parsed = HudRenderer.parseArgb(editing ? colorBuffer : row.strGet.get(), 0xFFFFFFFF);
-            ComGL.drawRoundedRect(swatchX, y + 2.5f, swatchS, swatchS, 2.0f, 0xFF1A1D22);
-            ComGL.drawRoundedRect(swatchX + 0.5f, y + 3.0f, swatchS - 1.0f, swatchS - 1.0f, 1.5f, parsed);
-            ComGL.drawRoundedOutline(swatchX, y + 2.5f, swatchS, swatchS, 2.0f, 0.6f, 0x55FFFFFF);
-
-            boolean hoverHex = inClip && hit(mx, my, hexX, y + 1.5f, hexW, 12.0f);
-            ComGL.drawRoundedRect(hexX, y + 1.5f, hexW, 12.0f, 2.5f, editing ? 0xFF282D35 : (hoverHex ? 0xB82D323B : 0x881E2228));
-            ComGL.drawRoundedOutline(hexX, y + 1.5f, hexW, 12.0f, 2.5f, 0.7f, editing ? ComConstants.COLOR_ACCENT : 0x26FFFFFF);
-            if (colorSelectedAll && editing && !colorBuffer.isEmpty()) {
-                float selW = Math.min(hexW - 6.0f, ComFont.medium().getWidth(colorBuffer, 6.2f) + 2.0f);
-                ComGL.drawRoundedRect(hexX + 3.0f, y + 2.8f, selW, 9.4f, 1.2f, 0x70759EE5);
-            }
-            String shown = editing ? (colorBuffer + (colorSelectedAll ? "" : "_")) : row.strGet.get();
-            ComFont.medium().drawString(shown, hexX + 4.0f, y + 4.1f, 6.2f, editing ? 0xFFFFFFFF : 0xFFC5CCD8);
+            int parsed = HudRenderer.parseArgb((editing ? colorBuffer : row.strGet.get()).toUpperCase(), 0xFFFFFFFF);
+            ComUi.swatch(swatchX, y + 1.5f, swatchS, swatchS, parsed);
+            ComUi.input(inClip ? mx : -1, my, hexX, y + 1.5f, hexW, 12.0f, (editing ? colorBuffer : row.strGet.get()).toUpperCase(), editing, colorSelectedAll, "", 6.2f);
 
             if (modified) {
                 float rx = x + w - 6.0f;
@@ -765,11 +739,7 @@ public final class ComModuleSettingsRenderer {
             boolean capturing = row.id.equals(capturingKeyId);
             boolean hover = inClip && hit(mx, my, btnX, y + 1.5f, btnW, 12.0f);
             ComFont.medium().drawString(row.label, x + 1.0f, y + 3.2f, 6.8f, 0xFFE3E8F0);
-            int bg = capturing ? 0xFF3E5273 : (hover ? 0xFF474E5A : 0xCC2C313A);
-            int border = capturing ? ComConstants.COLOR_ACCENT : 0x36FFFFFF;
-            ComGL.drawRoundedRect(btnX, y + 1.5f, btnW, 12.0f, 2.5f, bg);
-            ComGL.drawRoundedOutline(btnX, y + 1.5f, btnW, 12.0f, 2.5f, 0.7f, border);
-            ComFont.medium().drawCenteredString(capturing ? "PRESS..." : row.strGet.get(), btnX + btnW * 0.5f, y + 4.1f, 6.2f, 0xFFFFFFFF);
+            ComUi.pill(btnX, y + 1.5f, btnW, 12.0f, capturing ? "PRESS..." : row.strGet.get(), 6.2f, capturing, hover);
             return;
         }
 
@@ -781,9 +751,9 @@ public final class ComModuleSettingsRenderer {
             ComFont.medium().drawString(row.label, x + 1.0f, y + 3.2f, 6.8f, 0xFFE3E8F0);
             boolean hoverL = inClip && hit(mx, my, selX, y + 1.5f, 14.0f, 12.0f);
             boolean hoverR = inClip && hit(mx, my, selX + selW - 14.0f, y + 1.5f, 14.0f, 12.0f);
-            ComGL.drawChevron(selX + 6.0f, y + 7.5f, 2.5f, false, hoverL ? 0xFFFFFFFF : ComConstants.COLOR_ACCENT_LIGHT);
-            ComGL.drawChevron(selX + selW - 6.0f, y + 7.5f, 2.5f, true, hoverR ? 0xFFFFFFFF : ComConstants.COLOR_ACCENT_LIGHT);
-            ComFont.medium().drawCenteredString(truncateByPx(row.strGet.get(), selW - 24.0f, 6.4f), selX + selW * 0.5f, y + 3.7f, 6.4f, 0xFFFFFFFF);
+            ComGL.drawChevron(selX + 6.0f, y + 7.5f, 2.5f, false, hoverL ? 0xFFFFFFFF : 0xFFB8C0CE);
+            ComGL.drawChevron(selX + selW - 6.0f, y + 7.5f, 2.5f, true, hoverR ? 0xFFFFFFFF : 0xFFB8C0CE);
+            ComFont.medium().drawCenteredString(ComUi.fit(row.strGet.get(), selW - 24.0f, 6.4f), selX + selW * 0.5f, y + 3.7f, 6.4f, 0xFFFFFFFF);
             if (modified) {
                 float rx = x + w - 6.0f;
                 float ry = y + h * 0.5f;
@@ -804,11 +774,7 @@ public final class ComModuleSettingsRenderer {
             float tw = (w - gap * 2.0f) / 3.0f;
             for (int i = 0; i < 3; i++) {
                 float tx = x + i * (tw + gap);
-                boolean active = row.crossStyle.tab == i;
-                boolean hov = inClip && hit(mx, my, tx, y + 1.0f, tw, h - 2.0f);
-                ComGL.drawRoundedRect(tx, y + 1.0f, tw, h - 2.0f, 2.5f, active ? 0xFF474E5A : (hov ? 0xCC353B45 : 0x8020242B));
-                ComGL.drawRoundedOutline(tx, y + 1.0f, tw, h - 2.0f, 2.5f, 0.7f, active ? 0xAAFFFFFF : 0x26FFFFFF);
-                ComFont.semibold().drawCenteredString(tabs[i], tx + tw * 0.5f, y + 4.0f, 6.2f, active ? 0xFFFFFFFF : 0xFFB8C0CE);
+                ComUi.pill(tx, y + 1.0f, tw, h - 2.0f, tabs[i], 6.2f, row.crossStyle.tab == i, inClip && hit(mx, my, tx, y + 1.0f, tw, h - 2.0f));
             }
             return;
         }
@@ -822,9 +788,8 @@ public final class ComModuleSettingsRenderer {
                 float tx = startX + i * (tileS + gap);
                 boolean active = row.crossStyle.presetIndex == i;
                 boolean hov = inClip && hit(mx, my, tx, y + 1.0f, tileS, tileS);
-                ComGL.drawRoundedRect(tx, y + 1.0f, tileS, tileS, 2.0f, active ? 0xCC3A475E : (hov ? 0xAA2F343D : 0x801C2026));
-                ComGL.drawRoundedOutline(tx, y + 1.0f, tileS, tileS, 2.0f, 0.7f, active ? ComConstants.COLOR_ACCENT : 0x2AFFFFFF);
-                CrosshairRenderer.renderPreset(i, tx + tileS * 0.5f, y + 1.0f + tileS * 0.5f, 1.0f, 0xFFFFFFFF, false, 0.0f, 0);
+                ComGL.drawRoundedRect(tx, y + 1.0f, tileS, tileS, ComUi.RADIUS, active ? ComConstants.COLOR_ACCENT : (hov ? ComUi.BUTTON_HOVER : ComUi.BUTTON));
+                CrosshairRenderer.renderPreset(i, tx + tileS * 0.5f, y + 1.0f + tileS * 0.5f, 1.0f, active ? ComUi.TEXT_ON_ACCENT : 0xFFFFFFFF, false, 0.0f, 0);
             }
             return;
         }
@@ -843,17 +808,8 @@ public final class ComModuleSettingsRenderer {
             float boxW = 92.0f;
             float boxX = x + w - boxW;
             boolean editing = row.id.equals(editingTextId);
-            boolean hover = inClip && hit(mx, my, boxX, y + 1.5f, boxW, 12.0f);
             ComFont.medium().drawString(row.label, x + 1.0f, y + 3.2f, 6.8f, 0xFFE3E8F0);
-            ComGL.drawRoundedRect(boxX, y + 1.5f, boxW, 12.0f, 2.5f, editing ? 0xFF282D35 : (hover ? 0xB82D323B : 0x881E2228));
-            ComGL.drawRoundedOutline(boxX, y + 1.5f, boxW, 12.0f, 2.5f, 0.7f, editing ? ComConstants.COLOR_ACCENT : 0x26FFFFFF);
-            String val = row.strGet.get();
-            if (textSelectedAll && editing && !textBuffer.isEmpty()) {
-                float selW = Math.min(boxW - 6.0f, ComFont.medium().getWidth(textBuffer, 6.2f) + 2.0f);
-                ComGL.drawRoundedRect(boxX + 3.0f, y + 2.8f, selW, 9.4f, 1.2f, 0x70759EE5);
-            }
-            String shown = editing ? (textBuffer + (textSelectedAll ? "" : "_")) : (val.isEmpty() ? row.placeholder : val);
-            ComFont.medium().drawString(truncate(shown, 18), boxX + 4.0f, y + 4.1f, 6.2f, editing || !val.isEmpty() ? 0xFFFFFFFF : 0xFF7E8796);
+            ComUi.input(inClip ? mx : -1, my, boxX, y + 1.5f, boxW, 12.0f, editing ? textBuffer : row.strGet.get(), editing, textSelectedAll, row.placeholder, 6.2f);
         }
     }
 
@@ -969,7 +925,7 @@ public final class ComModuleSettingsRenderer {
             }
             float resetReserve = modified ? 14.0f : 0.0f;
             float hexW = 58.0f;
-            float swatchS = 10.0f;
+            float swatchS = 12.0f;
             float hexX = x + w - resetReserve - hexW;
             float swatchX = hexX - swatchS - 4.0f;
             if (hit(mx, my, swatchX - 1.5f, y, swatchS + 3.0f, h)) {
@@ -1088,18 +1044,9 @@ public final class ComModuleSettingsRenderer {
     }
 
     private static void drawPillToggle(float x, float y, String label, boolean on, boolean badge17, boolean hover, float maxW) {
-        int pillBg = on
-            ? (hover ? 0xFF4AD07F : ComConstants.COLOR_ENABLED)
-            : (hover ? 0xFFDE4E68 : ComConstants.COLOR_DISABLED);
-        ComGL.drawRoundedRect(x, y, TOGGLE_W, TOGGLE_H, 2.5f, 0xFF2B3038);
-        float knobW = 18.0f;
-        float knobX = badge17
-            ? (on ? (x + (TOGGLE_W - knobW)) : x)
-            : (on ? x : (x + (TOGGLE_W - knobW)));
-        ComGL.drawRoundedRect(knobX, y, knobW, TOGGLE_H, 2.5f, pillBg);
         String pillText = badge17 ? (on ? "1.7" : "1.8") : (on ? "ON" : "OFF");
-        ComFont.bold().drawCenteredString(pillText, knobX + knobW * 0.5f, y + 2.2f, 5.7f, 0xFFFFFFFF);
-        ComFont.medium().drawString(truncateByPx(label, Math.max(24.0f, maxW - TOGGLE_W - 6.0f), 6.7f), x + TOGGLE_W + 5.0f, y + 1.6f, 6.7f, hover ? 0xFFFFFFFF : 0xFFE3E8F0);
+        ComUi.toggle(x, y, TOGGLE_W, TOGGLE_H, 18.0f, pillText, 5.8f, on, hover);
+        ComFont.medium().drawString(ComUi.fit(label, Math.max(24.0f, maxW - TOGGLE_W - 6.0f), 6.7f), x + TOGGLE_W + 5.0f, y + 1.6f, 6.7f, hover ? 0xFFFFFFFF : 0xFFE3E8F0);
     }
 
     private static void drawExpandChevron(float cx, float cy, boolean expanded, int argb) {
@@ -1108,18 +1055,6 @@ public final class ComModuleSettingsRenderer {
         } else {
             ComGL.drawChevron(cx, cy, 2.8f, true, argb);
         }
-    }
-
-    private static void drawMoveCrossIcon(float cx, float cy, float half, int argb) {
-        org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL11.GL_TEXTURE_2D);
-        org.lwjgl.opengl.GL11.glLineWidth(1.1f);
-        ComGL.color(argb);
-        org.lwjgl.opengl.GL11.glBegin(org.lwjgl.opengl.GL11.GL_LINES);
-        org.lwjgl.opengl.GL11.glVertex2f(cx - half, cy);
-        org.lwjgl.opengl.GL11.glVertex2f(cx + half, cy);
-        org.lwjgl.opengl.GL11.glVertex2f(cx, cy - half);
-        org.lwjgl.opengl.GL11.glVertex2f(cx, cy + half);
-        org.lwjgl.opengl.GL11.glEnd();
     }
 
     private static boolean isSliderModified(Row row) {
@@ -1765,12 +1700,12 @@ public final class ComModuleSettingsRenderer {
         ));
         if ("Normal".equalsIgnoreCase(c.mode)) {
             r.add(Row.togglePair(
-                "Show Effect Name", true, new BoolGet() { public boolean get() { return c.showEffectName; } }, new BoolSet() { public void set(boolean v) { c.showEffectName = v; } },
-                "Show Effect Duration", true, new BoolGet() { public boolean get() { return c.showEffectDuration; } }, new BoolSet() { public void set(boolean v) { c.showEffectDuration = v; } },
+                "Show Effect Name", false, new BoolGet() { public boolean get() { return c.showEffectName; } }, new BoolSet() { public void set(boolean v) { c.showEffectName = v; } },
+                "Show Effect Duration", false, new BoolGet() { public boolean get() { return c.showEffectDuration; } }, new BoolSet() { public void set(boolean v) { c.showEffectDuration = v; } },
                 0
             ));
             r.add(Row.togglePair(
-                "Show Effect Amplifier", true, new BoolGet() { public boolean get() { return c.showEffectAmplifier; } }, new BoolSet() { public void set(boolean v) { c.showEffectAmplifier = v; } },
+                "Show Effect Amplifier", false, new BoolGet() { public boolean get() { return c.showEffectAmplifier; } }, new BoolSet() { public void set(boolean v) { c.showEffectAmplifier = v; } },
                 "Formatted Durations", false, new BoolGet() { public boolean get() { return c.formattedDurations; } }, new BoolSet() { public void set(boolean v) { c.formattedDurations = v; } },
                 0
             ));
@@ -1780,9 +1715,9 @@ public final class ComModuleSettingsRenderer {
                 0
             ));
             r.add(Row.togglePairExp(
-                "Show While Typing", true, new BoolGet() { public boolean get() { return c.showWhileTyping; } }, new BoolSet() { public void set(boolean v) { c.showWhileTyping = v; } },
+                "Show While Typing", false, new BoolGet() { public boolean get() { return c.showWhileTyping; } }, new BoolSet() { public void set(boolean v) { c.showWhileTyping = v; } },
                 false, null, null,
-                "Blink", true, new BoolGet() { public boolean get() { return c.blink; } }, new BoolSet() { public void set(boolean v) { c.blink = v; } },
+                "Blink", false, new BoolGet() { public boolean get() { return c.blink; } }, new BoolSet() { public void set(boolean v) { c.blink = v; } },
                 false, new BoolGet() { public boolean get() { return c.blinkExpanded; } }, new BoolSet() { public void set(boolean v) { c.blinkExpanded = v; } },
                 0
             ));
@@ -1790,34 +1725,34 @@ public final class ComModuleSettingsRenderer {
             r.add(Row.toggleSingle("Horizontal", false, new BoolGet() { public boolean get() { return c.horizontal; } }, new BoolSet() { public void set(boolean v) { c.horizontal = v; } }, 0));
             r.add(Row.intSlider("pe_tpl", "Tiles Per Line", 1, 10, 4, new IntGet() { public int get() { return c.tilesPerLine; } }, new IntSet() { public void set(int v) { c.tilesPerLine = v; } }, 0));
             r.add(Row.togglePair(
-                "Show Effect Duration", true, new BoolGet() { public boolean get() { return c.showEffectDuration; } }, new BoolSet() { public void set(boolean v) { c.showEffectDuration = v; } },
+                "Show Effect Duration", false, new BoolGet() { public boolean get() { return c.showEffectDuration; } }, new BoolSet() { public void set(boolean v) { c.showEffectDuration = v; } },
                 "Formatted Durations", false, new BoolGet() { public boolean get() { return c.formattedDurations; } }, new BoolSet() { public void set(boolean v) { c.formattedDurations = v; } },
                 0
             ));
             r.add(Row.togglePairExp(
-                "Show While Typing", true, new BoolGet() { public boolean get() { return c.showWhileTyping; } }, new BoolSet() { public void set(boolean v) { c.showWhileTyping = v; } },
+                "Show While Typing", false, new BoolGet() { public boolean get() { return c.showWhileTyping; } }, new BoolSet() { public void set(boolean v) { c.showWhileTyping = v; } },
                 false, null, null,
-                "Blink", true, new BoolGet() { public boolean get() { return c.blink; } }, new BoolSet() { public void set(boolean v) { c.blink = v; } },
+                "Blink", false, new BoolGet() { public boolean get() { return c.blink; } }, new BoolSet() { public void set(boolean v) { c.blink = v; } },
                 false, new BoolGet() { public boolean get() { return c.blinkExpanded; } }, new BoolSet() { public void set(boolean v) { c.blinkExpanded = v; } },
                 0
             ));
         } else {
             r.add(Row.togglePair(
-                "Group Good and Bad Effects", true, new BoolGet() { public boolean get() { return c.groupGoodAndBad; } }, new BoolSet() { public void set(boolean v) { c.groupGoodAndBad = v; } },
-                "Horizontal", true, new BoolGet() { public boolean get() { return c.horizontal; } }, new BoolSet() { public void set(boolean v) { c.horizontal = v; } },
+                "Group Good and Bad Effects", false, new BoolGet() { public boolean get() { return c.groupGoodAndBad; } }, new BoolSet() { public void set(boolean v) { c.groupGoodAndBad = v; } },
+                "Horizontal", false, new BoolGet() { public boolean get() { return c.horizontal; } }, new BoolSet() { public void set(boolean v) { c.horizontal = v; } },
                 0
             ));
             r.add(Row.intSlider("pe_tpl", "Tiles Per Line", 1, 10, 10, new IntGet() { public int get() { return c.tilesPerLine; } }, new IntSet() { public void set(int v) { c.tilesPerLine = v; } }, 0));
             r.add(Row.toggleSingle("Use Vanilla Spacing", false, new BoolGet() { public boolean get() { return c.useVanillaSpacing; } }, new BoolSet() { public void set(boolean v) { c.useVanillaSpacing = v; } }, 0));
             r.add(Row.togglePair(
-                "Show Effect Duration", true, new BoolGet() { public boolean get() { return c.showEffectDuration; } }, new BoolSet() { public void set(boolean v) { c.showEffectDuration = v; } },
-                "Show Effect Amplifier", true, new BoolGet() { public boolean get() { return c.showEffectAmplifier; } }, new BoolSet() { public void set(boolean v) { c.showEffectAmplifier = v; } },
+                "Show Effect Duration", false, new BoolGet() { public boolean get() { return c.showEffectDuration; } }, new BoolSet() { public void set(boolean v) { c.showEffectDuration = v; } },
+                "Show Effect Amplifier", false, new BoolGet() { public boolean get() { return c.showEffectAmplifier; } }, new BoolSet() { public void set(boolean v) { c.showEffectAmplifier = v; } },
                 0
             ));
             r.add(Row.togglePairExp(
-                "Show While Typing", true, new BoolGet() { public boolean get() { return c.showWhileTyping; } }, new BoolSet() { public void set(boolean v) { c.showWhileTyping = v; } },
+                "Show While Typing", false, new BoolGet() { public boolean get() { return c.showWhileTyping; } }, new BoolSet() { public void set(boolean v) { c.showWhileTyping = v; } },
                 false, null, null,
-                "Blink", true, new BoolGet() { public boolean get() { return c.blink; } }, new BoolSet() { public void set(boolean v) { c.blink = v; } },
+                "Blink", false, new BoolGet() { public boolean get() { return c.blink; } }, new BoolSet() { public void set(boolean v) { c.blink = v; } },
                 false, new BoolGet() { public boolean get() { return c.blinkExpanded; } }, new BoolSet() { public void set(boolean v) { c.blinkExpanded = v; } },
                 0
             ));
@@ -1825,7 +1760,7 @@ public final class ComModuleSettingsRenderer {
         if (c.blinkExpanded) {
             r.add(Row.intSlider("pe_blinkDur", "Blink Duration (s)", 1, 30, 10, new IntGet() { public int get() { return c.blinkDuration; } }, new IntSet() { public void set(int v) { c.blinkDuration = v; } }, 1));
         }
-        r.add(Row.toggleSingle("Show In Inventory", true, new BoolGet() { public boolean get() { return c.showInInventory; } }, new BoolSet() { public void set(boolean v) { c.showInInventory = v; } }, 0));
+        r.add(Row.toggleSingle("Show In Inventory", false, new BoolGet() { public boolean get() { return c.showInInventory; } }, new BoolSet() { public void set(boolean v) { c.showInInventory = v; } }, 0));
         r.add(Row.toggleSingle("Hide Potion Status", false, new BoolGet() { public boolean get() { return c.hidePotionStatus; } }, new BoolSet() { public void set(boolean v) { c.hidePotionStatus = v; } }, 0));
         r.add(Row.toggleSingleExp("Effect Duration Bars", false, new BoolGet() { public boolean get() { return c.durationBars; } }, new BoolSet() { public void set(boolean v) { c.durationBars = v; } }, false, new BoolGet() { public boolean get() { return c.durationBarsExpanded; } }, new BoolSet() { public void set(boolean v) { c.durationBarsExpanded = v; } }, 0));
         if (c.durationBarsExpanded) {
@@ -1835,13 +1770,13 @@ public final class ComModuleSettingsRenderer {
                 1
             ));
             r.add(Row.togglePair(
-                "Show on HUD Potion Icons", true, new BoolGet() { public boolean get() { return c.barShowOnHudIcons; } }, new BoolSet() { public void set(boolean v) { c.barShowOnHudIcons = v; } },
-                "Show in Inventory", true, new BoolGet() { public boolean get() { return c.barShowInInventory; } }, new BoolSet() { public void set(boolean v) { c.barShowInInventory = v; } },
+                "Show on HUD Potion Icons", false, new BoolGet() { public boolean get() { return c.barShowOnHudIcons; } }, new BoolSet() { public void set(boolean v) { c.barShowOnHudIcons = v; } },
+                "Show in Inventory", false, new BoolGet() { public boolean get() { return c.barShowInInventory; } }, new BoolSet() { public void set(boolean v) { c.barShowInInventory = v; } },
                 1
             ));
             r.add(Row.togglePair(
                 "Show on Com Hud", false, new BoolGet() { public boolean get() { return c.barShowOnComHud; } }, new BoolSet() { public void set(boolean v) { c.barShowOnComHud = v; } },
-                "Gradient", true, new BoolGet() { public boolean get() { return c.barGradient; } }, new BoolSet() { public void set(boolean v) { c.barGradient = v; } },
+                "Gradient", false, new BoolGet() { public boolean get() { return c.barGradient; } }, new BoolSet() { public void set(boolean v) { c.barGradient = v; } },
                 1
             ));
             r.add(Row.toggleSingleExp("Custom Color", false, new BoolGet() { public boolean get() { return c.barCustomColor; } }, new BoolSet() { public void set(boolean v) { c.barCustomColor = v; } }, false, new BoolGet() { public boolean get() { return c.barCustomColorExpanded; } }, new BoolSet() { public void set(boolean v) { c.barCustomColorExpanded = v; } }, 1));
@@ -1877,7 +1812,7 @@ public final class ComModuleSettingsRenderer {
         }
         r.add(Row.togglePair(
             "Rounded Corners", false, new BoolGet() { public boolean get() { return c.style.roundedCorners; } }, new BoolSet() { public void set(boolean v) { c.style.roundedCorners = v; } },
-            "Text Shadow", true, new BoolGet() { public boolean get() { return c.style.textShadow; } }, new BoolSet() { public void set(boolean v) { c.style.textShadow = v; } },
+            "Text Shadow", false, new BoolGet() { public boolean get() { return c.style.textShadow; } }, new BoolSet() { public void set(boolean v) { c.style.textShadow = v; } },
             0
         ));
         if ("Normal".equalsIgnoreCase(c.mode)) {
@@ -1947,17 +1882,17 @@ public final class ComModuleSettingsRenderer {
         if ("Normal".equalsIgnoreCase(c.hudStyle)) {
             r.add(Row.togglePair(
                 "Show With Tab", false, new BoolGet() { public boolean get() { return c.showWithTab; } }, new BoolSet() { public void set(boolean v) { c.showWithTab = v; } },
-                "Show Marker", true, new BoolGet() { public boolean get() { return c.showMarker; } }, new BoolSet() { public void set(boolean v) { c.showMarker = v; } },
+                "Show Marker", false, new BoolGet() { public boolean get() { return c.showMarker; } }, new BoolSet() { public void set(boolean v) { c.showMarker = v; } },
                 0
             ));
-            r.add(Row.toggleSingle("Show Marker Value", true, new BoolGet() { public boolean get() { return c.showMarkerValue; } }, new BoolSet() { public void set(boolean v) { c.showMarkerValue = v; } }, 0));
+            r.add(Row.toggleSingle("Show Marker Value", false, new BoolGet() { public boolean get() { return c.showMarkerValue; } }, new BoolSet() { public void set(boolean v) { c.showMarkerValue = v; } }, 0));
             r.add(Row.selector("dh_wp", "Waypoints", new String[]{"ABOVE", "BELOW", "OFF"}, "ABOVE", new StrGet() { public String get() { return c.waypointsMode; } }, new StrSet() { public void set(String v) { c.waypointsMode = v; } }, 0));
             r.add(Row.selector("dh_tm", "Teammates", new String[]{"ABOVE", "BELOW", "OFF"}, "ABOVE", new StrGet() { public String get() { return c.teammatesMode; } }, new StrSet() { public void set(String v) { c.teammatesMode = v; } }, 0));
             r.add(Row.selector("dh_em", "External Player Markers", new String[]{"ABOVE", "BELOW", "OFF"}, "BELOW", new StrGet() { public String get() { return c.externalMarkersMode; } }, new StrSet() { public void set(String v) { c.externalMarkersMode = v; } }, 0));
         } else if ("Legacy".equalsIgnoreCase(c.hudStyle)) {
             r.add(Row.togglePair(
                 "Show With Tab", false, new BoolGet() { public boolean get() { return c.showWithTab; } }, new BoolSet() { public void set(boolean v) { c.showWithTab = v; } },
-                "Show Marker", true, new BoolGet() { public boolean get() { return c.showMarker; } }, new BoolSet() { public void set(boolean v) { c.showMarker = v; } },
+                "Show Marker", false, new BoolGet() { public boolean get() { return c.showMarker; } }, new BoolSet() { public void set(boolean v) { c.showMarker = v; } },
                 0
             ));
         } else if ("Simple".equalsIgnoreCase(c.hudStyle)) {
@@ -1984,7 +1919,7 @@ public final class ComModuleSettingsRenderer {
     private static void buildHitColorRows(List<Row> r, final ModuleConfigs.HitColorConfig c) {
         r.add(Row.color("hc_hitCol", "Hit Color", "#66ff0000", new StrGet() { public String get() { return c.hitColor; } }, new StrSet() { public void set(String v) { c.hitColor = v; } }, 0));
         r.add(Row.togglePairExp(
-            "Should Color Armor", true, new BoolGet() { public boolean get() { return c.shouldColorArmor; } }, new BoolSet() { public void set(boolean v) { c.shouldColorArmor = v; } },
+            "Should Color Armor", false, new BoolGet() { public boolean get() { return c.shouldColorArmor; } }, new BoolSet() { public void set(boolean v) { c.shouldColorArmor = v; } },
             false, new BoolGet() { public boolean get() { return c.armorExpanded; } }, new BoolSet() { public void set(boolean v) { c.armorExpanded = v; } },
             "Should Color Held Item", false, new BoolGet() { public boolean get() { return c.shouldColorHeldItem; } }, new BoolSet() { public void set(boolean v) { c.shouldColorHeldItem = v; } },
             false, new BoolGet() { public boolean get() { return c.heldItemExpanded; } }, new BoolSet() { public void set(boolean v) { c.heldItemExpanded = v; } },
@@ -2020,7 +1955,7 @@ public final class ComModuleSettingsRenderer {
         ));
         r.add(Row.section("TOGGLE", 0));
         r.add(Row.keybind("sb_toggleKey", "Toggle Scoreboard", new StrGet() { public String get() { return c.toggleKey; } }, new StrSet() { public void set(String v) { c.toggleKey = v; } }, 0));
-        r.add(Row.toggleSingle("Display Toggle Message", true, new BoolGet() { public boolean get() { return c.displayToggleMessage; } }, new BoolSet() { public void set(boolean v) { c.displayToggleMessage = v; } }, 0));
+        r.add(Row.toggleSingle("Display Toggle Message", false, new BoolGet() { public boolean get() { return c.displayToggleMessage; } }, new BoolSet() { public void set(boolean v) { c.displayToggleMessage = v; } }, 0));
         r.add(Row.section("COLOR", 0));
         r.add(Row.color("sb_bgCol", "Background Color", "#50000000", new StrGet() { public String get() { return c.backgroundColor; } }, new StrSet() { public void set(String v) { c.backgroundColor = v; } }, 0));
         r.add(Row.color("sb_hdrCol", "Header Color", "#50000000", new StrGet() { public String get() { return c.headerColor; } }, new StrSet() { public void set(String v) { c.headerColor = v; } }, 0));
@@ -2032,7 +1967,7 @@ public final class ComModuleSettingsRenderer {
         r.add(Row.togglePairExp(
             "Show in Hud Editor", false, new BoolGet() { public boolean get() { return c.showInHudEditor; } }, new BoolSet() { public void set(boolean v) { c.showInHudEditor = v; } },
             false, new BoolGet() { public boolean get() { return c.previewExpanded; } }, new BoolSet() { public void set(boolean v) { c.previewExpanded = v; } },
-            "Keep Title Centered", true, new BoolGet() { public boolean get() { return c.keepTitleCentered; } }, new BoolSet() { public void set(boolean v) { c.keepTitleCentered = v; } },
+            "Keep Title Centered", false, new BoolGet() { public boolean get() { return c.keepTitleCentered; } }, new BoolSet() { public void set(boolean v) { c.keepTitleCentered = v; } },
             false, null, null,
             0
         ));
@@ -2043,13 +1978,13 @@ public final class ComModuleSettingsRenderer {
             r.add(Row.color("ti_subCol", "Subtitle Color", "#ffffffff", new StrGet() { public String get() { return c.previewSubtitleColor; } }, new StrSet() { public void set(String v) { c.previewSubtitleColor = v; } }, 1));
         }
         r.add(Row.togglePair(
-            "Show Title", true, new BoolGet() { public boolean get() { return c.showTitle; } }, new BoolSet() { public void set(boolean v) { c.showTitle = v; } },
-            "Show Subtitle", true, new BoolGet() { public boolean get() { return c.showSubtitle; } }, new BoolSet() { public void set(boolean v) { c.showSubtitle = v; } },
+            "Show Title", false, new BoolGet() { public boolean get() { return c.showTitle; } }, new BoolSet() { public void set(boolean v) { c.showTitle = v; } },
+            "Show Subtitle", false, new BoolGet() { public boolean get() { return c.showSubtitle; } }, new BoolSet() { public void set(boolean v) { c.showSubtitle = v; } },
             0
         ));
         r.add(Row.togglePair(
             "Lock to Vanilla Position", false, new BoolGet() { public boolean get() { return c.lockToVanillaPosition; } }, new BoolSet() { public void set(boolean v) { c.lockToVanillaPosition = v; } },
-            "Use Minecraft GUI Scale", true, new BoolGet() { public boolean get() { return c.useMcGuiScale; } }, new BoolSet() { public void set(boolean v) { c.useMcGuiScale = v; } },
+            "Use Minecraft GUI Scale", false, new BoolGet() { public boolean get() { return c.useMcGuiScale; } }, new BoolSet() { public void set(boolean v) { c.useMcGuiScale = v; } },
             0
         ));
     }
@@ -2225,20 +2160,12 @@ public final class ComModuleSettingsRenderer {
         ModuleConfigs.ItemCounterConfig c = ComRuntime.getModuleConfigs().itemCounter;
         float boxW = Math.min(180.0f, w * 0.58f);
         float hdrH = 14.0f;
-        boolean hoverHdr = inClip && hit(mx, my, x, y + 1.0f, boxW, hdrH);
-        ComGL.drawRoundedRect(x, y + 1.0f, boxW, hdrH, 2.5f, itemPickerFocused ? 0xFF282D35 : (hoverHdr ? 0xB82D323B : 0x881E2228));
-        ComGL.drawRoundedOutline(x, y + 1.0f, boxW, hdrH, 2.5f, 0.7f, itemPickerFocused ? ComConstants.COLOR_ACCENT : 0x2AFFFFFF);
-        String shown = itemPickerQuery.isEmpty() ? (itemPickerFocused ? "_" : "+ Add or remove items...") : (itemPickerQuery + (itemPickerFocused && !itemPickerSelectedAll ? "_" : ""));
-        if (itemPickerSelectedAll && !itemPickerQuery.isEmpty()) {
-            ComGL.drawRoundedRect(x + 4.0f, y + 3.0f, Math.min(boxW - 9.0f, ComFont.medium().getWidth(itemPickerQuery, 6.3f) + 2.0f), 9.0f, 1.5f, 0x70759EE5);
-        }
-        ComFont.medium().drawString(truncateByPx(shown, boxW - 10.0f, 6.3f), x + 5.0f, y + 4.0f, 6.3f, itemPickerQuery.isEmpty() ? 0xFF8C95A5 : 0xFFFFFFFF);
+        ComUi.input(inClip ? mx : -1, my, x, y + 1.0f, boxW, hdrH, itemPickerQuery, itemPickerFocused, itemPickerSelectedAll, "+ Add or remove items...", 6.3f);
 
         float curY = y + hdrH + 2.5f;
         if (c.itemsDropdownExpanded) {
             float dropH = h - hdrH - 3.5f;
-            ComGL.drawRoundedRect(x, curY, boxW, dropH, 2.0f, 0xEE181B20);
-            ComGL.drawRoundedOutline(x, curY, boxW, dropH, 2.0f, 0.7f, 0x40FFFFFF);
+            ComUi.popup(x, curY, boxW, dropH);
             String q = itemPickerQuery.trim().toLowerCase();
             List<dev.elistrr.com.module.runtime.ItemCatalog.Entry> list = dev.elistrr.com.module.runtime.ItemCatalog.CATALOG;
             List<dev.elistrr.com.module.runtime.ItemCatalog.Entry> filtered = new ArrayList<dev.elistrr.com.module.runtime.ItemCatalog.Entry>();
@@ -2264,14 +2191,14 @@ public final class ComModuleSettingsRenderer {
                     ComGL.drawRect(x + 1.0f, ry, boxW - 2.0f, rowPx, 0x22FFFFFF);
                 }
                 ComFont.medium().drawString(selected ? "x" : "+", x + 5.0f, ry + 1.8f, 6.3f, selected ? 0xFFE34D4D : 0xFF4AD07F);
-                ComFont.regular().drawString(truncateByPx(e.displayName, boxW - 18.0f, 6.1f), x + 13.0f, ry + 2.0f, 6.1f, selected ? 0xFFFFFFFF : 0xFFCFD6E2);
+                ComFont.regular().drawString(ComUi.fit(ComFont.regular(), e.displayName, boxW - 18.0f, 6.1f), x + 13.0f, ry + 2.0f, 6.1f, selected ? 0xFFFFFFFF : 0xFFCFD6E2);
             }
         } else {
             for (int i = 0; i < c.selectedItems.size() && curY + 10.0f <= y + h; i++) {
                 String id = c.selectedItems.get(i);
                 String name = dev.elistrr.com.module.runtime.ItemCatalog.getDisplayName(id);
                 ComFont.medium().drawString("x", x + 5.0f, curY + 1.0f, 6.3f, 0xFFE34D4D);
-                ComFont.regular().drawString(truncateByPx(name, boxW - 18.0f, 6.1f), x + 13.0f, curY + 1.2f, 6.1f, 0xFFE3E8F0);
+                ComFont.regular().drawString(ComUi.fit(ComFont.regular(), name, boxW - 18.0f, 6.1f), x + 13.0f, curY + 1.2f, 6.1f, 0xFFE3E8F0);
                 curY += 11.0f;
             }
         }
@@ -2622,11 +2549,11 @@ public final class ComModuleSettingsRenderer {
     private static void buildNametagsRows(List<Row> r, final ModuleConfigs.NametagsConfig c) {
         r.add(Row.section("GENERAL", 0));
         r.add(Row.togglePair(
-            "Show Own Nametag", true, new BoolGet() { public boolean get() { return c.showOwnNametag; } }, new BoolSet() { public void set(boolean v) { c.showOwnNametag = v; } },
+            "Show Own Nametag", false, new BoolGet() { public boolean get() { return c.showOwnNametag; } }, new BoolSet() { public void set(boolean v) { c.showOwnNametag = v; } },
             "Nametag Shadow", false, new BoolGet() { public boolean get() { return c.nametagShadow; } }, new BoolSet() { public void set(boolean v) { c.nametagShadow = v; } }, 0
         ));
         r.add(Row.togglePair(
-            "Hide Nametags in F1", true, new BoolGet() { public boolean get() { return c.hideNametagsInF1; } }, new BoolSet() { public void set(boolean v) { c.hideNametagsInF1 = v; } },
+            "Hide Nametags in F1", false, new BoolGet() { public boolean get() { return c.hideNametagsInF1; } }, new BoolSet() { public void set(boolean v) { c.hideNametagsInF1 = v; } },
             "Hide F5 With Passengers", false, new BoolGet() { public boolean get() { return c.hideF5WithPassengers; } }, new BoolSet() { public void set(boolean v) { c.hideF5WithPassengers = v; } }, 0
         ));
         r.add(Row.floatSlider("nt_bg", "Background Opacity", 0.0f, 1.0f, 0.25f,
@@ -2667,7 +2594,7 @@ public final class ComModuleSettingsRenderer {
     }
 
     private static void appendParticleRow(List<Row> r, String prefix, String label, final ModuleConfigs.ParticleEntry e) {
-        r.add(Row.toggleSingleExp(label, true,
+        r.add(Row.toggleSingleExp(label, false,
             new BoolGet() { public boolean get() { return !e.hidden; } },
             new BoolSet() { public void set(boolean v) { e.hidden = !v; } },
             false,
@@ -2694,7 +2621,7 @@ public final class ComModuleSettingsRenderer {
     private static void buildNickHiderRows(List<Row> r, final ModuleConfigs.NickHiderConfig c) {
         r.add(Row.section("SELF", 0));
         r.add(Row.togglePair(
-            "Hide Name", true, new BoolGet() { public boolean get() { return c.hideName; } }, new BoolSet() { public void set(boolean v) { c.hideName = v; } },
+            "Hide Name", false, new BoolGet() { public boolean get() { return c.hideName; } }, new BoolSet() { public void set(boolean v) { c.hideName = v; } },
             "Hide Own Skin", false, new BoolGet() { public boolean get() { return c.hideOwnSkin; } }, new BoolSet() { public void set(boolean v) { c.hideOwnSkin = v; } }, 0
         ));
         r.add(Row.textInput("nh_nick", "Nickname", "You",
@@ -2718,14 +2645,14 @@ public final class ComModuleSettingsRenderer {
         r.add(Row.section("FORMAT", 0));
         r.add(Row.togglePair(
             "Military Time", false, new BoolGet() { public boolean get() { return c.militaryTime; } }, new BoolSet() { public void set(boolean v) { c.militaryTime = v; } },
-            "Show AM/PM", true, new BoolGet() { public boolean get() { return c.showAmPm; } }, new BoolSet() { public void set(boolean v) { c.showAmPm = v; } }, 0
+            "Show AM/PM", false, new BoolGet() { public boolean get() { return c.showAmPm; } }, new BoolSet() { public void set(boolean v) { c.showAmPm = v; } }, 0
         ));
         r.add(Row.toggleSingle("Show Seconds", false,
             new BoolGet() { public boolean get() { return c.showSeconds; } },
             new BoolSet() { public void set(boolean v) { c.showSeconds = v; } }, 0));
         r.add(Row.section("GENERAL", 0));
         r.add(Row.togglePairExp(
-            "Text Shadow", true, new BoolGet() { public boolean get() { return st.textShadow; } }, new BoolSet() { public void set(boolean v) { st.textShadow = v; } },
+            "Text Shadow", false, new BoolGet() { public boolean get() { return st.textShadow; } }, new BoolSet() { public void set(boolean v) { st.textShadow = v; } },
             false, null, null,
             "Show Brackets", false, new BoolGet() { public boolean get() { return st.showBrackets; } }, new BoolSet() { public void set(boolean v) { st.showBrackets = v; } },
             false, new BoolGet() { public boolean get() { return st.bracketsExpanded; } }, new BoolSet() { public void set(boolean v) { st.bracketsExpanded = v; } }, 0
@@ -2733,7 +2660,7 @@ public final class ComModuleSettingsRenderer {
         if (st.bracketsExpanded) {
             r.add(Row.color("clk_brCol", "Bracket Color", "#ffffffff", new StrGet() { public String get() { return st.bracketColor; } }, new StrSet() { public void set(String v) { st.bracketColor = v; } }, 1));
         }
-        r.add(Row.toggleSingleExp("Show Background", true,
+        r.add(Row.toggleSingleExp("Show Background", false,
             new BoolGet() { public boolean get() { return st.showBackground; } },
             new BoolSet() { public void set(boolean v) { st.showBackground = v; } },
             false,
@@ -2750,7 +2677,7 @@ public final class ComModuleSettingsRenderer {
             new FloatGet() { public float get() { return st.scale; } },
             new FloatSet() { public void set(float v) { st.scale = v; syncScaleToHud("memory_usage", v); } }, 0));
         r.add(Row.section("COLOR", 0));
-        r.add(Row.toggleSingle("Color Based on Usage", true,
+        r.add(Row.toggleSingle("Color Based on Usage", false,
             new BoolGet() { public boolean get() { return c.colorBasedOnUsage; } },
             new BoolSet() { public void set(boolean v) { c.colorBasedOnUsage = v; } }, 0));
         if (c.colorBasedOnUsage) {
@@ -2762,7 +2689,7 @@ public final class ComModuleSettingsRenderer {
         }
         r.add(Row.section("GENERAL", 0));
         r.add(Row.togglePairExp(
-            "Text Shadow", true, new BoolGet() { public boolean get() { return st.textShadow; } }, new BoolSet() { public void set(boolean v) { st.textShadow = v; } },
+            "Text Shadow", false, new BoolGet() { public boolean get() { return st.textShadow; } }, new BoolSet() { public void set(boolean v) { st.textShadow = v; } },
             false, null, null,
             "Show Brackets", false, new BoolGet() { public boolean get() { return st.showBrackets; } }, new BoolSet() { public void set(boolean v) { st.showBrackets = v; } },
             false, new BoolGet() { public boolean get() { return st.bracketsExpanded; } }, new BoolSet() { public void set(boolean v) { st.bracketsExpanded = v; } }, 0
@@ -2770,7 +2697,7 @@ public final class ComModuleSettingsRenderer {
         if (st.bracketsExpanded) {
             r.add(Row.color("mem_brCol", "Bracket Color", "#ffffffff", new StrGet() { public String get() { return st.bracketColor; } }, new StrSet() { public void set(String v) { st.bracketColor = v; } }, 1));
         }
-        r.add(Row.toggleSingleExp("Show Background", true,
+        r.add(Row.toggleSingleExp("Show Background", false,
             new BoolGet() { public boolean get() { return st.showBackground; } },
             new BoolSet() { public void set(boolean v) { st.showBackground = v; } },
             false,
@@ -3604,7 +3531,6 @@ public final class ComModuleSettingsRenderer {
         int[] sceneColors = {0xFF5D7A42, 0xFF3A2B20, 0xFF472022, 0xFFD9D6A5};
         float mainW = w * 0.72f;
         ComGL.drawRoundedRect(x, y + 1.5f, mainW, h - 3.0f, 2.5f, sceneColors[Math.max(0, Math.min(3, st.previewScene))]);
-        ComGL.drawRoundedOutline(x, y + 1.5f, mainW, h - 3.0f, 2.5f, 0.7f, 0x40FFFFFF);
         CrosshairRenderer.renderStyle(st, x + mainW * 0.5f, y + h * 0.5f, 1.35f, false);
 
         float thumbX = x + mainW + 3.0f;
@@ -3614,7 +3540,7 @@ public final class ComModuleSettingsRenderer {
             float ty = y + 1.5f + i * thumbH;
             ComGL.drawRect(thumbX, ty, thumbW, thumbH - 1.0f, sceneColors[i]);
             if (st.previewScene == i) {
-                ComGL.drawRoundedOutline(thumbX, ty, thumbW, thumbH - 1.0f, 0.0f, 1.1f, 0xFFF5C542);
+                ComGL.drawBorder(thumbX, ty, thumbW, thumbH - 1.0f, 0.0f, 0xFFF5C542);
             }
         }
     }
@@ -3654,15 +3580,11 @@ public final class ComModuleSettingsRenderer {
         float btnW = 54.0f;
         float btnH = 13.0f;
         boolean hovClr = inClip && hit(mx, my, btnX, btnY, btnW, btnH);
-        ComGL.drawRoundedRect(btnX, btnY, btnW, btnH, 2.5f, hovClr ? 0xCC4A5260 : 0x902C313A);
-        ComGL.drawRoundedOutline(btnX, btnY, btnW, btnH, 2.5f, 0.7f, 0x36FFFFFF);
-        ComFont.semibold().drawCenteredString("CLEAR", btnX + btnW * 0.5f, btnY + 3.2f, 6.0f, 0xFFFFFFFF);
+        ComUi.button(btnX, btnY, btnW, btnH, "CLEAR", 6.0f, hovClr);
 
         float rstY = btnY + 17.0f;
         boolean hovRst = inClip && hit(mx, my, btnX, rstY, btnW, btnH);
-        ComGL.drawRoundedRect(btnX, rstY, btnW, btnH, 2.5f, hovRst ? 0xCC4A5260 : 0x902C313A);
-        ComGL.drawRoundedOutline(btnX, rstY, btnW, btnH, 2.5f, 0.7f, 0x36FFFFFF);
-        ComFont.semibold().drawCenteredString("DEFAULT +", btnX + btnW * 0.5f, rstY + 3.2f, 6.0f, 0xFFFFFFFF);
+        ComUi.button(btnX, rstY, btnW, btnH, "DEFAULT +", 6.0f, hovRst);
 
         ComGL.drawRect(gx, gy, gridS, gridS, 0xFF1A1E24);
         String g = st.customGrid;
@@ -3679,11 +3601,10 @@ public final class ComModuleSettingsRenderer {
                     ComGL.drawRect(cx + 0.35f, cy + 0.35f, cell - 0.7f, cell - 0.7f, (r == 7 || c == 7) ? 0x354B5566 : 0x202D3440);
                 }
                 if (r == hovRow && c == hovCol) {
-                    ComGL.drawRoundedOutline(cx + 0.2f, cy + 0.2f, cell - 0.4f, cell - 0.4f, 0.0f, 0.7f, 0xCCFFFFFF);
+                    ComGL.drawBorder(cx, cy, cell, cell, 0.0f, 0xCCFFFFFF);
                 }
             }
         }
-        ComGL.drawRoundedOutline(gx, gy, gridS, gridS, 0.0f, 0.7f, 0x44FFFFFF);
     }
 
     private static void paintCrosshairLine(ModuleConfigs.CrosshairStyle st, int x0, int y0, int x1, int y1, char ch) {
@@ -4034,24 +3955,6 @@ public final class ComModuleSettingsRenderer {
             h += rowHeight(rows.get(i).type) + ROW_GAP;
         }
         return h;
-    }
-
-    private static String truncate(String s, int max) {
-        if (s == null || s.length() <= max) {
-            return s == null ? "" : s;
-        }
-        return s.substring(0, Math.max(0, max - 2)) + "..";
-    }
-
-    private static String truncateByPx(String s, float maxPx, float size) {
-        if (s == null || ComFont.medium().getWidth(s, size) <= maxPx) {
-            return s == null ? "" : s;
-        }
-        String out = s;
-        while (out.length() > 3 && ComFont.medium().getWidth(out + "..", size) > maxPx) {
-            out = out.substring(0, out.length() - 1);
-        }
-        return out + "..";
     }
 
     private static boolean isHexChar(char c) {

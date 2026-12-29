@@ -42,17 +42,17 @@ public final class ComHudEditorRenderer {
         ComRuntime.getHud().clearSnapLines();
     }
 
-    public static void render(int scaledW, int scaledH, int mouseX, int mouseY) {
-        ComGL.beginOverlay(scaledW, scaledH);
+    public static void render(int scaledW, int scaledH, int displayW, int displayH, int mouseX, int mouseY) {
+        ComGL.beginOverlayF(scaledW, scaledH, displayW, displayH);
         try {
-            ComGL.drawRoundedOutline(0.5f, 0.5f, scaledW - 1.0f, scaledH - 1.0f, 0.0f, 1.4f, 0xB83CE0D8);
+            ComGL.drawBorder(0.0f, 0.0f, scaledW, scaledH, 0.0f, 0xB83CE0D8);
 
             HudLayoutManager hud = ComRuntime.getHud();
             if (hud.getSnapLineX() >= 0.0f) {
-                ComGL.drawRect(hud.getSnapLineX() - 0.5f, 0.0f, 1.0f, scaledH, 0xCC3CE0D8);
+                ComGL.drawLine(Math.min(hud.getSnapLineX(), scaledW - ComGL.linePx()), 0.0f, scaledH, true, 0xCC3CE0D8);
             }
             if (hud.getSnapLineY() >= 0.0f) {
-                ComGL.drawRect(0.0f, hud.getSnapLineY() - 0.5f, scaledW, 1.0f, 0xCC3CE0D8);
+                ComGL.drawLine(0.0f, Math.min(hud.getSnapLineY(), scaledH - ComGL.linePx()), scaledW, false, 0xCC3CE0D8);
             }
 
             List<HudElement> visible = hud.getVisibleElements();
@@ -71,7 +71,7 @@ public final class ComHudEditorRenderer {
             float by = cy + 16.0f;
             boolean hoverMods = hit(mouseX, mouseY, bx, by, MODS_BTN_W, MODS_BTN_H);
             ComGL.drawRoundedRect(bx, by, MODS_BTN_W, MODS_BTN_H, 4.0f, hoverMods ? 0xB8353942 : 0x96202328);
-            ComGL.drawRoundedOutline(bx, by, MODS_BTN_W, MODS_BTN_H, 4.0f, 0.9f, hoverMods ? 0x80FFFFFF : 0x3AFFFFFF);
+            ComGL.drawBorder(bx, by, MODS_BTN_W, MODS_BTN_H, 4.0f, hoverMods ? 0x80FFFFFF : 0x3AFFFFFF);
             ComFont.semibold().drawCenteredString("MODS", cx, by + (MODS_BTN_H - 9.5f) * 0.5f, 9.5f, hoverMods ? 0xFFFFFFFF : 0xFFE6EAF0);
         } finally {
             ComGL.endOverlay();
@@ -133,11 +133,11 @@ public final class ComHudEditorRenderer {
         boolean hover = draggingElement == el || (interactive && !hoverModsBtn && (hit(mouseX, mouseY, x, y, w, h) || hitSmartControls(sb, mouseX, mouseY)));
         if (customPreview) {
             float pad = "tab_editor".equals(el.getModuleId()) ? el.getScale() : 0.0f;
-            ComGL.drawRoundedOutline(x - pad, y - pad, w + pad * 2.0f, h + pad * 2.0f, 0.0f, 0.8f, hover ? 0xE63CE0D8 : 0x5520242A);
+            ComGL.drawBorder(x - pad, y - pad, w + pad * 2.0f, h + pad * 2.0f, 0.0f, hover ? 0xE63CE0D8 : 0x5520242A);
         } else {
             el.setRenderedBounds(x, y, w, h);
             ComGL.drawRect(x, y, w, h, hover ? 0x889BA3A8 : 0x48383E46);
-            ComGL.drawRoundedOutline(x, y, w, h, 0.0f, 0.8f, hover ? 0xE6141618 : 0x8020242A);
+            ComGL.drawBorder(x, y, w, h, 0.0f, hover ? 0xE6141618 : 0x8020242A);
 
             String[] lines = el.getPreviewLines();
             float lineH = Math.max(6.5f, (h - 4.0f) / Math.max(1, lines.length));
@@ -156,7 +156,7 @@ public final class ComHudEditorRenderer {
 
         if (hover) {
             ComGL.drawRect(sb.dotX, sb.dotY, DOT_SIZE, DOT_SIZE, ComConstants.COLOR_ACCENT);
-            ComGL.drawRoundedOutline(sb.dotX, sb.dotY, DOT_SIZE, DOT_SIZE, 0.0f, 0.6f, 0xCC111317);
+            ComGL.drawBorder(sb.dotX, sb.dotY, DOT_SIZE, DOT_SIZE, 0.0f, 0xCC111317);
 
             boolean hoverGear = hit(mouseX, mouseY, sb.gearX, sb.gearY, ICON_BOX, ICON_BOX);
             boolean hoverClose = hit(mouseX, mouseY, sb.closeX, sb.closeY, ICON_BOX, ICON_BOX);

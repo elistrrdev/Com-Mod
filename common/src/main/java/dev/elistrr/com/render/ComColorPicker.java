@@ -1,6 +1,5 @@
 package dev.elistrr.com.render;
 
-import dev.elistrr.com.ComConstants;
 import org.lwjgl.opengl.GL11;
 
 import java.awt.Color;
@@ -101,19 +100,17 @@ public final class ComColorPicker {
         float x = popX(viewW);
         float y = popY(viewH);
 
-        ComGL.drawRoundedRect(x, y, POP_W, POP_H, 5.0f, 0xF51A1E24);
-        ComGL.drawRoundedOutline(x, y, POP_W, POP_H, 5.0f, 0.9f, 0x60FFFFFF);
+        ComUi.popup(x, y, POP_W, POP_H);
 
         float svX = x + PAD;
         float svY = y + PAD;
         int hueRgb = Color.HSBtoRGB(hue, 1.0f, 1.0f) | 0xFF000000;
         drawSvQuad(svX, svY, SV_S, SV_S, hueRgb);
-        ComGL.drawRoundedOutline(svX, svY, SV_S, SV_S, 0.0f, 0.6f, 0x55FFFFFF);
 
         float svDotX = svX + sat * SV_S;
         float svDotY = svY + (1.0f - val) * SV_S;
-        ComGL.drawRoundedOutline(svDotX - 3.0f, svDotY - 3.0f, 6.0f, 6.0f, 3.0f, 1.1f, 0xFFFFFFFF);
-        ComGL.drawRoundedOutline(svDotX - 2.0f, svDotY - 2.0f, 4.0f, 4.0f, 2.0f, 0.6f, 0xAA000000);
+        ComGL.drawRoundedRect(svDotX - 3.5f, svDotY - 3.5f, 7.0f, 7.0f, 3.5f, 0xFFFFFFFF);
+        ComGL.drawRoundedRect(svDotX - 2.6f, svDotY - 2.6f, 5.2f, 5.2f, 2.6f, Color.HSBtoRGB(hue, sat, val) | 0xFF000000);
 
         float hueX = svX + SV_S + 8.0f;
         float hueY = svY;
@@ -125,7 +122,6 @@ public final class ComColorPicker {
             int c1 = Color.HSBtoRGB((i + 1) / (float) steps, 1.0f, 1.0f) | 0xFF000000;
             drawVGrad(hueX, hueY + i * segH, hueBarW, segH + 0.5f, c0, c1);
         }
-        ComGL.drawRoundedOutline(hueX, hueY, hueBarW, SV_S, 0.0f, 0.6f, 0x55FFFFFF);
         float hy = hueY + hue * SV_S;
         ComGL.drawRect(hueX - 1.5f, hy - 1.2f, hueBarW + 3.0f, 2.4f, 0xFFFFFFFF);
 
@@ -135,7 +131,6 @@ public final class ComColorPicker {
         drawChecker(alphaX, alphaY, alphaW, ALPHA_H, 4.0f);
         int solidRgb = Color.HSBtoRGB(hue, sat, val) & 0x00FFFFFF;
         drawHGrad(alphaX, alphaY, alphaW, ALPHA_H, solidRgb, 0xFF000000 | solidRgb);
-        ComGL.drawRoundedOutline(alphaX, alphaY, alphaW, ALPHA_H, 0.0f, 0.6f, 0x55FFFFFF);
         float ax = alphaX + alpha * alphaW;
         ComGL.drawRect(ax - 1.2f, alphaY - 1.2f, 2.4f, ALPHA_H + 2.4f, 0xFFFFFFFF);
 
@@ -143,12 +138,10 @@ public final class ComColorPicker {
         drawChecker(svX, footY, 18.0f, 12.0f, 3.0f);
         int previewArgb = (Math.round(alpha * 255.0f) << 24) | solidRgb;
         ComGL.drawRect(svX, footY, 18.0f, 12.0f, previewArgb);
-        ComGL.drawRoundedOutline(svX, footY, 18.0f, 12.0f, 0.0f, 0.6f, 0x60FFFFFF);
 
         ComFont.medium().drawString(toHex(), svX + 24.0f, footY + 2.2f, 6.4f, 0xFFE6EAF0);
         boolean hoverDone = hit(mx, my, x + POP_W - PAD - 28.0f, footY, 28.0f, 12.0f);
-        ComGL.drawRoundedRect(x + POP_W - PAD - 28.0f, footY, 28.0f, 12.0f, 2.5f, hoverDone ? ComConstants.COLOR_ACCENT : 0xFF343A44);
-        ComFont.semibold().drawCenteredString("OK", x + POP_W - PAD - 14.0f, footY + 2.5f, 6.0f, 0xFFFFFFFF);
+        ComUi.accentButton(x + POP_W - PAD - 28.0f, footY, 28.0f, 12.0f, "OK", 6.0f, hoverDone);
     }
 
     public static boolean mouseClicked(float viewW, float viewH, int mx, int my, int button) {

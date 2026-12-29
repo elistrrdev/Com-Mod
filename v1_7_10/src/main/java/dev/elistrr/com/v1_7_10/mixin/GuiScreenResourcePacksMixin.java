@@ -198,7 +198,7 @@ public abstract class GuiScreenResourcePacksMixin {
             mDrawRect.invoke(null, Integer.valueOf(sx), Integer.valueOf(sy), Integer.valueOf(sx + sW), Integer.valueOf(sy + sH), Integer.valueOf(0xFF000000));
             ComGL.beginOverlay(sw, sh);
             try {
-                ComGL.drawRoundedOutline(sx, sy, sW, sH, 0.0f, 0.8f, PackOrganizerState.searchFocused ? 0xFF759EE5 : 0xFFA0A0A0);
+                ComGL.drawBorder(sx, sy, sW, sH, 0.0f, PackOrganizerState.searchFocused ? 0xFF759EE5 : 0xFFA0A0A0);
             } finally {
                 ComGL.endOverlay();
             }

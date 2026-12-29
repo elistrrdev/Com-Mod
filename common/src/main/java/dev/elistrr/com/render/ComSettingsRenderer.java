@@ -104,13 +104,7 @@ public final class ComSettingsRenderer {
     }
 
     public static void drawToggleRow(float x, float y, String label, boolean on, boolean hover) {
-        int pillBg = on
-            ? (hover ? 0xFF4AD07F : ComConstants.COLOR_ENABLED)
-            : (hover ? 0xFFDE4E68 : ComConstants.COLOR_DISABLED);
-        ComGL.drawRoundedRect(x, y, 38.0f, 12.0f, 2.5f, 0xFF2B3038);
-        float knobX = on ? x : x + 15.0f;
-        ComGL.drawRoundedRect(knobX, y, 23.0f, 12.0f, 2.5f, pillBg);
-        ComFont.bold().drawCenteredString(on ? "ON" : "OFF", knobX + 11.5f, y + 2.5f, 6.8f, 0xFFFFFFFF);
+        ComUi.toggle(x, y, 38.0f, 12.0f, 23.0f, on ? "ON" : "OFF", 6.8f, on, hover);
         ComFont.regular().drawString(label, x + 44.0f, y + 2.2f, 7.5f, 0xFFE5EAF2);
     }
 
@@ -185,8 +179,7 @@ public final class ComSettingsRenderer {
             lastThumbY = thumbY;
             lastThumbH = thumbH;
             boolean hoverBar = hit(mx, my, barX - 3.0f, thumbY, 8.5f, thumbH);
-            ComGL.drawRoundedRect(barX, listY, 2.5f, listH, 1.0f, 0x22FFFFFF);
-            ComGL.drawRoundedRect(barX, thumbY, 2.5f, thumbH, 1.0f, (draggingScrollbar || hoverBar) ? 0xCCFFFFFF : 0x88FFFFFF);
+            ComUi.scrollbar(barX, listY, listH, thumbY, thumbH, draggingScrollbar || hoverBar);
         } else {
             draggingScrollbar = false;
             lastListH = 0.0f;
@@ -366,32 +359,18 @@ public final class ComSettingsRenderer {
         float cx = x;
         for (SubTab tab : SubTab.values()) {
             float tw = Math.max(40.0f, ComFont.medium().getWidth(tab.label, 6.8f) + 12.0f);
-            boolean active = activeSubTab == tab;
-            boolean hover = hit(mx, my, cx, y, tw, PILL_H);
-            int bg = active ? ComConstants.COLOR_ACCENT : (hover ? 0xFF566B8E : 0xFF41516C);
-            ComGL.drawRoundedRect(cx, y, tw, PILL_H, 2.5f, bg);
-            ComFont.semibold().drawCenteredString(tab.label, cx + tw * 0.5f, y + 3.6f, 6.8f, 0xFFFFFFFF);
+            ComUi.pill(cx, y, tw, PILL_H, tab.label, 6.8f, activeSubTab == tab, hit(mx, my, cx, y, tw, PILL_H));
             cx += tw + 3.5f;
         }
 
         float searchX = Math.max(cx + 6.0f, x + w - 102.0f);
         float searchW = Math.max(48.0f, (x + w) - searchX);
-        ComCursor.text(mx, my, searchX, y, searchW, PILL_H);
-        ComGL.drawRoundedRect(searchX, y, searchW, PILL_H, 3.0f, searchFocused ? 0xFF2B3038 : 0xB820242B);
-        ComGL.drawRoundedOutline(searchX, y, searchW, PILL_H, 3.0f, 0.7f, searchFocused ? ComConstants.COLOR_ACCENT : 0x2AFFFFFF);
-        ComGL.drawSearchIcon(searchX + 7.0f, y + 6.5f, 2.5f, 0xFFB0B8C5);
-        if (searchSelectedAll && !searchText.isEmpty()) {
-            float selW = Math.min(searchW - 18.0f, ComFont.medium().getWidth(truncate(searchText, 16), 6.8f) + 2.0f);
-            ComGL.drawRoundedRect(searchX + 12.5f, y + 2.2f, selW, 9.6f, 1.5f, 0x70759EE5);
-        }
-        String shown = searchText.isEmpty() ? (searchFocused ? "_" : "search...") : (searchText + (searchFocused && !searchSelectedAll ? "_" : ""));
-        ComFont.medium().drawString(truncate(shown, 16), searchX + 13.5f, y + 3.4f, 6.8f, searchText.isEmpty() ? 0xFF8C95A5 : 0xFFFFFFFF);
+        ComUi.searchField(mx, my, searchX, y, searchW, PILL_H, searchText, searchFocused, searchSelectedAll, "search...", 6.8f);
     }
 
     private static void drawRow(SettingRow row, float x, float y, float w, float h, int mx, int my, boolean inClip, long now) {
         if (row.type == RowType.SECTION) {
-            ComFont.bold().drawString(row.label, x + 1.0f, y + 2.5f, 6.4f, 0xFFA2AAB8);
-            ComGL.drawRect(x + 1.0f, y + h - 1.5f, w - 2.0f, 0.5f, 0x1CFFFFFF);
+            ComFont.bold().drawString(row.label, x + 1.0f, y + 2.5f, 6.4f, ComUi.SECTION_TEXT);
             return;
         }
 
@@ -443,12 +422,7 @@ public final class ComSettingsRenderer {
             String valText = row.isFloat ? String.format("%.2f", rawVal) : String.valueOf((int) rawVal);
             ComFont.medium().drawRightString(valText, x + labelW + valueW - 5.0f, y + 3.6f, 6.4f, 0xFFB7C0CE);
 
-            ComGL.drawRoundedRect(trackX, trackY, trackW, 2.2f, 1.1f, 0xFF1A1D22);
-            if (norm > 0.0f) {
-                ComGL.drawRoundedRect(trackX, trackY, trackW * norm, 2.2f, 1.1f, ComConstants.COLOR_ACCENT);
-            }
-            float knobX = trackX + trackW * norm;
-            ComGL.drawRoundedRect(knobX - 3.0f, trackY - 1.9f, 6.0f, 6.0f, 3.0f, ComConstants.COLOR_ACCENT);
+            ComUi.slider(trackX, trackY, trackW, norm);
 
             if (row.applyToAll) {
                 drawApplyButton(x + w - APPLY_W, y + 2.0f, row.id, mx, my, inClip, now);
@@ -492,65 +466,45 @@ public final class ComSettingsRenderer {
             String label = row.disabled ? (row.label + " (Soon)") : row.label;
             ComFont.medium().drawString(label, x + 1.0f, y + 3.2f, 6.9f, labelCol);
 
-            int bg = row.disabled ? 0x4522262C : (capturing ? 0xFF3E5273 : (hover ? 0xFF474E5A : 0xCC2C313A));
-            int border = capturing ? ComConstants.COLOR_ACCENT : (row.disabled ? 0x18FFFFFF : 0x36FFFFFF);
-            int fg = row.disabled ? 0x66A8B0BE : 0xFFFFFFFF;
-            ComGL.drawRoundedRect(btnX, y + 1.5f, btnW, 12.0f, 2.5f, bg);
-            ComGL.drawRoundedOutline(btnX, y + 1.5f, btnW, 12.0f, 2.5f, 0.7f, border);
-            String val = capturing ? "PRESS..." : row.strGet.get();
-            ComFont.medium().drawCenteredString(val, btnX + btnW * 0.5f, y + 4.1f, 6.3f, fg);
+            if (row.disabled) {
+                ComGL.drawRoundedRect(btnX, y + 1.5f, btnW, 12.0f, ComUi.RADIUS, 0x45343A45);
+                ComFont.semibold().drawCenteredString(row.strGet.get(), btnX + btnW * 0.5f, y + 4.35f, 6.3f, 0x66A8B0BE);
+            } else {
+                ComUi.pill(btnX, y + 1.5f, btnW, 12.0f, capturing ? "PRESS..." : row.strGet.get(), 6.3f, capturing, hover);
+            }
             return;
         }
 
         if (row.type == RowType.COLOR) {
             ComFont.medium().drawString(row.label, x + 1.0f, y + 3.2f, 6.9f, 0xFFE3E8F0);
             float hexW = 60.0f;
-            float swatchS = 10.0f;
+            float swatchS = 12.0f;
             float applyX = x + w - APPLY_W;
             float hexX = applyX - hexW - 6.0f;
             float swatchX = hexX - swatchS - 4.0f;
             boolean editing = row.id.equals(editingColorId);
 
-            int parsed = parseColorArgb(editing ? colorBuffer : row.strGet.get(), 0xFFFFFFFF);
-            ComGL.drawRoundedRect(swatchX, y + 2.5f, swatchS, swatchS, 2.0f, 0xFF1A1D22);
-            ComGL.drawRoundedRect(swatchX + 0.5f, y + 3.0f, swatchS - 1.0f, swatchS - 1.0f, 1.5f, parsed);
-            ComGL.drawRoundedOutline(swatchX, y + 2.5f, swatchS, swatchS, 2.0f, 0.6f, 0x55FFFFFF);
-
-            boolean hoverHex = inClip && hit(mx, my, hexX, y + 1.5f, hexW, 12.0f);
-            ComGL.drawRoundedRect(hexX, y + 1.5f, hexW, 12.0f, 2.5f, editing ? 0xFF282D35 : (hoverHex ? 0xB82D323B : 0x881E2228));
-            ComGL.drawRoundedOutline(hexX, y + 1.5f, hexW, 12.0f, 2.5f, 0.7f, editing ? ComConstants.COLOR_ACCENT : 0x26FFFFFF);
-            if (colorSelectedAll && editing && !colorBuffer.isEmpty()) {
-                float selW = Math.min(hexW - 6.0f, ComFont.medium().getWidth(colorBuffer, 6.3f) + 2.0f);
-                ComGL.drawRoundedRect(hexX + 3.0f, y + 2.8f, selW, 9.4f, 1.2f, 0x70759EE5);
-            }
-            String shown = editing ? (colorBuffer + (colorSelectedAll ? "" : "_")) : row.strGet.get();
-            ComFont.medium().drawString(shown, hexX + 4.0f, y + 4.0f, 6.3f, editing ? 0xFFFFFFFF : 0xFFC5CCD8);
+            int parsed = parseColorArgb((editing ? colorBuffer : row.strGet.get()).toUpperCase(), 0xFFFFFFFF);
+            ComUi.swatch(swatchX, y + 1.5f, swatchS, swatchS, parsed);
+            ComUi.input(inClip ? mx : -1, my, hexX, y + 1.5f, hexW, 12.0f, (editing ? colorBuffer : row.strGet.get()).toUpperCase(), editing, colorSelectedAll, "", 6.3f);
 
             drawApplyButton(applyX, y + 2.0f, row.id, mx, my, inClip, now);
         }
     }
 
     private static void drawMiniToggle(float x, float y, String label, boolean on, boolean hover, float maxW) {
-        int pillBg = on
-            ? (hover ? 0xFF4AD07F : ComConstants.COLOR_ENABLED)
-            : (hover ? 0xFFDE4E68 : ComConstants.COLOR_DISABLED);
-        ComGL.drawRoundedRect(x, y, TOGGLE_W, TOGGLE_H, 2.5f, 0xFF2B3038);
-        float knobW = 18.0f;
-        float knobX = on ? x : x + (TOGGLE_W - knobW);
-        ComGL.drawRoundedRect(knobX, y, knobW, TOGGLE_H, 2.5f, pillBg);
-        ComFont.bold().drawCenteredString(on ? "ON" : "OFF", knobX + knobW * 0.5f, y + 2.2f, 5.8f, 0xFFFFFFFF);
-        int textMax = Math.max(12, (int) ((maxW - TOGGLE_W - 6.0f) / 3.1f));
-        ComFont.medium().drawString(truncate(label, textMax), x + TOGGLE_W + 5.0f, y + 1.6f, 6.8f, hover ? 0xFFFFFFFF : 0xFFE3E8F0);
+        ComUi.toggle(x, y, TOGGLE_W, TOGGLE_H, 18.0f, on ? "ON" : "OFF", 5.8f, on, hover);
+        ComFont.medium().drawString(ComUi.fit(label, Math.max(24.0f, maxW - TOGGLE_W - 6.0f), 6.8f), x + TOGGLE_W + 5.0f, y + 1.6f, 6.8f, hover ? 0xFFFFFFFF : 0xFFE3E8F0);
     }
 
     private static void drawApplyButton(float x, float y, String id, int mx, int my, boolean inClip, long now) {
         boolean flashed = id.equals(appliedFlashId) && now < appliedFlashUntil;
         boolean hover = inClip && hit(mx, my, x, y, APPLY_W, APPLY_H);
-        int bg = flashed ? ComConstants.COLOR_ENABLED : (hover ? 0xFF4F5764 : 0xCC353B44);
-        int border = flashed ? 0x60FFFFFF : 0x30FFFFFF;
-        ComGL.drawRoundedRect(x, y, APPLY_W, APPLY_H, 2.5f, bg);
-        ComGL.drawRoundedOutline(x, y, APPLY_W, APPLY_H, 2.5f, 0.7f, border);
-        ComFont.bold().drawCenteredString(flashed ? "APPLIED" : "APPLY TO ALL", x + APPLY_W * 0.5f, y + 2.5f, 5.4f, 0xFFFFFFFF);
+        if (flashed) {
+            ComUi.enabledButton(x, y, APPLY_W, APPLY_H, "APPLIED", 5.4f, false);
+        } else {
+            ComUi.button(x, y, APPLY_W, APPLY_H, "APPLY TO ALL", 5.4f, hover);
+        }
     }
 
     private static boolean clickRow(SettingRow row, float x, float y, float w, float h, int mx, int my) {
@@ -1096,13 +1050,6 @@ public final class ComSettingsRenderer {
 
     private static boolean isHexChar(char c) {
         return c == '#' || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
-    }
-
-    private static String truncate(String s, int max) {
-        if (s == null || s.length() <= max) {
-            return s == null ? "" : s;
-        }
-        return s.substring(0, Math.max(0, max - 2)) + "..";
     }
 
     private static float clamp(float v, float lo, float hi) {

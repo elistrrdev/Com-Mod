@@ -118,7 +118,7 @@ public abstract class GuiIngameMenuMixin {
                         dev.elistrr.com.render.ComGL.beginOverlay(sw, sh);
                         try {
                             dev.elistrr.com.render.ComGL.drawRect(bx, by, bw, bh, 0x88CC2233);
-                            dev.elistrr.com.render.ComGL.drawRoundedOutline(bx, by, bw, bh, 0.0f, 1.0f, 0xFFFF4455);
+                            dev.elistrr.com.render.ComGL.drawBorder(bx, by, bw, bh, 0.0f, 0xFFFF4455);
                         } finally {
                             dev.elistrr.com.render.ComGL.endOverlay();
                         }

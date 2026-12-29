@@ -1,5 +1,6 @@
 package dev.elistrr.com.v1_7_10.mixin;
 
+import dev.elistrr.com.render.ComGuiState;
 import dev.elistrr.com.render.ComStartMenuRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -21,12 +22,12 @@ public abstract class GuiMainMenuMixin {
     private static Field fDisplayW;
     private static Field fDisplayH;
     private static Field fGameSettings;
-    private static Method mRenderSkybox;
     private static Method mDisplayGui;
     private static Method mShutdown;
     private static Method mGetLangMgr;
     private static Method mGetSession;
     private static Method mGetUsername;
+    private static Class<?> cGuiScreen;
     private static Constructor<?> cSelectWorld;
     private static Constructor<?> cMultiplayer;
     private static Constructor<?> cOptions;
@@ -37,7 +38,6 @@ public abstract class GuiMainMenuMixin {
             return;
         }
         Class<?> guiScreen = Class.forName("bdw");
-        Class<?> guiMain = Class.forName("bee");
         Class<?> mcClass = Class.forName("bao");
         Class<?> gsClass = Class.forName("bbj");
         Class<?> langClass = Class.forName("brr");
@@ -54,8 +54,6 @@ public abstract class GuiMainMenuMixin {
         fDisplayH = mcClass.getField("e");
         fGameSettings = mcClass.getField("u");
 
-        mRenderSkybox = guiMain.getDeclaredMethod("c", int.class, int.class, float.class);
-        mRenderSkybox.setAccessible(true);
         mDisplayGui = mcClass.getMethod("a", guiScreen);
         mShutdown = mcClass.getMethod("k");
         mGetLangMgr = mcClass.getMethod("S");
@@ -66,6 +64,7 @@ public abstract class GuiMainMenuMixin {
         cMultiplayer = Class.forName("bfz").getConstructor(guiScreen);
         cOptions = Class.forName("bdm").getConstructor(guiScreen, gsClass);
         cLanguage = Class.forName("bdj").getConstructor(guiScreen, gsClass, langClass);
+        cGuiScreen = guiScreen;
         comInitDone = true;
     }
 
@@ -85,7 +84,6 @@ public abstract class GuiMainMenuMixin {
     private void comDrawScreen(int mouseX, int mouseY, float partialTicks, CallbackInfo ci) {
         try {
             ensureReflect();
-            mRenderSkybox.invoke(this, mouseX, mouseY, partialTicks);
             int sw = fWidth.getInt(this);
             int sh = fHeight.getInt(this);
             Object mc = fMc.get(this);
@@ -123,6 +121,10 @@ public abstract class GuiMainMenuMixin {
                 mDisplayGui.invoke(mc, cSelectWorld.newInstance(this));
             } else if (action == ComStartMenuRenderer.Action.MULTIPLAYER) {
                 mDisplayGui.invoke(mc, cMultiplayer.newInstance(this));
+            } else if (action == ComStartMenuRenderer.Action.MODS) {
+                Object screen = cGuiScreen.newInstance();
+                ComGuiState.open(screen, ComGuiState.View.MODS, this);
+                mDisplayGui.invoke(mc, screen);
             } else if (action == ComStartMenuRenderer.Action.OPTIONS) {
                 mDisplayGui.invoke(mc, cOptions.newInstance(this, gs));
             } else if (action == ComStartMenuRenderer.Action.LANGUAGE) {

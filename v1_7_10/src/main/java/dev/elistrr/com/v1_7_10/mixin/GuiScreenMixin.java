@@ -76,8 +76,7 @@ public abstract class GuiScreenMixin {
             Object mc = fMc.get(this);
             boolean shouldClose = ComGuiState.mouseClicked(fWidth.getInt(this), fHeight.getInt(this), fDisplayW.getInt(mc), fDisplayH.getInt(mc), mouseX, mouseY, button);
             if (shouldClose) {
-                ComGuiState.close();
-                mDisplayGui.invoke(mc, new Object[]{null});
+                mDisplayGui.invoke(mc, ComGuiState.close());
             }
             ci.cancel();
         } catch (Throwable ignored) {
@@ -135,8 +134,7 @@ public abstract class GuiScreenMixin {
             }
             if (ComGuiState.shouldCloseOnKey(keyCode, modKey)) {
                 Object mc = fMc.get(this);
-                ComGuiState.close();
-                mDisplayGui.invoke(mc, new Object[]{null});
+                mDisplayGui.invoke(mc, ComGuiState.close());
             }
             ci.cancel();
         } catch (Throwable ignored) {

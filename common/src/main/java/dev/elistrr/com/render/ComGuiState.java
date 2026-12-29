@@ -13,6 +13,7 @@ public final class ComGuiState {
     }
 
     private static Object activeScreen = null;
+    private static Object parentScreen = null;
     private static View view = View.NONE;
     private static String selectedModuleId = null;
     private static boolean suppressCrosshair = false;
@@ -29,7 +30,13 @@ public final class ComGuiState {
     }
 
     public static void open(Object screen, View nextView) {
+        open(screen, nextView, null);
+    }
+
+    public static void open(Object screen, View nextView, Object mainMenu) {
         activeScreen = screen;
+        parentScreen = mainMenu;
+        ComWaypointsRenderer.closeModal();
         view = nextView;
         dev.elistrr.com.module.runtime.NickHiderState.setInComGui(view != View.NONE);
         selectedModuleId = null;
@@ -79,6 +86,10 @@ public final class ComGuiState {
         return screen != null && screen == activeScreen && view != View.NONE;
     }
 
+    public static boolean isFromMainMenu() {
+        return parentScreen != null;
+    }
+
     public static boolean isAnyOpen() {
         return view != View.NONE;
     }
@@ -87,7 +98,9 @@ public final class ComGuiState {
         return view == View.MODS || view == View.SETTINGS || view == View.WAYPOINTS || view == View.MODULE_SETTINGS;
     }
 
-    public static void close() {
+    public static Object close() {
+        Object back = parentScreen;
+        parentScreen = null;
         ComCursor.reset();
         ComColorPicker.close();
         dev.elistrr.com.ComRuntime.getModuleConfigs().collapseAllExpanded();
@@ -99,12 +112,21 @@ public final class ComGuiState {
         ComModGuiRenderer.resetFocus();
         RingAnimator.reset();
         dev.elistrr.com.ComRuntime.getProfiles().saveDefaultStore();
+        return back;
     }
 
     public static void render(int scaledW, int scaledH, int displayW, int displayH, int mouseX, int mouseY) {
+        if (parentScreen != null) {
+            ComGL.beginOverlayF(scaledW, scaledH, displayW, displayH);
+            try {
+                ComBackground.draw(scaledW, scaledH);
+            } finally {
+                ComGL.endOverlay();
+            }
+        }
         if (view == View.HUD_EDITOR) {
             ComCursor.reset();
-            ComHudEditorRenderer.render(scaledW, scaledH, mouseX, mouseY);
+            ComHudEditorRenderer.render(scaledW, scaledH, displayW, displayH, mouseX, mouseY);
         } else if (isMenuOpen()) {
             if (dev.elistrr.com.module.runtime.MenuBlurState.shouldBlur(false, true)) {
                 ComGL.beginOverlayF(scaledW, scaledH, displayW, displayH);

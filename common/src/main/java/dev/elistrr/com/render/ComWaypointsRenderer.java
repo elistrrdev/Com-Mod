@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class ComWaypointsRenderer {
+    private static final int ROW_BUTTON = 0xFF3A414B;
     private static String searchText = "";
     private static boolean searchFocused = false;
     private static boolean selectedAll = false;
@@ -66,6 +67,12 @@ public final class ComWaypointsRenderer {
         searchFocused = false;
     }
 
+    static void closeModal() {
+        modalOpen = false;
+        editingId = null;
+        focusedField = -1;
+    }
+
     private static void openEditModal(WaypointManager.Waypoint wp) {
         modalOpen = true;
         editingId = wp.id;
@@ -101,30 +108,28 @@ public final class ComWaypointsRenderer {
 
         scrollY = SCROLL.update(scrollY, maxScrollY);
         boolean modOn = ComRuntime.isModuleEnabled("waypoints");
+        boolean inWorld = !ComGuiState.isFromMainMenu();
         float topY = py;
         float addW = 58.0f;
         float addX = px + pw - addW;
-        boolean hovAdd = hit(mx, my, addX, topY, addW, 14.0f);
-        ComGL.drawRoundedRect(addX, topY, addW, 14.0f, 2.5f, hovAdd ? 0xFF3DA662 : 0xFF2D8A4E);
-        ComFont.semibold().drawCenteredString("+ ADD", addX + addW * 0.5f, topY + 3.4f, 6.8f, 0xFFFFFFFF);
+        if (inWorld) {
+            ComUi.enabledButton(addX, topY, addW, 14.0f, "+ ADD", 7.0f, hit(mx, my, addX, topY, addW, 14.0f));
+        } else {
+            addX = px + pw + 4.0f;
+        }
 
         float eyeW = 52.0f;
         float eyeX = addX - eyeW - 4.0f;
         boolean disp = WaypointManager.isDisplayVisible();
         boolean hovEye = hit(mx, my, eyeX, topY, eyeW, 14.0f);
-        ComGL.drawRoundedRect(eyeX, topY, eyeW, 14.0f, 2.5f, disp ? (hovEye ? 0xFF4C5B75 : 0xFF3B475C) : (hovEye ? 0xFF6B323D : 0xFF52252E));
-        ComFont.semibold().drawCenteredString(disp ? "VISIBLE" : "HIDDEN", eyeX + eyeW * 0.5f, topY + 3.4f, 6.3f, 0xFFFFFFFF);
+        if (disp) {
+            ComUi.button(eyeX, topY, eyeW, 14.0f, "VISIBLE", 7.0f, hovEye);
+        } else {
+            ComUi.disabledButton(eyeX, topY, eyeW, 14.0f, "HIDDEN", 7.0f, hovEye);
+        }
 
         float searchW = Math.max(70.0f, eyeX - px - 4.0f);
-        ComCursor.text(mx, my, px, topY, searchW, 14.0f);
-        ComGL.drawRoundedRect(px, topY, searchW, 14.0f, 3.0f, searchFocused ? 0xFF2B3038 : 0xB820242B);
-        ComGL.drawRoundedOutline(px, topY, searchW, 14.0f, 3.0f, 0.7f, searchFocused ? ComConstants.COLOR_ACCENT : 0x2AFFFFFF);
-        ComGL.drawSearchIcon(px + 7.0f, topY + 6.5f, 2.6f, 0xFFB0B8C5);
-        if (selectedAll && searchFocused) {
-            ComGL.drawRoundedRect(px + 13.0f, topY + 2.2f, Math.min(searchW - 16.0f, ComFont.medium().getWidth(searchText, 7.0f) + 2.0f), 9.6f, 1.5f, 0x70759EE5);
-        }
-        String shown = searchText.isEmpty() ? (searchFocused ? "_" : "search waypoints...") : (searchText + (searchFocused && !selectedAll ? "_" : ""));
-        ComFont.medium().drawString(shown, px + 14.0f, topY + 3.2f, 7.0f, searchText.isEmpty() ? 0xFF8C95A5 : 0xFFFFFFFF);
+        ComUi.searchField(mx, my, px, topY, searchW, 14.0f, searchText, searchFocused, selectedAll, "search waypoints...", 7.0f);
 
         float filterY = topY + 18.0f;
         int[] dims = {99, 0, -1, 1};
@@ -132,14 +137,11 @@ public final class ComWaypointsRenderer {
         float fx = px;
         for (int i = 0; i < dims.length; i++) {
             float fw = Math.max(30.0f, ComFont.semibold().getWidth(labels[i], 6.4f) + 12.0f);
-            boolean active = dimFilter == dims[i];
-            boolean hov = hit(mx, my, fx, filterY, fw, 12.5f);
-            ComGL.drawRoundedRect(fx, filterY, fw, 12.5f, 2.5f, active ? ComConstants.COLOR_ACCENT : (hov ? 0xFF47505E : 0xFF2C313A));
-            ComFont.semibold().drawCenteredString(labels[i], fx + fw * 0.5f, filterY + 3.0f, 6.4f, 0xFFFFFFFF);
+            ComUi.pill(fx, filterY, fw, 12.5f, labels[i], 6.4f, dimFilter == dims[i], hit(mx, my, fx, filterY, fw, 12.5f));
             fx += fw + 3.5f;
         }
-        String worldTag = modOn ? WaypointManager.currentWorldKey : "Module Disabled";
-        ComFont.regular().drawString(truncate(worldTag, 22), px + pw - ComFont.regular().getWidth(truncate(worldTag, 22), 6.2f), filterY + 3.0f, 6.2f, modOn ? 0xFF9EA6B5 : 0xFFFF8888);
+        String worldTag = !modOn ? "Module Disabled" : (inWorld ? WaypointManager.currentWorldKey : "All Worlds");
+        ComFont.regular().drawRightString(ComUi.fit(ComFont.regular(), worldTag, px + pw - fx - 4.0f, 6.2f), px + pw, filterY + 3.2f, 6.2f, modOn ? 0xFF9EA6B5 : 0xFFFF8888);
 
         float listY = filterY + 17.0f;
         float listH = Math.max(20.0f, py + ph - listY);
@@ -153,67 +155,83 @@ public final class ComWaypointsRenderer {
         scrollY = clamp(scrollY, 0.0f, maxScrollY);
 
         if (list.isEmpty()) {
-            ComFont.regular().drawCenteredString("No waypoints in this world yet.", px + pw * 0.5f, listY + listH * 0.4f, 7.2f, 0xFF9CA6B8);
-            ComFont.regular().drawCenteredString("Click + ADD to create one.", px + pw * 0.5f, listY + listH * 0.4f + 12.0f, 6.5f, 0xFF7D8799);
+            ComFont.regular().drawCenteredString(inWorld ? "No waypoints in this world yet." : "No waypoints yet.", px + pw * 0.5f, listY + listH * 0.4f, 7.2f, 0xFF9CA6B8);
+            ComFont.regular().drawCenteredString(inWorld ? "Click + ADD to create one." : "Join a world to create one.", px + pw * 0.5f, listY + listH * 0.4f + 12.0f, 6.5f, 0xFF7D8799);
         }
 
         for (int i = 0; i < list.size(); i++) {
             WaypointManager.Waypoint wp = list.get(i);
             float ry = listY + i * (rowH + gap) - scrollY;
             if (ry + rowH < listY || ry > listY + listH) continue;
-            ComGL.drawRoundedRect(px, ry, pw - 2.0f, rowH, 3.0f, 0xB8252A32);
-            ComGL.drawRoundedOutline(px, ry, pw - 2.0f, rowH, 3.0f, 0.6f, 0x22FFFFFF);
+            ComGL.drawRoundedRect(px, ry, pw - 2.0f, rowH, 3.0f, ComUi.CARD);
 
             int col = HudRenderer.parseArgb(wp.color, 0xFF55AAFF);
             ComGL.drawRoundedRect(px + 6.0f, ry + 8.0f, 10.0f, 10.0f, 5.0f, wp.visible ? col : (0x55000000 | (col & 0x00FFFFFF)));
 
-            ComFont.semibold().drawString(truncate(wp.name, 26), px + 21.0f, ry + 4.0f, 7.4f, wp.visible ? 0xFFFFFFFF : 0xFF8C95A5);
-            double dist = Math.sqrt(Math.pow(wp.x + 0.5 - ModuleSnapshots.posX, 2) + Math.pow(wp.y - ModuleSnapshots.posY, 2) + Math.pow(wp.z + 0.5 - ModuleSnapshots.posZ, 2));
-            String meta = wp.x + ", " + wp.y + ", " + wp.z + "  |  " + WaypointManager.dimensionLabel(wp.dimension) + "  |  " + Math.round(dist) + "m";
-            ComFont.regular().drawString(meta, px + 21.0f, ry + 14.5f, 6.0f, 0xFF9EA6B5);
+            String meta = wp.x + ", " + wp.y + ", " + wp.z + "  |  " + WaypointManager.dimensionLabel(wp.dimension) + "  |  ";
+            if (inWorld) {
+                double dist = Math.sqrt(Math.pow(wp.x + 0.5 - ModuleSnapshots.posX, 2) + Math.pow(wp.y - ModuleSnapshots.posY, 2) + Math.pow(wp.z + 0.5 - ModuleSnapshots.posZ, 2));
+                meta += Math.round(dist) + "m";
+            } else {
+                meta += wp.worldKey;
+            }
 
             float right = px + pw - 6.0f;
             boolean confirming = wp.id.equals(pendingDeleteId);
             float delW = confirming ? 38.0f : 14.0f;
             float delX = right - delW;
             boolean hovDel = hit(mx, my, delX, ry + 6.0f, delW, 14.0f);
-            ComGL.drawRoundedRect(delX, ry + 6.0f, delW, 14.0f, 2.5f, confirming ? 0xFFD93B4B : (hovDel ? 0x998C2B36 : 0x6020242B));
-            ComFont.semibold().drawCenteredString(confirming ? "DELETE?" : "X", delX + delW * 0.5f, ry + 9.6f, 6.0f, 0xFFFFFFFF);
+            if (confirming) {
+                ComUi.disabledButton(delX, ry + 6.0f, delW, 14.0f, "DELETE?", 6.0f, hovDel);
+            } else {
+                ComGL.drawRoundedRect(delX, ry + 6.0f, delW, 14.0f, ComUi.RADIUS, hovDel ? ComConstants.COLOR_DISABLED : ROW_BUTTON);
+                ComGL.drawCloseIcon(delX + 7.0f, ry + 13.0f, 2.1f, 1.0f, 0xFFFFFFFF);
+            }
 
             float editX = delX - 28.0f;
-            boolean hovEdit = hit(mx, my, editX, ry + 6.0f, 25.0f, 14.0f);
-            ComGL.drawRoundedRect(editX, ry + 6.0f, 25.0f, 14.0f, 2.5f, hovEdit ? 0xCC4A5260 : 0x702C313A);
-            ComFont.semibold().drawCenteredString("EDIT", editX + 12.5f, ry + 9.6f, 5.8f, 0xFFFFFFFF);
+            drawRowButton(editX, ry + 6.0f, 25.0f, "EDIT", hit(mx, my, editX, ry + 6.0f, 25.0f, 14.0f));
 
             float togX = editX - 26.0f;
             boolean hovTog = hit(mx, my, togX, ry + 6.0f, 23.0f, 14.0f);
-            ComGL.drawRoundedRect(togX, ry + 6.0f, 23.0f, 14.0f, 2.5f, wp.visible ? (hovTog ? 0xFF3CB371 : 0xFF2E8B57) : (hovTog ? 0xFF555E6B : 0xFF3A414B));
-            ComFont.semibold().drawCenteredString(wp.visible ? "ON" : "OFF", togX + 11.5f, ry + 9.6f, 5.8f, 0xFFFFFFFF);
+            if (wp.visible) {
+                ComUi.enabledButton(togX, ry + 6.0f, 23.0f, 14.0f, "ON", 6.0f, hovTog);
+            } else {
+                drawRowButton(togX, ry + 6.0f, 23.0f, "OFF", hovTog);
+            }
+            float textW = togX - px - 26.0f;
+            ComFont.semibold().drawString(ComUi.fit(ComFont.semibold(), wp.name, textW, 7.4f), px + 21.0f, ry + 4.0f, 7.4f, wp.visible ? 0xFFFFFFFF : 0xFF8C95A5);
+            ComFont.regular().drawString(ComUi.fit(ComFont.regular(), meta, textW, 6.0f), px + 21.0f, ry + 14.5f, 6.0f, 0xFF9EA6B5);
         }
         ComGL.disableScissor();
     }
 
-    private static void renderModal(float px, float py, float pw, float ph, int mx, int my) {
-        ComGL.drawRoundedRect(px, py, pw, ph, 4.0f, 0xCC1E2228);
-        ComGL.drawRoundedOutline(px, py, pw, ph, 4.0f, 0.7f, 0x33FFFFFF);
-        ComFont.bold().drawString(editingId == null ? "CREATE WAYPOINT" : "EDIT WAYPOINT", px + 10.0f, py + 8.0f, 8.2f, 0xFFFFFFFF);
+    private static void drawRowButton(float x, float y, float w, String label, boolean hover) {
+        ComGL.drawRoundedRect(x, y, w, 14.0f, ComUi.RADIUS, hover ? 0xFF4C5563 : ROW_BUTTON);
+        ComFont.semibold().drawCenteredString(label, x + w * 0.5f, y + 4.0f, 6.0f, 0xFFFFFFFF);
+    }
 
-        float fx = px + 10.0f;
-        float fw = pw - 20.0f;
-        float y = py + 24.0f;
+    private static void renderModal(float px, float py, float pw, float ph, int mx, int my) {
+        boolean inWorld = !ComGuiState.isFromMainMenu();
+        ComFont.bold().drawString(editingId == null ? "CREATE WAYPOINT" : "EDIT WAYPOINT", px + 2.0f, py + 4.0f, 8.2f, 0xFFFFFFFF);
+
+        float fx = px + 2.0f;
+        float fw = pw - 8.0f;
+        float y = py + 22.0f;
 
         ComFont.semibold().drawString("NAME", fx, y, 6.2f, 0xFF9EA6B5);
-        drawInputBox(mx, my, fx, y + 9.0f, fw, 14.0f, formName, focusedField == 0, "Enter waypoint name...");
-        y += 29.0f;
+        drawInputBox(mx, my, fx, y + 9.0f, fw, formName, 0, "Enter waypoint name...");
+        y += 32.5f;
 
         ComFont.semibold().drawString("COORDINATES", fx, y, 6.2f, 0xFF9EA6B5);
-        boolean hovCur = hit(mx, my, fx + fw - 66.0f, y - 1.5f, 66.0f, 10.0f);
-        ComFont.semibold().drawCenteredString("SET CURRENT", fx + fw - 33.0f, y, 5.9f, hovCur ? ComConstants.COLOR_ACCENT_LIGHT : ComConstants.COLOR_ACCENT);
+        if (inWorld) {
+            boolean hovCur = hit(mx, my, fx + fw - 44.0f, y - 1.5f, 44.0f, 10.0f);
+            ComFont.semibold().drawRightString("SET CURRENT", fx + fw, y, 6.2f, hovCur ? 0xFFFFFFFF : ComConstants.COLOR_ACCENT);
+        }
         float coordW = (fw - 8.0f) / 3.0f;
-        drawInputBox(mx, my, fx, y + 9.0f, coordW, 14.0f, "X: " + formX, focusedField == 1, "");
-        drawInputBox(mx, my, fx + coordW + 4.0f, y + 9.0f, coordW, 14.0f, "Y: " + formY, focusedField == 2, "");
-        drawInputBox(mx, my, fx + (coordW + 4.0f) * 2.0f, y + 9.0f, coordW, 14.0f, "Z: " + formZ, focusedField == 3, "");
-        y += 29.0f;
+        drawInputBox(mx, my, fx, y + 9.0f, coordW, "X: " + formX, 1, "");
+        drawInputBox(mx, my, fx + coordW + 4.0f, y + 9.0f, coordW, "Y: " + formY, 2, "");
+        drawInputBox(mx, my, fx + (coordW + 4.0f) * 2.0f, y + 9.0f, coordW, "Z: " + formZ, 3, "");
+        y += 32.5f;
 
         ComFont.semibold().drawString("DIMENSION", fx, y, 6.2f, 0xFF9EA6B5);
         int[] dims = {0, -1, 1};
@@ -221,55 +239,38 @@ public final class ComWaypointsRenderer {
         float dx = fx;
         for (int i = 0; i < 3; i++) {
             float dw = (fw - 8.0f) / 3.0f;
-            boolean active = formDim == dims[i];
-            ComGL.drawRoundedRect(dx, y + 9.0f, dw, 14.0f, 2.5f, active ? ComConstants.COLOR_ACCENT : 0xFF2B3038);
-            ComFont.semibold().drawCenteredString(dLabels[i], dx + dw * 0.5f, y + 12.6f, 6.3f, 0xFFFFFFFF);
+            ComUi.pill(dx, y + 9.0f, dw, 14.0f, dLabels[i], 6.8f, formDim == dims[i], hit(mx, my, dx, y + 9.0f, dw, 14.0f));
             dx += dw + 4.0f;
         }
-        y += 29.0f;
+        y += 32.5f;
 
         ComFont.semibold().drawString("COLOR & DISPLAY", fx, y, 6.2f, 0xFF9EA6B5);
         int col = HudRenderer.parseArgb(formColor, 0xFF55AAFF);
-        ComGL.drawRoundedRect(fx, y + 9.0f, 18.0f, 14.0f, 2.5f, col);
-        ComGL.drawRoundedOutline(fx, y + 9.0f, 18.0f, 14.0f, 2.5f, 0.7f, 0x66FFFFFF);
-        ComGL.drawRoundedRect(fx + 22.0f, y + 9.0f, 44.0f, 14.0f, 2.5f, hit(mx, my, fx + 22.0f, y + 9.0f, 44.0f, 14.0f) ? 0xFF424A56 : 0xFF2D333C);
-        ComFont.semibold().drawCenteredString("PICK COLOR", fx + 44.0f, y + 12.6f, 5.7f, 0xFFFFFFFF);
+        ComUi.swatch(fx, y + 9.0f, 18.0f, 14.0f, col);
+        ComUi.button(fx + 22.0f, y + 9.0f, 44.0f, 14.0f, "PICK COLOR", 5.7f, hit(mx, my, fx + 22.0f, y + 9.0f, 44.0f, 14.0f));
 
         float cx = fx + 78.0f;
-        drawCheck(cx, y + 9.0f, "Beam", formBeam);
-        drawCheck(cx + 52.0f, y + 9.0f, "Block", formBlock);
-        drawCheck(cx + 104.0f, y + 9.0f, "Text", formText);
-        drawCheck(cx + 150.0f, y + 9.0f, "Dist", formDist);
+        drawCheck(mx, my, cx, y + 9.0f, "Beam", formBeam);
+        drawCheck(mx, my, cx + 39.0f, y + 9.0f, "Block", formBlock);
+        drawCheck(mx, my, cx + 78.0f, y + 9.0f, "Text", formText);
+        drawCheck(mx, my, cx + 113.0f, y + 9.0f, "Dist", formDist);
 
         if (WaypointManager.lastErrorUntilMs > System.currentTimeMillis() && !WaypointManager.lastError.isEmpty()) {
-            ComFont.semibold().drawString(truncate(WaypointManager.lastError, 56), fx, py + ph - 34.0f, 6.2f, 0xFFFF6666);
+            ComFont.semibold().drawString(ComUi.fit(ComFont.semibold(), WaypointManager.lastError, fw, 6.2f), fx, py + ph - 34.0f, 6.2f, 0xFFFF6666);
         }
 
-        float by = py + ph - 22.0f;
-        boolean hovSave = hit(mx, my, fx + fw - 56.0f, by, 56.0f, 15.0f);
-        ComGL.drawRoundedRect(fx + fw - 56.0f, by, 56.0f, 15.0f, 2.5f, hovSave ? 0xFF3DA662 : 0xFF2D8A4E);
-        ComFont.semibold().drawCenteredString(editingId == null ? "CREATE" : "SAVE", fx + fw - 28.0f, by + 4.0f, 6.8f, 0xFFFFFFFF);
-
-        boolean hovCan = hit(mx, my, fx + fw - 116.0f, by, 56.0f, 15.0f);
-        ComGL.drawRoundedRect(fx + fw - 116.0f, by, 56.0f, 15.0f, 2.5f, hovCan ? 0xFF4A5260 : 0xFF323740);
-        ComFont.semibold().drawCenteredString("CANCEL", fx + fw - 88.0f, by + 4.0f, 6.8f, 0xFFFFFFFF);
+        float by = py + ph - 20.0f;
+        ComUi.accentButton(fx + fw - 56.0f, by, 56.0f, 14.0f, editingId == null ? "CREATE" : "SAVE", 6.8f, hit(mx, my, fx + fw - 56.0f, by, 56.0f, 14.0f));
+        ComUi.button(fx + fw - 116.0f, by, 56.0f, 14.0f, "CANCEL", 6.8f, hit(mx, my, fx + fw - 116.0f, by, 56.0f, 14.0f));
     }
 
-    private static void drawInputBox(int mx, int my, float x, float y, float w, float h, String val, boolean focused, String placeholder) {
-        ComCursor.text(mx, my, x, y, w, h);
-        ComGL.drawRoundedRect(x, y, w, h, 2.5f, focused ? 0xFF2E343D : 0xFF1F2329);
-        ComGL.drawRoundedOutline(x, y, w, h, 2.5f, 0.7f, focused ? ComConstants.COLOR_ACCENT : 0x2EFFFFFF);
-        if (focused && selectedAll) {
-            ComGL.drawRoundedRect(x + 4.0f, y + 2.6f, Math.min(w - 8.0f, ComFont.medium().getWidth(val, 6.6f) + 2.0f), 9.0f, 1.5f, 0x70759EE5);
-        }
-        String text = (val.isEmpty() && !focused) ? placeholder : (val + (focused && !selectedAll ? "_" : ""));
-        ComFont.medium().drawString(truncate(text, 30), x + 5.0f, y + 3.5f, 6.6f, (val.isEmpty() && !focused) ? 0xFF7D8799 : 0xFFFFFFFF);
+    private static void drawInputBox(int mx, int my, float x, float y, float w, String val, int field, String placeholder) {
+        ComUi.input(mx, my, x, y, w, 14.0f, val, focusedField == field, selectedAll, placeholder, 6.8f);
     }
 
-    private static void drawCheck(float x, float y, String label, boolean on) {
-        ComGL.drawRoundedRect(x, y + 2.0f, 10.0f, 10.0f, 2.0f, on ? ComConstants.COLOR_ACCENT : 0xFF2C313A);
-        ComGL.drawRoundedOutline(x, y + 2.0f, 10.0f, 10.0f, 2.0f, 0.6f, 0x33FFFFFF);
-        ComFont.medium().drawString(label, x + 13.0f, y + 3.8f, 6.2f, 0xFFD5DCE8);
+    private static void drawCheck(int mx, int my, float x, float y, String label, boolean on) {
+        ComUi.checkbox(x, y + 2.0f, 10.0f, on, hit(mx, my, x, y, 34.0f, 14.0f));
+        ComFont.medium().drawString(label, x + 14.0f, y + 3.8f, 6.4f, 0xFFD5DCE8);
     }
 
     public static boolean mouseClicked(float px, float py, float pw, float ph, float vw, float vh, int mx, int my) {
@@ -280,7 +281,9 @@ public final class ComWaypointsRenderer {
         float topY = py;
         float addW = 58.0f;
         float addX = px + pw - addW;
-        if (hit(mx, my, addX, topY, addW, 14.0f)) {
+        if (ComGuiState.isFromMainMenu()) {
+            addX = px + pw + 4.0f;
+        } else if (hit(mx, my, addX, topY, addW, 14.0f)) {
             openCreateModal();
             return true;
         }
@@ -355,16 +358,16 @@ public final class ComWaypointsRenderer {
     }
 
     private static boolean clickModal(float px, float py, float pw, float ph, float vw, float vh, int mx, int my) {
-        float fx = px + 10.0f;
-        float fw = pw - 20.0f;
-        float y = py + 24.0f;
+        float fx = px + 2.0f;
+        float fw = pw - 8.0f;
+        float y = py + 22.0f;
 
         if (hit(mx, my, fx, y + 9.0f, fw, 14.0f)) {
             focusedField = 0;
             return true;
         }
-        y += 29.0f;
-        if (hit(mx, my, fx + fw - 66.0f, y - 2.0f, 66.0f, 11.0f)) {
+        y += 32.5f;
+        if (!ComGuiState.isFromMainMenu() && hit(mx, my, fx + fw - 44.0f, y - 2.0f, 44.0f, 11.0f)) {
             formX = String.valueOf((int) Math.floor(ModuleSnapshots.posX));
             formY = String.valueOf((int) Math.floor(ModuleSnapshots.posY));
             formZ = String.valueOf((int) Math.floor(ModuleSnapshots.posZ));
@@ -375,7 +378,7 @@ public final class ComWaypointsRenderer {
         if (hit(mx, my, fx, y + 9.0f, coordW, 14.0f)) { focusedField = 1; return true; }
         if (hit(mx, my, fx + coordW + 4.0f, y + 9.0f, coordW, 14.0f)) { focusedField = 2; return true; }
         if (hit(mx, my, fx + (coordW + 4.0f) * 2.0f, y + 9.0f, coordW, 14.0f)) { focusedField = 3; return true; }
-        y += 29.0f;
+        y += 32.5f;
 
         int[] dims = {0, -1, 1};
         float dx = fx;
@@ -387,7 +390,7 @@ public final class ComWaypointsRenderer {
             }
             dx += dw + 4.0f;
         }
-        y += 29.0f;
+        y += 32.5f;
 
         if (hit(mx, my, fx, y + 9.0f, 66.0f, 14.0f)) {
             ComColorPicker.open("wp_color", formColor, fx + 20.0f, y + 25.0f, new ComColorPicker.Callback() {
@@ -399,22 +402,18 @@ public final class ComWaypointsRenderer {
             return true;
         }
         float cx = fx + 78.0f;
-        if (hit(mx, my, cx, y + 9.0f, 48.0f, 14.0f)) { formBeam = !formBeam; return true; }
-        if (hit(mx, my, cx + 52.0f, y + 9.0f, 48.0f, 14.0f)) { formBlock = !formBlock; return true; }
-        if (hit(mx, my, cx + 104.0f, y + 9.0f, 44.0f, 14.0f)) { formText = !formText; return true; }
-        if (hit(mx, my, cx + 150.0f, y + 9.0f, 44.0f, 14.0f)) { formDist = !formDist; return true; }
+        if (hit(mx, my, cx, y + 9.0f, 34.0f, 14.0f)) { formBeam = !formBeam; return true; }
+        if (hit(mx, my, cx + 39.0f, y + 9.0f, 34.0f, 14.0f)) { formBlock = !formBlock; return true; }
+        if (hit(mx, my, cx + 78.0f, y + 9.0f, 34.0f, 14.0f)) { formText = !formText; return true; }
+        if (hit(mx, my, cx + 113.0f, y + 9.0f, 34.0f, 14.0f)) { formDist = !formDist; return true; }
 
-        if (WaypointManager.lastErrorUntilMs > System.currentTimeMillis() && !WaypointManager.lastError.isEmpty()) {
-            ComFont.semibold().drawString(truncate(WaypointManager.lastError, 56), fx, py + ph - 34.0f, 6.2f, 0xFFFF6666);
-        }
-
-        float by = py + ph - 22.0f;
-        if (hit(mx, my, fx + fw - 116.0f, by, 56.0f, 15.0f)) {
+        float by = py + ph - 20.0f;
+        if (hit(mx, my, fx + fw - 116.0f, by, 56.0f, 14.0f)) {
             modalOpen = false;
             focusedField = -1;
             return true;
         }
-        if (hit(mx, my, fx + fw - 56.0f, by, 56.0f, 15.0f)) {
+        if (hit(mx, my, fx + fw - 56.0f, by, 56.0f, 14.0f)) {
             int wx = parseInt(formX, 0);
             int wy = parseInt(formY, 64);
             int wz = parseInt(formZ, 0);
@@ -434,7 +433,7 @@ public final class ComWaypointsRenderer {
                     return true;
                 }
             } else {
-                Integer gy = WaypointManager.resolveGroundY(wx, wy, wz, formDim);
+                Integer gy = ComGuiState.isFromMainMenu() ? Integer.valueOf(wy) : WaypointManager.resolveGroundY(wx, wy, wz, formDim);
                 if (gy == null) {
                     WaypointManager.setError("Cannot move waypoint: no ground block found below (" + wx + ", " + wy + ", " + wz + ")");
                     return true;
@@ -535,7 +534,7 @@ public final class ComWaypointsRenderer {
 
     private static List<WaypointManager.Waypoint> getFilteredWaypoints() {
         String q = searchText.trim().toLowerCase();
-        List<WaypointManager.Waypoint> all = WaypointManager.getForCurrentWorld();
+        List<WaypointManager.Waypoint> all = ComGuiState.isFromMainMenu() ? WaypointManager.getAll() : WaypointManager.getForCurrentWorld();
         List<WaypointManager.Waypoint> out = new ArrayList<WaypointManager.Waypoint>();
         for (WaypointManager.Waypoint wp : all) {
             if (dimFilter != 99 && wp.dimension != dimFilter) continue;
@@ -551,11 +550,6 @@ public final class ComWaypointsRenderer {
         } catch (Throwable ignored) {
             return fallback;
         }
-    }
-
-    private static String truncate(String s, int max) {
-        if (s == null) return "";
-        return s.length() <= max ? s : (s.substring(0, Math.max(0, max - 2)) + "..");
     }
 
     private static float clamp(float v, float lo, float hi) {

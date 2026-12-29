@@ -5,6 +5,7 @@ import dev.elistrr.com.config.ComSettings;
 import dev.elistrr.com.config.ModuleConfigs;
 import dev.elistrr.com.hud.HudElement;
 import dev.elistrr.com.render.ComGL;
+import dev.elistrr.com.render.ComGuiState;
 import dev.elistrr.com.render.VanillaFont;
 
 import java.util.ArrayList;
@@ -1338,7 +1339,7 @@ public final class HudRenderer {
     }
 
     private static void renderScoreboardPreview(HudElement el, int scaledW, int scaledH) {
-        if (!ModuleSnapshots.SCOREBOARD_LINES.isEmpty()) {
+        if (!ModuleSnapshots.SCOREBOARD_LINES.isEmpty() && !ComGuiState.isFromMainMenu()) {
             Runnable live = ModuleSnapshots.menuScoreboard;
             ModuleSnapshots.menuScoreboard = null;
             if (live != null) {
