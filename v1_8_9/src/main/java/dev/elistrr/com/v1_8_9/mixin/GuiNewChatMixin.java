@@ -311,17 +311,7 @@ public abstract class GuiNewChatMixin {
             if (c.showChatHeads) {
                 String senderName = ChatExtras.extractSender(plainAll);
                 if (!senderName.isEmpty()) {
-                    int headTex = HudRenderer.getDefaultHeadTex((senderName.hashCode() & 1) != 0);
-                    if (headTex > 0) {
-                        org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL11.GL_TEXTURE_2D);
-                        org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, headTex);
-                        org.lwjgl.opengl.GL11.glColor4f(1.0f, 1.0f, 1.0f, ((color >>> 24) & 0xFF) / 255.0f);
-                        org.lwjgl.opengl.GL11.glBegin(org.lwjgl.opengl.GL11.GL_QUADS);
-                        org.lwjgl.opengl.GL11.glTexCoord2f(0.0f, 0.0f); org.lwjgl.opengl.GL11.glVertex2f(x, y);
-                        org.lwjgl.opengl.GL11.glTexCoord2f(0.0f, 1.0f); org.lwjgl.opengl.GL11.glVertex2f(x, y + 8.0f);
-                        org.lwjgl.opengl.GL11.glTexCoord2f(1.0f, 1.0f); org.lwjgl.opengl.GL11.glVertex2f(x + 8.0f, y + 8.0f);
-                        org.lwjgl.opengl.GL11.glTexCoord2f(1.0f, 0.0f); org.lwjgl.opengl.GL11.glVertex2f(x + 8.0f, y);
-                        org.lwjgl.opengl.GL11.glEnd();
+                    if (dev.elistrr.com.render.ClientAssets.drawHead((senderName.hashCode() & 1) != 0, x, y, 8.0f, ((color >>> 24) & 0xFF) / 255.0f)) {
                         drawX += 10.0f;
                     }
                 }

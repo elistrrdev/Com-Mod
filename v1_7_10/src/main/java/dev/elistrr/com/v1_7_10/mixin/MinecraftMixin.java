@@ -440,8 +440,7 @@ public abstract class MinecraftMixin {
                 ModuleSnapshots.keyS = isKeyBindDown(fKeyBack.get(gs));
                 ModuleSnapshots.keyD = isKeyBindDown(fKeyRight.get(gs));
                 ModuleSnapshots.keySpace = isKeyBindDown(fKeyJump.get(gs));
-                ModuleSnapshots.keyLmb = lmbDown;
-                ModuleSnapshots.keyRmb = rmbDown;
+                ModuleSnapshots.updateMouseButtons(lmbDown, rmbDown);
                 ModuleSnapshots.labelW = keyLabel(fKeyForward.get(gs), "W");
                 ModuleSnapshots.labelA = keyLabel(fKeyLeft.get(gs), "A");
                 ModuleSnapshots.labelS = keyLabel(fKeyBack.get(gs), "S");

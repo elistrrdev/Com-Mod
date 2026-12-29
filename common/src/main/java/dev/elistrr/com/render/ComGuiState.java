@@ -83,6 +83,10 @@ public final class ComGuiState {
         return view != View.NONE;
     }
 
+    public static boolean isMenuOpen() {
+        return view == View.MODS || view == View.SETTINGS || view == View.WAYPOINTS || view == View.MODULE_SETTINGS;
+    }
+
     public static void close() {
         ComCursor.reset();
         ComColorPicker.close();
@@ -101,7 +105,7 @@ public final class ComGuiState {
         if (view == View.HUD_EDITOR) {
             ComCursor.reset();
             ComHudEditorRenderer.render(scaledW, scaledH, mouseX, mouseY);
-        } else if (view == View.MODS || view == View.SETTINGS || view == View.WAYPOINTS || view == View.MODULE_SETTINGS) {
+        } else if (isMenuOpen()) {
             if (dev.elistrr.com.module.runtime.MenuBlurState.shouldBlur(false, true)) {
                 ComGL.beginOverlayF(scaledW, scaledH, displayW, displayH);
                 try {
@@ -123,9 +127,12 @@ public final class ComGuiState {
             ComHudEditorRenderer.mouseClicked(scaledW, scaledH, mouseX, mouseY, button);
             return false;
         }
-        if (view == View.MODS || view == View.SETTINGS || view == View.WAYPOINTS || view == View.MODULE_SETTINGS) {
+        if (isMenuOpen()) {
             if (button == 0 && ComModGuiRenderer.isCloseButtonHit(scaledW, scaledH, displayW, displayH, mouseX, mouseY)) {
                 return true;
+            }
+            if (button == 0 && ComModGuiRenderer.clickBehindMenu(scaledW, scaledH, displayW, displayH, mouseX, mouseY)) {
+                return false;
             }
             ComModGuiRenderer.mouseClicked(scaledW, scaledH, displayW, displayH, mouseX, mouseY, button);
         }
@@ -141,13 +148,13 @@ public final class ComGuiState {
     public static void mouseReleased(int mouseX, int mouseY, int button) {
         if (view == View.HUD_EDITOR) {
             ComHudEditorRenderer.mouseReleased();
-        } else if (view == View.MODS || view == View.SETTINGS || view == View.WAYPOINTS || view == View.MODULE_SETTINGS) {
+        } else if (isMenuOpen()) {
             ComModGuiRenderer.mouseReleased();
         }
     }
 
     public static boolean handleKeyTyped(char typedChar, int keyCode) {
-        if (view == View.MODS || view == View.SETTINGS || view == View.WAYPOINTS || view == View.MODULE_SETTINGS) {
+        if (isMenuOpen()) {
             return ComModGuiRenderer.handleKeyTyped(typedChar, keyCode);
         }
         return false;

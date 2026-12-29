@@ -37,7 +37,6 @@ public final class HudRenderer {
             && (!ModuleSnapshots.inventoryOpen || ComRuntime.getModuleConfigs().potionEffects.showInInventory);
         boolean drawDir = ComRuntime.isModuleEnabled("direction_hud")
             && (!ModuleSnapshots.tabListOpen || ComRuntime.getModuleConfigs().directionHud.showWithTab);
-        boolean drawScoreboard = false;
         boolean drawPing = ComRuntime.isModuleEnabled("ping") && ComRuntime.getModuleConfigs().ping.pingHud;
         boolean drawItemCounter = ComRuntime.isModuleEnabled("item_counter");
         boolean drawPotionCounter = ComRuntime.isModuleEnabled("potion_counter");
@@ -61,7 +60,7 @@ public final class HudRenderer {
         boolean drawChatExtras = ChatState.isEnabled();
         boolean drawNotifs = ComNotifications.hasActive();
         if (!drawFps && !drawCps && !drawTss && !drawArmor && !drawKeys && !drawCoords && !drawDay
-            && !drawPotions && !drawDir && !drawScoreboard && !drawPing && !drawItemCounter && !drawPotionCounter
+            && !drawPotions && !drawDir && !drawPing && !drawItemCounter && !drawPotionCounter
             && !drawClock && !drawMemory && !drawCombo && !drawReach && !drawServerAddr && !drawSaturationHud && !drawBossBar
             && !drawActionBar && !drawF3Display
             && !drawTitles && !drawBreak && !drawSbNotice && !drawWpErr && !drawChatExtras && !drawNotifs) {
@@ -105,10 +104,6 @@ public final class HudRenderer {
             if (drawDir) {
                 HudElement el = findElement("direction_hud");
                 if (el != null) renderDirectionHud(el, scaledW, scaledH, false);
-            }
-            if (drawScoreboard) {
-                HudElement el = findElement("scoreboard");
-                if (el != null) renderScoreboard(el, scaledW, scaledH, false);
             }
             if (drawTitles) {
                 HudElement el = findElement("titles");
@@ -231,7 +226,7 @@ public final class HudRenderer {
             return true;
         }
         if ("scoreboard".equals(id)) {
-            renderScoreboard(el, scaledW, scaledH, true);
+            renderScoreboardPreview(el, scaledW, scaledH);
             return true;
         }
         if ("titles".equals(id)) {
@@ -257,7 +252,7 @@ public final class HudRenderer {
             return true;
         }
         if ("tab_editor".equals(id)) {
-            renderTabEditorPreview(el, scaledW, scaledH);
+            TabPreview.render(el, scaledW, scaledH);
             return true;
         }
         if ("clock".equals(id)) {
@@ -312,8 +307,8 @@ public final class HudRenderer {
         ModuleConfigs.CpsConfig cfg = ComRuntime.getModuleConfigs().cps;
         ModuleConfigs.HudStyleConfig st = cfg.style;
         el.setScale(st.scale);
-        int left = preview ? 12 : CpsTracker.getLeftCps();
-        int right = preview ? 8 : CpsTracker.getRightCps();
+        int left = CpsTracker.getLeftCps();
+        int right = CpsTracker.getRightCps();
         String leftPart = String.valueOf(left);
         String rightPart = cfg.rightClickCps ? String.valueOf(right) : null;
         String suffix = cfg.showCpsText ? "CPS" : "";
@@ -547,8 +542,8 @@ public final class HudRenderer {
         if (cfg.showClicks && (showLmb || showRmb)) {
             float btnW = (showLmb && showRmb) ? ((totalW - gap) * 0.5f) : totalW;
             float btnH = box * 0.92f;
-            int lCps = preview ? 8 : CpsTracker.getLeftCps();
-            int rCps = preview ? 5 : CpsTracker.getRightCps();
+            int lCps = CpsTracker.getLeftCps();
+            int rCps = CpsTracker.getRightCps();
             String lSub = cfg.showLmbCps ? (lCps + " CPS") : null;
             String rSub = cfg.showRmbCps ? (rCps + " CPS") : null;
             String lLbl = cfg.showClickCountsOnly ? (lCps + " CPS") : "LMB";
@@ -557,8 +552,8 @@ public final class HudRenderer {
                 lSub = null;
                 rSub = null;
             }
-            float pL = easeKeyFade(cfg, preview ? 0.0f : (cfg.animate ? ModuleSnapshots.keyFade[5] : (ModuleSnapshots.keyLmb ? 1.0f : 0.0f)));
-            float pR = easeKeyFade(cfg, preview ? 0.0f : (cfg.animate ? ModuleSnapshots.keyFade[6] : (ModuleSnapshots.keyRmb ? 1.0f : 0.0f)));
+            float pL = easeKeyFade(cfg, cfg.animate ? ModuleSnapshots.keyFade[5] : (ModuleSnapshots.keyLmb ? 1.0f : 0.0f));
+            float pR = easeKeyFade(cfg, cfg.animate ? ModuleSnapshots.keyFade[6] : (ModuleSnapshots.keyRmb ? 1.0f : 0.0f));
             if (showLmb) drawKeyBox(cfg, x, cy, btnW, btnH, lLbl, lSub, pL, s);
             if (showRmb) drawKeyBox(cfg, showLmb ? (x + btnW + gap) : x, cy, btnW, btnH, rLbl, rSub, pR, s);
             cy += btnH + gap;
@@ -1330,71 +1325,60 @@ public final class HudRenderer {
         }
     }
 
-    private static void renderScoreboard(HudElement el, int scaledW, int scaledH, boolean preview) {
+    private static void renderScoreboardPreview(HudElement el, int scaledW, int scaledH) {
+        if (!ModuleSnapshots.SCOREBOARD_LINES.isEmpty()) {
+            Runnable live = ModuleSnapshots.menuScoreboard;
+            ModuleSnapshots.menuScoreboard = null;
+            if (live != null) {
+                ComGL.endOverlay();
+                try {
+                    live.run();
+                } finally {
+                    ComGL.beginOverlay(scaledW, scaledH);
+                }
+            }
+            return;
+        }
         ModuleConfigs.ScoreboardConfig cfg = ComRuntime.getModuleConfigs().scoreboard;
-        if (cfg.hideScoreboard && !preview) return;
         float s = cfg.useMcGuiScale ? 1.0f : cfg.scale;
         el.setScale(s);
-
-        String title;
-        List<ModuleSnapshots.ScoreboardLine> lines = new ArrayList<ModuleSnapshots.ScoreboardLine>();
-        if (preview) {
-            if (!ModuleSnapshots.SCOREBOARD_LINES.isEmpty()) {
-                return;
-            }
-            title = "Com Client";
-            String[] names = {"Alex", "Enderman", "Steve", "Villager"};
-            for (int i = 0; i < names.length; i++) {
-                ModuleSnapshots.ScoreboardLine ln = new ModuleSnapshots.ScoreboardLine();
-                ln.text = names[i];
-                ln.score = 0;
-                lines.add(ln);
-            }
-        } else {
-            title = ModuleSnapshots.scoreboardTitle == null ? "" : ModuleSnapshots.scoreboardTitle;
-            lines.addAll(ModuleSnapshots.SCOREBOARD_LINES);
+        String title = "Com Client";
+        String[] names = {"Alex", "Enderman", "Steve", "Villager"};
+        float maxW = VanillaFont.getWidth(title, 1.0f);
+        for (int i = 0; i < names.length; i++) {
+            String line = cfg.hideNumbers ? names[i] : (names[i] + ": " + (names.length - i));
+            maxW = Math.max(maxW, VanillaFont.getWidth(line, 1.0f));
         }
-        if (lines.isEmpty()) return;
-
-        float lineH = VanillaFont.getLineHeight(s) + 1.5f * s;
-        float padX = 4.0f * s;
-        float maxW = VanillaFont.getWidth(title, s) + padX * 2.0f;
-        for (int i = 0; i < lines.size(); i++) {
-            ModuleSnapshots.ScoreboardLine ln = lines.get(i);
-            String sc = cfg.hideNumbers ? "" : ("  " + ln.score);
-            float lw = VanillaFont.getWidth(ln.text + sc, s) + padX * 2.0f;
-            if (lw > maxW) maxW = lw;
-        }
-        float headerH = lineH + 1.0f * s;
-        float totalH = headerH + lines.size() * lineH + 1.0f * s;
-        float x = cfg.lockToVanillaPosition ? (scaledW - maxW - 3.0f) : el.getX(scaledW);
-        float y = cfg.lockToVanillaPosition ? (scaledH * 0.5f - totalH * 0.5f) : el.getY(scaledH);
-        if (x + maxW > scaledW) x = Math.max(0.0f, scaledW - maxW);
-        if (y + totalH > scaledH) y = Math.max(0.0f, scaledH - totalH);
-        el.setRenderedBounds(x, y, maxW, totalH);
+        float boxW = (maxW + 4.0f) * s;
+        float headerH = 11.0f * s;
+        float bodyH = names.length * 9.0f * s;
+        float boxH = headerH + bodyH;
+        float x = cfg.lockToVanillaPosition ? (scaledW - boxW - 1.0f) : el.getX(scaledW);
+        float y = cfg.lockToVanillaPosition ? (scaledH * 0.5f + bodyH / 3.0f - boxH) : el.getY(scaledH);
+        x = Math.max(0.0f, Math.min(x, scaledW - boxW));
+        y = Math.max(0.0f, Math.min(y, scaledH - boxH));
+        el.setRenderedBounds(x, y, boxW, boxH);
 
         float r = cfg.roundedCorners ? 3.0f * s : 0.0f;
         int hdrCol = parseArgb(cfg.headerColor, 0x60000000);
         int bgCol = parseArgb(cfg.backgroundColor, 0x50000000);
         if (r > 0.1f) {
-            ComGL.drawRoundedRectCorners(x, y, maxW, headerH, r, r, 0.0f, 0.0f, hdrCol);
-            ComGL.drawRoundedRectCorners(x, y + headerH, maxW, totalH - headerH, 0.0f, 0.0f, r, r, bgCol);
+            ComGL.drawRoundedRectCorners(x, y, boxW, headerH, r, r, 0.0f, 0.0f, hdrCol);
+            ComGL.drawRoundedRectCorners(x, y + headerH, boxW, bodyH, 0.0f, 0.0f, r, r, bgCol);
         } else {
-            ComGL.drawRect(x, y, maxW, headerH, hdrCol);
-            ComGL.drawRect(x, y + headerH, maxW, totalH - headerH, bgCol);
+            ComGL.drawRect(x, y, boxW, headerH, hdrCol);
+            ComGL.drawRect(x, y + headerH, boxW, bodyH, bgCol);
         }
         if (cfg.border && cfg.borderThickness > 0.01f) {
-            ComGL.drawRoundedOutline(x, y, maxW, totalH, r, cfg.borderThickness * s, parseArgb(cfg.borderColor, 0x9F000000));
+            ComGL.drawRoundedOutline(x, y, boxW, boxH, r, cfg.borderThickness * s, parseArgb(cfg.borderColor, 0x9F000000));
         }
-        float tw = VanillaFont.getWidth(title, s);
-        drawText(title, x + (maxW - tw) * 0.5f, y + 1.0f * s, s, 0xFFFFFFFF, cfg.textShadow);
-        for (int i = 0; i < lines.size(); i++) {
-            ModuleSnapshots.ScoreboardLine ln = lines.get(i);
-            float ly = y + headerH + i * lineH + 0.5f * s;
-            drawText(ln.text, x + padX, ly, s, 0xFFFFFFFF, cfg.textShadow);
+        drawText(title, x + (boxW - VanillaFont.getWidth(title, s)) * 0.5f, y + 1.0f * s, s, 0xFFFFFFFF, cfg.textShadow);
+        for (int i = 0; i < names.length; i++) {
+            float ly = y + headerH + i * 9.0f * s;
+            drawText(names[i], x + 2.0f * s, ly, s, 0xFFFFFFFF, cfg.textShadow);
             if (!cfg.hideNumbers) {
-                String num = String.valueOf(ln.score);
-                drawText(num, x + maxW - padX - VanillaFont.getWidth(num, s), ly, s, 0xFFFF5555, cfg.textShadow);
+                String num = String.valueOf(names.length - i);
+                drawText(num, x + boxW - 1.0f * s - VanillaFont.getWidth(num, s), ly, s, 0xFFFF5555, cfg.textShadow);
             }
         }
     }
@@ -1622,230 +1606,6 @@ public final class HudRenderer {
             ComGL.drawModuleIcon("potion_counter", ix + iconSize * 0.5f, iy + iconSize * 0.5f, 12.0f * s, isSoup ? 0xFFE8A45E : 0xFFFF5E7E);
         }
         drawText(num, ix + iconSize + 3.0f * s, y + (totalH - nh) * 0.5f, s, parseArgb(st.textColor, 0xFFFFFFFF), st.textShadow);
-    }
-
-    private static void renderTabEditorPreview(HudElement el, int scaledW, int scaledH) {
-        if (TabEditorState.hasLiveTablist && TabEditorState.liveEditorRenderer != null) {
-            el.setScale(ComRuntime.getModuleConfigs().tabEditor.scale);
-            ComGL.endOverlay();
-            try {
-                TabEditorState.liveEditorRenderer.run();
-            } finally {
-                ComGL.beginOverlay(scaledW, scaledH);
-            }
-            return;
-        }
-        ModuleConfigs.TabEditorConfig cfg = ComRuntime.getModuleConfigs().tabEditor;
-        float s = cfg.scale;
-        el.setScale(s);
-
-        String ownName = NickHiderState.getLocalPlayerName();
-        if (ownName == null || ownName.isEmpty()) ownName = "Steve";
-        String[] baseNames = {
-            ownName, "Alex", "Jordan", "Sam",
-            "Taylor", "Morgan", "Casey", "Riley",
-            "Jamie", "Quinn", "Avery", "Robin"
-        };
-        int[] basePings = {24, 38, 52, 64, 79, 95, 118, 142, 186, 224, 310, 520};
-        String[] names = new String[baseNames.length];
-        int[] pings = new int[basePings.length];
-        boolean[] isAlexHead = {false, true, false, false, true, false, false, true, false, true, false, true};
-        boolean[] isOwn = new boolean[baseNames.length];
-        if (cfg.moveSelfToTop) {
-            for (int i = 0; i < baseNames.length; i++) {
-                names[i] = baseNames[i];
-                pings[i] = basePings[i];
-                isOwn[i] = (i == 0);
-            }
-        } else {
-            int[] order = {1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11};
-            for (int i = 0; i < baseNames.length; i++) {
-                names[i] = baseNames[order[i]];
-                pings[i] = basePings[order[i]];
-                isOwn[i] = (order[i] == 0);
-            }
-        }
-
-        boolean is17 = cfg.use1710Design;
-        int bgCol = TabEditorState.parseArgb(cfg.backgroundColor, 0x80000000);
-        int hdrCol = TabEditorState.parseArgb(cfg.headerColor, 0x80000000);
-        int ftrCol = TabEditorState.parseArgb(cfg.footerColor, 0x80000000);
-        int baseRowCol = TabEditorState.parseArgb(cfg.rowColor, 0x20FFFFFF);
-
-        int cols = is17 ? 3 : 2;
-        int rows = (names.length + cols - 1) / cols;
-        float pingReserve = cfg.hidePing ? 4.0f : (cfg.displayPingAsNumber ? 24.0f : 16.0f);
-        float headReserve = (!is17 && cfg.displayPlayerHead) ? 10.0f : 0.0f;
-        float maxNameW = 0.0f;
-        for (int i = 0; i < names.length; i++) {
-            float nw = VanillaFont.getWidth(names[i], 1.0f);
-            if (nw > maxNameW) maxNameW = nw;
-        }
-        float slotW = Math.max(is17 ? 98.0f : 108.0f, maxNameW + headReserve + pingReserve + 6.0f) * s;
-        float rowH = 9.0f * s;
-        float colGap = 1.0f * s;
-        float innerW = slotW * cols + colGap * (cols - 1);
-        float boxW = innerW + 2.0f * s;
-        float hdrH = (!is17 && !cfg.disableHeader) ? (12.0f * s) : 0.0f;
-        float ftrH = (!is17 && !cfg.disableFooter) ? (12.0f * s) : 0.0f;
-        float bodyH = rows * rowH + 1.0f * s;
-        float boxH = hdrH + bodyH + ftrH + (hdrH > 0 ? 1.0f * s : 0.0f) + (ftrH > 0 ? 1.0f * s : 0.0f);
-
-        float x = cfg.lockToVanillaPosition ? (scaledW - boxW) * 0.5f : el.getX(scaledW);
-        float y = cfg.lockToVanillaPosition ? 10.0f : el.getY(scaledH);
-        if (x + boxW > scaledW) x = Math.max(0.0f, scaledW - boxW);
-        if (y + boxH > scaledH) y = Math.max(0.0f, scaledH - boxH);
-        el.setRenderedBounds(x, y, boxW, boxH);
-
-        float curY = y;
-        if (hdrH > 0.0f) {
-            ComGL.drawRect(x, curY, boxW, hdrH, hdrCol);
-            String h1 = "Online Players";
-            String h2 = " (12 / 100)";
-            float hW = VanillaFont.getWidth(h1, 0.9f * s) + VanillaFont.getWidth(h2, 0.9f * s);
-            float hx = x + (boxW - hW) * 0.5f;
-            drawText(h1, hx, curY + 2.0f * s, 0.9f * s, 0xFFFFFFFF, true);
-            drawText(h2, hx + VanillaFont.getWidth(h1, 0.9f * s), curY + 2.0f * s, 0.9f * s, 0xFFAAAAAA, true);
-            curY += hdrH + 1.0f * s;
-        }
-        ComGL.drawRect(x, curY, boxW, bodyH, bgCol);
-        int steveHead = getDefaultHeadTex(false);
-        int alexHead = getDefaultHeadTex(true);
-        for (int i = 0; i < names.length; i++) {
-            int col = is17 ? (i % cols) : (i / rows);
-            int row = is17 ? (i / cols) : (i % rows);
-            float rx = x + 1.0f * s + col * (slotW + colGap);
-            float ry = curY + 1.0f * s + row * rowH;
-            int rCol = (cfg.highlightOwnName && isOwn[i])
-                ? TabEditorState.parseArgb(cfg.ownNameColor, 0x66FF0000)
-                : (cfg.usePingColorForRow ? TabEditorState.getPingRowTint(pings[i]) : baseRowCol);
-            ComGL.drawRect(rx, ry, slotW, rowH - 1.0f * s, rCol);
-            float tx = rx + 1.0f * s;
-            if (!is17 && cfg.displayPlayerHead) {
-                int headTex = isAlexHead[i] ? alexHead : steveHead;
-                float hs = 8.0f * s;
-                if (headTex > 0) {
-                    org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL11.GL_TEXTURE_2D);
-                    org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, headTex);
-                    org.lwjgl.opengl.GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
-                    org.lwjgl.opengl.GL11.glBegin(org.lwjgl.opengl.GL11.GL_QUADS);
-                    org.lwjgl.opengl.GL11.glTexCoord2f(0.0f, 0.0f); org.lwjgl.opengl.GL11.glVertex2f(tx, ry);
-                    org.lwjgl.opengl.GL11.glTexCoord2f(0.0f, 1.0f); org.lwjgl.opengl.GL11.glVertex2f(tx, ry + hs);
-                    org.lwjgl.opengl.GL11.glTexCoord2f(1.0f, 1.0f); org.lwjgl.opengl.GL11.glVertex2f(tx + hs, ry + hs);
-                    org.lwjgl.opengl.GL11.glTexCoord2f(1.0f, 0.0f); org.lwjgl.opengl.GL11.glVertex2f(tx + hs, ry);
-                    org.lwjgl.opengl.GL11.glEnd();
-                } else {
-                    ComGL.drawRect(tx, ry, hs, hs, isAlexHead[i] ? 0xFFB86A30 : 0xFF3E2A1C);
-                }
-                tx += hs + 1.0f * s;
-            }
-            int nameCol = (cfg.highlightOwnName && isOwn[i]) ? (TabEditorState.parseArgb(cfg.ownNameColor, 0xFFFF5555) | 0xFF000000) : 0xFFFFFFFF;
-            drawText(names[i], tx, ry + 0.0f * s, 0.9f * s, nameCol, cfg.addShadowForName);
-            if (!cfg.hidePing && (!cfg.hidePingIfOver500 || pings[i] <= 500)) {
-                if (cfg.displayPingAsNumber) {
-                    String pStr = String.valueOf(pings[i]);
-                    float pw = VanillaFont.getWidth(pStr, 0.85f * s);
-                    drawText(pStr, rx + slotW - pw - 1.5f * s, ry + 0.2f * s, 0.85f * s, TabEditorState.getPingColor(pings[i]), cfg.pingNumberShadow);
-                } else {
-                    int bars = pings[i] < 150 ? 5 : (pings[i] < 300 ? 4 : (pings[i] < 600 ? 3 : 2));
-                    int bCol = bars >= 4 ? 0xFF42E342 : (bars == 3 ? 0xFFE5D23A : 0xFFE07A3A);
-                    for (int b = 0; b < 5; b++) {
-                        float bh = (1.6f + b * 1.15f) * s;
-                        ComGL.drawRect(rx + slotW - 11.0f * s + b * 1.9f * s, ry + 7.2f * s - bh, 1.25f * s, bh, b < bars ? bCol : 0xFF555555);
-                    }
-                }
-            }
-        }
-        curY += bodyH;
-        if (ftrH > 0.0f) {
-            curY += 1.0f * s;
-            ComGL.drawRect(x, curY, boxW, ftrH, ftrCol);
-            String p1 = "Ping: ";
-            String p2 = "24ms";
-            String p3 = "  |  ";
-            String p4 = "TPS: ";
-            String p5 = "20.0";
-            float fs = 0.85f * s;
-            float fw = VanillaFont.getWidth(p1, fs) + VanillaFont.getWidth(p2, fs)
-                + VanillaFont.getWidth(p3, fs) + VanillaFont.getWidth(p4, fs) + VanillaFont.getWidth(p5, fs);
-            float fx = x + (boxW - fw) * 0.5f;
-            float fy = curY + 2.0f * s;
-            drawText(p1, fx, fy, fs, 0xFFAAAAAA, true); fx += VanillaFont.getWidth(p1, fs);
-            drawText(p2, fx, fy, fs, 0xFF55FF55, true); fx += VanillaFont.getWidth(p2, fs);
-            drawText(p3, fx, fy, fs, 0xFF666666, true); fx += VanillaFont.getWidth(p3, fs);
-            drawText(p4, fx, fy, fs, 0xFFAAAAAA, true); fx += VanillaFont.getWidth(p4, fs);
-            drawText(p5, fx, fy, fs, 0xFF55FF55, true);
-        }
-    }
-
-    private static int steveHeadTexId = -1;
-    private static int alexHeadTexId = -1;
-    private static boolean headsAttempted = false;
-
-    public static int getDefaultHeadTex(boolean alex) {
-        if (!headsAttempted) {
-            headsAttempted = true;
-            steveHeadTexId = loadVanillaHead("assets/minecraft/textures/entity/steve.png");
-            alexHeadTexId = loadVanillaHead("assets/minecraft/textures/entity/alex.png");
-        }
-        return alex ? alexHeadTexId : steveHeadTexId;
-    }
-
-    private static int loadVanillaHead(String entryPath) {
-        java.io.File jar = null;
-        String cp = System.getProperty("java.class.path", "");
-        String[] parts = cp.split(java.io.File.pathSeparator);
-        for (String p : parts) {
-            if (p.endsWith("1.8.9.jar") || p.endsWith("1.7.10.jar")) {
-                java.io.File f = new java.io.File(p);
-                if (f.isFile()) { jar = f; break; }
-            }
-        }
-        if (jar == null) {
-            String ad = System.getenv("APPDATA");
-            if (ad != null) {
-                java.io.File f8 = new java.io.File(ad, "Com-Client/versions/1.8.9/1.8.9.jar");
-                if (f8.isFile()) jar = f8;
-                else {
-                    java.io.File f7 = new java.io.File(ad, "Com-Client/versions/1.7.10/1.7.10.jar");
-                    if (f7.isFile()) jar = f7;
-                }
-            }
-        }
-        if (jar == null) return -1;
-        java.util.zip.ZipFile zf = null;
-        try {
-            zf = new java.util.zip.ZipFile(jar);
-            java.util.zip.ZipEntry ze = zf.getEntry(entryPath);
-            if (ze == null) return -1;
-            java.io.InputStream in = zf.getInputStream(ze);
-            java.awt.image.BufferedImage skin = javax.imageio.ImageIO.read(in);
-            in.close();
-            if (skin == null || skin.getWidth() < 64 || skin.getHeight() < 32) return -1;
-            java.nio.ByteBuffer buf = org.lwjgl.BufferUtils.createByteBuffer(8 * 8 * 4);
-            for (int y = 0; y < 8; y++) {
-                for (int x = 0; x < 8; x++) {
-                    int base = skin.getRGB(8 + x, 8 + y);
-                    int hat = skin.getRGB(40 + x, 8 + y);
-                    int c = ((hat >>> 24) & 0xFF) > 128 ? hat : base;
-                    buf.put((byte) ((c >>> 16) & 0xFF));
-                    buf.put((byte) ((c >>> 8) & 0xFF));
-                    buf.put((byte) (c & 0xFF));
-                    buf.put((byte) 255);
-                }
-            }
-            buf.flip();
-            int id = org.lwjgl.opengl.GL11.glGenTextures();
-            org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, id);
-            org.lwjgl.opengl.GL11.glTexParameteri(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, org.lwjgl.opengl.GL11.GL_TEXTURE_MIN_FILTER, org.lwjgl.opengl.GL11.GL_NEAREST);
-            org.lwjgl.opengl.GL11.glTexParameteri(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, org.lwjgl.opengl.GL11.GL_TEXTURE_MAG_FILTER, org.lwjgl.opengl.GL11.GL_NEAREST);
-            org.lwjgl.opengl.GL11.glTexImage2D(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, 0, org.lwjgl.opengl.GL11.GL_RGBA, 8, 8, 0, org.lwjgl.opengl.GL11.GL_RGBA, org.lwjgl.opengl.GL11.GL_UNSIGNED_BYTE, buf);
-            return id;
-        } catch (Throwable ignored) {
-            return -1;
-        } finally {
-            try { if (zf != null) zf.close(); } catch (Throwable ignored) {}
-        }
     }
 
     private static long lastClockSec = -1L;

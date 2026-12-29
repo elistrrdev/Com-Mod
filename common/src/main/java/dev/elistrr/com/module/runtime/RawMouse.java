@@ -8,6 +8,7 @@ import net.java.games.input.Controller;
 import net.java.games.input.ControllerEnvironment;
 import net.java.games.input.Event;
 import net.java.games.input.EventQueue;
+import net.java.games.input.RawInputEnvironmentPlugin;
 import org.lwjgl.input.Mouse;
 
 import java.util.ArrayList;
@@ -90,15 +91,17 @@ public final class RawMouse {
     }
 
     private static List<Controller> openMice() throws Exception {
-        List<Controller> mice = new ArrayList<Controller>();
-        ControllerEnvironment env;
+        List<Controller> mice;
         try {
-            java.lang.reflect.Constructor<?> c = Class.forName("net.java.games.input.DirectAndRawInputEnvironmentPlugin").getDeclaredConstructor();
-            c.setAccessible(true);
-            env = (ControllerEnvironment) c.newInstance();
+            mice = openMice(new RawInputEnvironmentPlugin());
         } catch (Throwable ex) {
-            env = ControllerEnvironment.getDefaultEnvironment();
+            mice = new ArrayList<Controller>();
         }
+        return mice.isEmpty() ? openMice(ControllerEnvironment.getDefaultEnvironment()) : mice;
+    }
+
+    private static List<Controller> openMice(ControllerEnvironment env) {
+        List<Controller> mice = new ArrayList<Controller>();
         for (Controller c : env.getControllers()) {
             if (c.getType() == Controller.Type.MOUSE) {
                 c.setEventQueueSize(256);

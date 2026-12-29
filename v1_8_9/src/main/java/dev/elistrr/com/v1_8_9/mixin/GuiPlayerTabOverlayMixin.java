@@ -23,10 +23,6 @@ public abstract class GuiPlayerTabOverlayMixin {
     private static boolean comTabInit = false;
     private static Field fMc;
     private static Object cachedMc = null;
-    private static Object cachedSelf = null;
-    private static int cachedWidth = 0;
-    private static Object cachedScoreboard = null;
-    private static Object cachedObjective = null;
     private static Field fHeader;
     private static Field fFooter;
     private static Field fPlayer;
@@ -122,21 +118,6 @@ public abstract class GuiPlayerTabOverlayMixin {
 
     @Inject(method = "a(ILauo;Lauk;)V", at = @At("HEAD"), cancellable = true, remap = false)
     private void comRenderPlayerList(int width, @Coerce Object scoreboard, @Coerce Object objective, CallbackInfo ci) {
-        cachedSelf = this;
-        cachedWidth = width;
-        cachedScoreboard = scoreboard;
-        cachedObjective = objective;
-        TabEditorState.hasLiveTablist = true;
-        if (TabEditorState.liveEditorRenderer == null) {
-            TabEditorState.liveEditorRenderer = new Runnable() {
-                @Override
-                public void run() {
-                    if (cachedSelf != null && cachedMc != null) {
-                        renderTabInternal(cachedSelf, cachedWidth, cachedScoreboard, cachedObjective);
-                    }
-                }
-            };
-        }
         if (!TabEditorState.isEnabled()) {
             return;
         }

@@ -29,6 +29,7 @@ public class ComTweaker implements ITweaker {
 
     @Override
     public void injectIntoClassLoader(LaunchClassLoader classLoader) {
+        classLoader.addClassLoaderExclusion("net.java.games.");
         MixinBootstrap.init();
         Mixins.addConfiguration("mixins.com.1_7_10.json");
         MixinEnvironment.getDefaultEnvironment().setSide(MixinEnvironment.Side.CLIENT);

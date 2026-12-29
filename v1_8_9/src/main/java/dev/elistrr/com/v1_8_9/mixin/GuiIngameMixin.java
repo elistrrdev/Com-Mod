@@ -460,7 +460,6 @@ public abstract class GuiIngameMixin {
         if (player == null || world == null) {
             ModuleSnapshots.SCOREBOARD_LINES.clear();
             ModuleSnapshots.scoreboardTitle = "";
-            dev.elistrr.com.module.runtime.TabEditorState.hasLiveTablist = false;
             dev.elistrr.com.module.runtime.NickHiderState.clearOthers();
             return;
         }
@@ -758,6 +757,7 @@ public abstract class GuiIngameMixin {
 
     @Inject(method = "a(Lauk;Lavr;)V", at = @At("HEAD"), cancellable = true, remap = false)
     private void comCaptureScoreboard(@Coerce Object objective, @Coerce Object scaledRes, CallbackInfo ci) {
+        ModuleSnapshots.menuScoreboard = null;
         try {
             ensureReflect();
             ModuleSnapshots.SCOREBOARD_LINES.clear();
@@ -799,10 +799,32 @@ public abstract class GuiIngameMixin {
             if (cfg.hideScoreboard || ModuleSnapshots.scoreboardHiddenByKey || filtered.isEmpty()) {
                 return;
             }
-            Object fr = mGetFontRenderer.invoke(this);
+            final Object fr = mGetFontRenderer.invoke(this);
             if (fr == null) {
                 return;
             }
+            final Object board = sb;
+            final java.util.List<Object> rows = filtered;
+            final int sw = ((Integer) mGetScaledW.invoke(scaledRes)).intValue();
+            final int sh = ((Integer) mGetScaledH.invoke(scaledRes)).intValue();
+            if (ComGuiState.isMenuOpen()) {
+                ModuleSnapshots.menuScoreboard = new Runnable() {
+                    @Override
+                    public void run() {
+                        comDrawScoreboard(fr, board, rows, sw, sh);
+                    }
+                };
+                return;
+            }
+            comDrawScoreboard(fr, board, rows, sw, sh);
+        } catch (Throwable ex) {
+            ComDebug.log("1.8.9 scoreboard error: " + ex);
+        }
+    }
+
+    private static void comDrawScoreboard(Object fr, Object sb, java.util.List<Object> filtered, int sw, int sh) {
+        try {
+            dev.elistrr.com.config.ModuleConfigs.ScoreboardConfig cfg = ComRuntime.getModuleConfigs().scoreboard;
             int fontH = fFrHeight.getInt(fr);
             String title = ModuleSnapshots.scoreboardTitle;
             int maxW = ((Integer) mFrWidth.invoke(fr, title)).intValue();
@@ -819,8 +841,6 @@ public abstract class GuiIngameMixin {
                 int w = ((Integer) mFrWidth.invoke(fr, cfg.hideNumbers ? left : (left + ": " + right))).intValue();
                 if (w > maxW) maxW = w;
             }
-            int sw = ((Integer) mGetScaledW.invoke(scaledRes)).intValue();
-            int sh = ((Integer) mGetScaledH.invoke(scaledRes)).intValue();
             float s = cfg.useMcGuiScale ? 1.0f : cfg.scale;
             float boxW = maxW + 4.0f;
             float hdrH = fontH + 2.0f;

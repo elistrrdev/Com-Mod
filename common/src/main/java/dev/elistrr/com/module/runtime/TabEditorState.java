@@ -6,8 +6,6 @@ import org.lwjgl.input.Keyboard;
 
 public final class TabEditorState {
     public static boolean toggleTabActive = false;
-    public static boolean hasLiveTablist = false;
-    public static Runnable liveEditorRenderer = null;
     private static boolean tabKeyWasDown = false;
 
     private TabEditorState() {

@@ -88,6 +88,8 @@ public final class ModuleSnapshots {
     public static boolean keySpace = false;
     public static boolean keyLmb = false;
     public static boolean keyRmb = false;
+    public static boolean lmbTapped = false;
+    public static boolean rmbTapped = false;
     public static String labelW = "W";
     public static String labelA = "A";
     public static String labelS = "S";
@@ -110,6 +112,7 @@ public final class ModuleSnapshots {
     public static final java.util.Map<Integer, Integer> POTION_MAX_DURATIONS = new java.util.HashMap<Integer, Integer>();
     public static final List<ScoreboardLine> SCOREBOARD_LINES = new ArrayList<ScoreboardLine>();
     public static String scoreboardTitle = "";
+    public static Runnable menuScoreboard = null;
     public static boolean scoreboardHiddenByKey = false;
     private static boolean scoreboardToggleWasDown = false;
     public static long scoreboardNoticeUntilMs = 0L;
@@ -190,6 +193,13 @@ public final class ModuleSnapshots {
         mouseDotY *= decay;
         if (Math.abs(mouseDotX) < 0.05f) mouseDotX = 0.0f;
         if (Math.abs(mouseDotY) < 0.05f) mouseDotY = 0.0f;
+    }
+
+    public static void updateMouseButtons(boolean lmbDown, boolean rmbDown) {
+        keyLmb = lmbDown || lmbTapped;
+        keyRmb = rmbDown || rmbTapped;
+        lmbTapped = false;
+        rmbTapped = false;
     }
 
     public static void updateKeyFades() {

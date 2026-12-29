@@ -3,6 +3,7 @@ package dev.elistrr.com.v1_8_9.mixin;
 import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.render.ComGuiState;
 import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -43,6 +44,19 @@ public abstract class GuiScreenMixin {
         fDisplayH = mcClass.getField("e");
         mDisplayGui = mcClass.getMethod("a", guiScreen);
         comScreenInit = true;
+    }
+
+    @org.spongepowered.asm.mixin.injection.Redirect(
+        method = "p()V",
+        at = @At(value = "INVOKE", target = "Lorg/lwjgl/input/Mouse;next()Z"),
+        remap = false
+    )
+    private boolean comNextMenuMouseEvent() {
+        boolean next = Mouse.next();
+        if (next) {
+            dev.elistrr.com.module.runtime.CpsTracker.recordMenuClick();
+        }
+        return next;
     }
 
     @Inject(method = "a(IIF)V", at = @At("HEAD"), cancellable = true, remap = false)

@@ -83,11 +83,17 @@ public final class ComModGuiRenderer {
         int mx = Math.round(mouseX * vs.mxScale);
         int my = Math.round(mouseY * vs.myScale);
         Panel p = computePanel(vs.vw, vs.vh);
+        ComGL.beginOverlay(scaledW, scaledH);
+        try {
+            ComGL.drawRect(0.0f, 0.0f, scaledW, scaledH, settings.uiTransparency ? 0x3A0B0D11 : 0x660B0D11);
+            ComHudEditorRenderer.renderBehindMenu(scaledW, scaledH, mouseX, mouseY, panelBounds(vs, p));
+        } finally {
+            ComGL.endOverlay();
+        }
         ComGL.beginOverlayF(vs.vw, vs.vh, displayW, displayH);
 
         int panelBg = settings.uiTransparency ? 0xE222262C : 0xFF22262C;
         int headerBg = settings.uiTransparency ? 0xE8323740 : 0xFF323740;
-        ComGL.drawRect(0.0f, 0.0f, vs.vw, vs.vh, settings.uiTransparency ? 0x3A0B0D11 : 0x660B0D11);
         ComGL.drawRoundedRect(p.x, p.y, p.w, p.h, 6.0f, panelBg);
 
         ComGL.drawRoundedRectCorners(p.x, p.y, p.w, HEADER_H, 6.0f, 6.0f, 0.0f, 0.0f, headerBg);
@@ -119,6 +125,22 @@ public final class ComModGuiRenderer {
         ComColorPicker.render(vs.vw, vs.vh, mx, my);
         ComCursor.end();
         ComGL.endOverlay();
+    }
+
+    private static float[] panelBounds(VirtualSpace vs, Panel p) {
+        return new float[]{p.x / vs.mxScale, p.y / vs.myScale, p.w / vs.mxScale, p.h / vs.myScale};
+    }
+
+    static boolean clickBehindMenu(int scaledW, int scaledH, int displayW, int displayH, int mouseX, int mouseY) {
+        if (ComColorPicker.isOpen()) {
+            return false;
+        }
+        VirtualSpace vs = computeSpace(scaledW, scaledH, displayW, displayH);
+        float[] b = panelBounds(vs, computePanel(vs.vw, vs.vh));
+        if (mouseX >= b[0] && mouseX <= b[0] + b[2] && mouseY >= b[1] && mouseY <= b[1] + b[3]) {
+            return false;
+        }
+        return ComHudEditorRenderer.openFromMenu(scaledW, scaledH, mouseX, mouseY);
     }
 
     private static void drawHeaderTab(float x, float y, float w, float h, String label, boolean active, boolean disabled, int mx, int my) {

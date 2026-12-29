@@ -3,21 +3,12 @@ package dev.elistrr.com.render;
 import dev.elistrr.com.ComDebug;
 import org.lwjgl.opengl.GL11;
 
-import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
-import java.io.File;
-import java.io.InputStream;
-import java.net.URI;
-import java.net.URL;
-import java.security.CodeSource;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
 
 public final class VanillaFont {
     private static boolean loaded = false;
     private static int textureId = -1;
     private static final int[] CHAR_WIDTH = new int[256];
-    private static final String[] MC_MAIN_CLASSES = {"ave", "bao"};
 
     private VanillaFont() {
     }
@@ -27,7 +18,7 @@ public final class VanillaFont {
             return;
         }
         loaded = true;
-        BufferedImage img = loadVanillaAsciiImage();
+        BufferedImage img = ClientAssets.image("assets/minecraft/textures/font/ascii.png");
         if (img == null) {
             for (int i = 0; i < 256; i++) {
                 CHAR_WIDTH[i] = 6;
@@ -39,69 +30,6 @@ public final class VanillaFont {
         computeCharWidths(img);
         textureId = ComGL.uploadRgbaImage(img, false);
         ComDebug.log("VanillaFont loaded from client jar texId=" + textureId + " size=" + img.getWidth() + "x" + img.getHeight());
-    }
-
-    private static BufferedImage loadVanillaAsciiImage() {
-        for (int i = 0; i < MC_MAIN_CLASSES.length; i++) {
-            try {
-                Class<?> cls = Class.forName(MC_MAIN_CLASSES[i], false, VanillaFont.class.getClassLoader());
-                CodeSource cs = cls.getProtectionDomain() != null ? cls.getProtectionDomain().getCodeSource() : null;
-                URL url = cs != null ? cs.getLocation() : null;
-                if (url != null) {
-                    URI uri = url.toURI();
-                    File jarFile = new File(uri);
-                    if (jarFile.isFile()) {
-                        try (ZipFile zf = new ZipFile(jarFile)) {
-                            ZipEntry entry = zf.getEntry("assets/minecraft/textures/font/ascii.png");
-                            if (entry != null) {
-                                try (InputStream in = zf.getInputStream(entry)) {
-                                    BufferedImage img = ImageIO.read(in);
-                                    if (img != null) {
-                                        return img;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            } catch (Throwable ignored) {
-            }
-        }
-        String cp = System.getProperty("java.class.path", "");
-        String[] entries = cp.split(File.pathSeparator);
-        for (int i = 0; i < entries.length; i++) {
-            String path = entries[i];
-            if (!path.endsWith(".jar")) {
-                continue;
-            }
-            File f = new File(path);
-            if (!f.isFile()) {
-                continue;
-            }
-            String name = f.getName().toLowerCase();
-            if (!name.contains("1.8.9") && !name.contains("1.7.10")) {
-                continue;
-            }
-            try (ZipFile zf = new ZipFile(f)) {
-                ZipEntry entry = zf.getEntry("assets/minecraft/textures/font/ascii.png");
-                if (entry != null) {
-                    try (InputStream in = zf.getInputStream(entry)) {
-                        BufferedImage img = ImageIO.read(in);
-                        if (img != null) {
-                            return img;
-                        }
-                    }
-                }
-            } catch (Throwable ignored) {
-            }
-        }
-        try (InputStream in = VanillaFont.class.getResourceAsStream("/assets/minecraft/textures/font/ascii.png")) {
-            if (in != null) {
-                return ImageIO.read(in);
-            }
-        } catch (Throwable ignored) {
-        }
-        return null;
     }
 
     private static void computeCharWidths(BufferedImage img) {

@@ -385,7 +385,6 @@ public abstract class GuiIngameMixin {
         if (player == null || world == null) {
             ModuleSnapshots.SCOREBOARD_LINES.clear();
             ModuleSnapshots.scoreboardTitle = "";
-            dev.elistrr.com.module.runtime.TabEditorState.hasLiveTablist = false;
             return;
         }
         try {
@@ -655,6 +654,7 @@ public abstract class GuiIngameMixin {
 
     @Inject(method = "a(Lazx;IILbbu;)V", at = @At("HEAD"), cancellable = true, remap = false)
     private void comCaptureScoreboard(@Coerce Object objective, int height, int width, @Coerce Object fontRenderer, CallbackInfo ci) {
+        ModuleSnapshots.menuScoreboard = null;
         try {
             ensureReflect();
             ModuleSnapshots.SCOREBOARD_LINES.clear();
@@ -696,6 +696,29 @@ public abstract class GuiIngameMixin {
             if (cfg.hideScoreboard || ModuleSnapshots.scoreboardHiddenByKey || filtered.isEmpty() || fontRenderer == null) {
                 return;
             }
+            final Object fr = fontRenderer;
+            final Object board = sb;
+            final java.util.List<Object> rows = filtered;
+            final int sw = width;
+            final int sh = height;
+            if (ComGuiState.isMenuOpen()) {
+                ModuleSnapshots.menuScoreboard = new Runnable() {
+                    @Override
+                    public void run() {
+                        comDrawScoreboard(fr, board, rows, sw, sh);
+                    }
+                };
+                return;
+            }
+            comDrawScoreboard(fr, board, rows, sw, sh);
+        } catch (Throwable ex) {
+            ComDebug.log("1.7.10 scoreboard error: " + ex);
+        }
+    }
+
+    private static void comDrawScoreboard(Object fontRenderer, Object sb, java.util.List<Object> filtered, int width, int height) {
+        try {
+            dev.elistrr.com.config.ModuleConfigs.ScoreboardConfig cfg = ComRuntime.getModuleConfigs().scoreboard;
             int fontH = fFrHeight.getInt(fontRenderer);
             String title = ModuleSnapshots.scoreboardTitle;
             int maxW = ((Integer) mFrWidth.invoke(fontRenderer, title)).intValue();
@@ -1020,11 +1043,7 @@ public abstract class GuiIngameMixin {
                             int pw = ((Integer) mFrWidth.invoke(fr, pStr)).intValue();
                             mFrDraw.invoke(fr, pStr, Integer.valueOf(sx + colW - pw - 2), Integer.valueOf(sy), Integer.valueOf(dev.elistrr.com.module.runtime.TabEditorState.getPingColor(ping)), Boolean.valueOf(cfg.pingNumberShadow));
                         } else {
-                            int bars = ping < 0 ? 0 : (ping < 150 ? 5 : (ping < 300 ? 4 : (ping < 600 ? 3 : (ping < 1000 ? 2 : 1))));
-                            for (int b = 0; b < 5; b++) {
-                                float bh = 1.5f + b * 1.1f;
-                                dev.elistrr.com.render.ComGL.drawRect(sx + colW - 11.5f + b * 1.9f, sy + 7.2f - bh, 1.3f, bh, b < bars ? 0xFF42E342 : 0xFF555555);
-                            }
+                            dev.elistrr.com.module.runtime.TabPreview.drawPingBars(sx + colW - 12, sy, ping);
                         }
                     }
                 }

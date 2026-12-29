@@ -6,6 +6,8 @@ import dev.elistrr.com.animation.RingAnimator;
 import dev.elistrr.com.hud.HudElement;
 import dev.elistrr.com.hud.HudLayoutManager;
 
+import org.lwjgl.opengl.GL11;
+
 import java.util.List;
 
 public final class ComHudEditorRenderer {
@@ -13,9 +15,13 @@ public final class ComHudEditorRenderer {
     private static final float ICON_BOX = 11.0f;
     private static final float MODS_BTN_W = 82.0f;
     private static final float MODS_BTN_H = 22.0f;
+    private static final float DRAG_START = 2.0f;
 
     private static HudElement draggingElement = null;
     private static boolean resizing = false;
+    private static boolean dragStarted = false;
+    private static float pressX = 0.0f;
+    private static float pressY = 0.0f;
     private static float dragOffsetX = 0.0f;
     private static float dragOffsetY = 0.0f;
     private static float resizeStartMouseX = 0.0f;
@@ -32,6 +38,7 @@ public final class ComHudEditorRenderer {
     public static void resetInteraction() {
         draggingElement = null;
         resizing = false;
+        dragStarted = false;
         ComRuntime.getHud().clearSnapLines();
     }
 
@@ -50,7 +57,7 @@ public final class ComHudEditorRenderer {
 
             List<HudElement> visible = hud.getVisibleElements();
             for (HudElement el : visible) {
-                drawHudElement(el, scaledW, scaledH, mouseX, mouseY);
+                drawHudElement(el, scaledW, scaledH, mouseX, mouseY, true);
             }
 
             float cx = scaledW * 0.5f;
@@ -71,7 +78,48 @@ public final class ComHudEditorRenderer {
         }
     }
 
-    private static void drawHudElement(HudElement el, int scaledW, int scaledH, int mouseX, int mouseY) {
+    public static void renderBehindMenu(int scaledW, int scaledH, int mouseX, int mouseY, float[] panel) {
+        boolean interactive = !hit(mouseX, mouseY, panel[0], panel[1], panel[2], panel[3]);
+        for (HudElement el : ComRuntime.getHud().getVisibleElements()) {
+            boolean covered = el.hasRenderedBounds()
+                && el.getRenderX(scaledW) >= panel[0] && el.getRenderX(scaledW) + el.getRenderW() <= panel[0] + panel[2]
+                && el.getRenderY(scaledH) >= panel[1] && el.getRenderY(scaledH) + el.getRenderH() <= panel[1] + panel[3];
+            if (covered) {
+                GL11.glColorMask(false, false, false, false);
+            }
+            try {
+                drawHudElement(el, scaledW, scaledH, mouseX, mouseY, interactive && !covered);
+            } finally {
+                if (covered) {
+                    GL11.glColorMask(true, true, true, true);
+                }
+            }
+        }
+        ComCursor.hover(interactive && elementAt(scaledW, scaledH, mouseX, mouseY) != null);
+    }
+
+    public static boolean openFromMenu(int scaledW, int scaledH, int mouseX, int mouseY) {
+        if (elementAt(scaledW, scaledH, mouseX, mouseY) == null) {
+            return false;
+        }
+        ComGuiState.setView(ComGuiState.View.HUD_EDITOR);
+        mouseClicked(scaledW, scaledH, mouseX, mouseY, 0);
+        return true;
+    }
+
+    private static HudElement elementAt(int scaledW, int scaledH, int mouseX, int mouseY) {
+        List<HudElement> visible = ComRuntime.getHud().getVisibleElements();
+        for (int i = visible.size() - 1; i >= 0; i--) {
+            HudElement el = visible.get(i);
+            SmartBounds sb = computeSmartBounds(el.getRenderX(scaledW), el.getRenderY(scaledH), el.getRenderW(), el.getRenderH(), scaledW, scaledH);
+            if (el.hit(mouseX, mouseY, scaledW, scaledH) || hitSmartControls(sb, mouseX, mouseY)) {
+                return el;
+            }
+        }
+        return null;
+    }
+
+    private static void drawHudElement(HudElement el, int scaledW, int scaledH, int mouseX, int mouseY, boolean interactive) {
         boolean customPreview = dev.elistrr.com.module.runtime.HudRenderer.renderEditorPreview(el, scaledW, scaledH);
         float x = customPreview ? el.getRenderX(scaledW) : el.getX(scaledW);
         float y = customPreview ? el.getRenderY(scaledH) : el.getY(scaledH);
@@ -82,9 +130,10 @@ public final class ComHudEditorRenderer {
         float modsBtnX = scaledW * 0.5f - MODS_BTN_W * 0.5f;
         float modsBtnY = scaledH * 0.5f + 16.0f;
         boolean hoverModsBtn = hit(mouseX, mouseY, modsBtnX, modsBtnY, MODS_BTN_W, MODS_BTN_H);
-        boolean hover = draggingElement == el || (!hoverModsBtn && (hit(mouseX, mouseY, x, y, w, h) || hitSmartControls(sb, mouseX, mouseY)));
+        boolean hover = draggingElement == el || (interactive && !hoverModsBtn && (hit(mouseX, mouseY, x, y, w, h) || hitSmartControls(sb, mouseX, mouseY)));
         if (customPreview) {
-            ComGL.drawRoundedOutline(x, y, w, h, 0.0f, 0.8f, hover ? 0xE63CE0D8 : 0x5520242A);
+            float pad = "tab_editor".equals(el.getModuleId()) ? el.getScale() : 0.0f;
+            ComGL.drawRoundedOutline(x - pad, y - pad, w + pad * 2.0f, h + pad * 2.0f, 0.0f, 0.8f, hover ? 0xE63CE0D8 : 0x5520242A);
         } else {
             el.setRenderedBounds(x, y, w, h);
             ComGL.drawRect(x, y, w, h, hover ? 0x889BA3A8 : 0x48383E46);
@@ -130,6 +179,9 @@ public final class ComHudEditorRenderer {
             return true;
         }
 
+        pressX = mouseX;
+        pressY = mouseY;
+        dragStarted = false;
         List<HudElement> visible = ComRuntime.getHud().getVisibleElements();
         for (int i = visible.size() - 1; i >= 0; i--) {
             HudElement el = visible.get(i);
@@ -175,6 +227,10 @@ public final class ComHudEditorRenderer {
         if (draggingElement == null || button != 0) {
             return;
         }
+        if (!dragStarted && Math.abs(mouseX - pressX) < DRAG_START && Math.abs(mouseY - pressY) < DRAG_START) {
+            return;
+        }
+        dragStarted = true;
         if (resizing) {
             float dx = (mouseX - resizeStartMouseX) * (resizeRight ? 1.0f : -1.0f);
             float dy = (mouseY - resizeStartMouseY) * (resizeBottom ? 1.0f : -1.0f);
@@ -200,7 +256,7 @@ public final class ComHudEditorRenderer {
     }
 
     public static void mouseReleased() {
-        if (draggingElement != null) {
+        if (draggingElement != null && dragStarted) {
             dev.elistrr.com.ComDebug.log("HUD moved " + draggingElement.getModuleId()
                 + " nx=" + draggingElement.getNx() + " ny=" + draggingElement.getNy()
                 + " scale=" + draggingElement.getScale());
