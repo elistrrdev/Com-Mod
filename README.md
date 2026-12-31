@@ -18,6 +18,10 @@
   <a href="https://github.com/elistrrdev/Com/releases/latest/download/Com-Installer.exe"><b>Download Com Client</b></a> · <a href="https://github.com/elistrrdev/Com-Mod/releases">All versions</a> · <a href="https://discord.gg/8wnFXB8RpC">Discord</a>
 </p>
 
+<p align="center">
+  <b>NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.</b>
+</p>
+
 ## What's inside
 
 - **47 mods** - FPS, CPS, Key Strokes, Armor Status, Potion Effects, Scoreboard, Crosshair, Zoom, Freelook, Waypoints, 1.7 Visuals, Nick Hider and more.
