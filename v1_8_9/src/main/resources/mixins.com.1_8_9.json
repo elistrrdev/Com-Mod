@@ -30,6 +30,7 @@
     "AbstractClientPlayerMixin",
     "EffectRendererMixin",
     "RenderMixin",
+    "EntityLivingBaseMixin",
     "EntityPlayerMixin",
     "InventoryPlayerMixin",
     "WorldMixin",

@@ -7,6 +7,7 @@ public final class BossBarState {
     public static String bossName = "";
     public static float healthScale = 1.0f;
     public static boolean active = false;
+    public static int iconsTexture = -1;
 
     private BossBarState() {
     }

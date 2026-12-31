@@ -155,6 +155,13 @@ public final class ToggleSprintSneakController {
         forwardWasDown = forwardDown;
     }
 
+    public static void resumeHeldKeys(boolean sprintDown, boolean sneakDown, boolean forwardDown) {
+        sprintKeyWasDown |= sprintDown;
+        sneakKeyWasDown |= sneakDown;
+        flyBoostKeyWasDown |= sprintDown;
+        forwardWasDown |= forwardDown;
+    }
+
     public static boolean shouldSprint(boolean movingForward, boolean sneakActive, boolean inGui, boolean vanillaSprintHeld) {
         if (!ComRuntime.isModuleEnabled("toggle_sneak_sprint")) {
             return vanillaSprintHeld;

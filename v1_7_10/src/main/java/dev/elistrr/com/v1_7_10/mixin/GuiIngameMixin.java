@@ -120,6 +120,9 @@ public abstract class GuiIngameMixin {
     private static Field fBossName;
     private static Field fBossHealth;
     private static Field fBossTimer;
+    private static Field fIcons;
+    private static Method mGetTexture;
+    private static Method mTextureId;
     private static float lastPartialTicks = 0.0f;
     private static Class<?> cGuiChat;
     private static Class<?> cGuiInventory;
@@ -271,6 +274,10 @@ public abstract class GuiIngameMixin {
         fBossName = bsClass.getField("c");
         fBossHealth = bsClass.getField("a");
         fBossTimer = bsClass.getField("b");
+        fIcons = Class.forName("bbw").getDeclaredField("d");
+        fIcons.setAccessible(true);
+        mGetTexture = Class.forName("bqf").getMethod("b", Class.forName("bqx"));
+        mTextureId = Class.forName("bqh").getMethod("b");
         dev.elistrr.com.module.runtime.SaturationState.bindIconsTexture = new Runnable() {
             @Override
             public void run() {
@@ -940,6 +947,8 @@ public abstract class GuiIngameMixin {
     private void comBossBar(CallbackInfo ci) {
         try {
             ensureReflect();
+            Object icons = mGetTexture.invoke(mGetTextureManager.invoke(fMc.get(this)), fIcons.get(null));
+            dev.elistrr.com.module.runtime.BossBarState.iconsTexture = icons == null ? -1 : ((Integer) mTextureId.invoke(icons)).intValue();
             String bn = (String) fBossName.get(null);
             int bt = fBossTimer.getInt(null);
             if (bn != null && bt > 0) {

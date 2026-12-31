@@ -11,6 +11,20 @@ public final class KeyHandling {
     private static final Mc.F CODE = Mc.f("avb.g", "bal.g");
     private static final Mc.F PRESSED = Mc.f("avb.h", "bal.h");
     private static final Mc.F PRESS_TIME = Mc.f("avb.i", "bal.i");
+    private static final Mc.F HASH = Mc.f("avb.b", "bal.b");
+    private static final Mc.M LOOKUP = Mc.m("nm.a", "pz.a", int.class);
+    private static final Mc.F FORWARD = Mc.f("avh.Y", "bbj.U");
+    private static final Mc.F SNEAK = Mc.f("avh.ad", "bbj.Z");
+    private static final Mc.F SPRINT = Mc.f("avh.ae", "bbj.af");
+    private static final Mc.F[] MOVEMENT = {
+        FORWARD,
+        Mc.f("avh.Z", "bbj.V"),
+        Mc.f("avh.aa", "bbj.W"),
+        Mc.f("avh.ab", "bbj.X"),
+        Mc.f("avh.ac", "bbj.Y"),
+        SNEAK,
+        SPRINT
+    };
 
     private KeyHandling() {
     }
@@ -47,20 +61,30 @@ public final class KeyHandling {
         return true;
     }
 
-    public static void resyncHeldKeys() {
-        List<?> all = (List<?>) ALL.get(null);
-        if (all == null || !isModern()) {
+    public static void resumeMovement(Object mc) {
+        Object settings = Mc.SETTINGS.get(mc);
+        if (settings == null || Mc.SCREEN.get(mc) != null || Mc.WORLD.get(mc) == null) {
             return;
         }
-        for (int i = 0; i < all.size(); i++) {
-            Object kb = all.get(i);
+        for (Mc.F movement : MOVEMENT) {
+            Object kb = movement.get(settings);
             int code = CODE.getInt(kb);
-            if (code > 0 && code < Keyboard.KEYBOARD_SIZE) {
-                PRESSED.set(kb, Boolean.valueOf(Keyboard.isKeyDown(code)));
-            } else if (code < 0 && Mouse.isCreated()) {
-                PRESSED.set(kb, Boolean.valueOf(Mouse.isButtonDown(code + 100)));
+            if (code != 0 && (isModern() || LOOKUP.call(HASH.get(null), Integer.valueOf(code)) == kb)) {
+                PRESSED.set(kb, Boolean.valueOf(isHeld(code)));
             }
         }
+        ToggleSprintSneakController.resumeHeldKeys(
+            PRESSED.getBool(SPRINT.get(settings)),
+            PRESSED.getBool(SNEAK.get(settings)),
+            PRESSED.getBool(FORWARD.get(settings))
+        );
+    }
+
+    private static boolean isHeld(int code) {
+        if (code < 0) {
+            return Mouse.isCreated() && Mouse.isButtonDown(code + 100);
+        }
+        return code < Keyboard.KEYBOARD_SIZE && Keyboard.isCreated() && Keyboard.isKeyDown(code);
     }
 
     public static boolean isBindDown(String name) {

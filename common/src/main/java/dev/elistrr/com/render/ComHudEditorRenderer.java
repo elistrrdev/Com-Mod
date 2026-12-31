@@ -6,6 +6,7 @@ import dev.elistrr.com.animation.RingAnimator;
 import dev.elistrr.com.hud.HudElement;
 import dev.elistrr.com.hud.HudLayoutManager;
 
+import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.GL11;
 
 import java.util.List;
@@ -20,6 +21,7 @@ public final class ComHudEditorRenderer {
     private static HudElement draggingElement = null;
     private static boolean resizing = false;
     private static boolean dragStarted = false;
+    private static boolean movedFreely = false;
     private static float pressX = 0.0f;
     private static float pressY = 0.0f;
     private static float dragOffsetX = 0.0f;
@@ -43,6 +45,9 @@ public final class ComHudEditorRenderer {
     }
 
     public static void render(int scaledW, int scaledH, int displayW, int displayH, int mouseX, int mouseY) {
+        if (dragStarted && !resizing && movedFreely != Keyboard.isKeyDown(Keyboard.KEY_LSHIFT)) {
+            mouseDragged(scaledW, scaledH, mouseX, mouseY, 0);
+        }
         ComGL.beginOverlayF(scaledW, scaledH, displayW, displayH);
         try {
             ComGL.drawBorder(0.0f, 0.0f, scaledW, scaledH, 0.0f, 0xB83CE0D8);
@@ -256,7 +261,12 @@ public final class ComHudEditorRenderer {
             } else if ("action_bar".equals(id)) {
                 ComRuntime.getModuleConfigs().actionBar.lockToVanillaPosition = false;
             }
-            ComRuntime.getHud().moveWithSnap(draggingElement, mouseX - dragOffsetX, mouseY - dragOffsetY, scaledW, scaledH);
+            movedFreely = Keyboard.isKeyDown(Keyboard.KEY_LSHIFT);
+            if (movedFreely) {
+                ComRuntime.getHud().moveFreely(draggingElement, mouseX - dragOffsetX, mouseY - dragOffsetY, scaledW, scaledH);
+            } else {
+                ComRuntime.getHud().moveWithSnap(draggingElement, mouseX - dragOffsetX, mouseY - dragOffsetY, scaledW, scaledH);
+            }
         }
     }
 

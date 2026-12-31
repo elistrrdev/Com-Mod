@@ -515,6 +515,11 @@ public abstract class MinecraftMixin {
         }
     }
 
+    @Inject(method = "l()V", at = @At("TAIL"), remap = false)
+    private void comResumeMovement(CallbackInfo ci) {
+        dev.elistrr.com.module.runtime.KeyHandling.resumeMovement(this);
+    }
+
     @Inject(method = "o()V", at = @At("HEAD"), cancellable = true, remap = false)
     private void comToggleFullscreen(CallbackInfo ci) {
         if (!ComRuntime.getProfiles().getActiveProfile().settings.borderlessFullscreen) {

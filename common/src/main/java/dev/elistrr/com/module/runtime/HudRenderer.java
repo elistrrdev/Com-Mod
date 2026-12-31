@@ -1763,6 +1763,9 @@ public final class HudRenderer {
         }
         if (cfg.renderHealth) {
             float by = y + textH;
+            if (!cfg.useCustomBossBar && drawVanillaBossBar(x, by, s, pct)) {
+                return;
+            }
             int fillCol = cfg.useCustomBossBar ? parseArgb(cfg.bossBarColor, 0xFFF249F2) : 0xFFE846E8;
             int bgCol = 0xFF281828;
             int rimCol = 0xFF000000;
@@ -1773,6 +1776,23 @@ public final class HudRenderer {
                 ComGL.drawRect(x, by, fw, barH, fillCol);
                 ComGL.drawRect(x, by, fw, Math.max(1.0f, barH * 0.35f), 0x44FFFFFF);
             }
+        }
+    }
+
+    private static boolean drawVanillaBossBar(float x, float y, float s, float pct) {
+        int tex = BossBarState.iconsTexture > 0 ? BossBarState.iconsTexture : ClientAssets.texture("assets/minecraft/textures/gui/icons.png");
+        if (tex <= 0) {
+            return false;
+        }
+        drawBossBarPart(tex, x, y, s, 182, 74);
+        drawBossBarPart(tex, x, y, s, 182, 74);
+        drawBossBarPart(tex, x, y, s, Math.min(182, (int) (pct * 183.0f)), 79);
+        return true;
+    }
+
+    private static void drawBossBarPart(int tex, float x, float y, float s, int w, int v) {
+        if (w > 0) {
+            ClientAssets.drawTexture(tex, x, y, w * s, 5.0f * s, 0.0f, v / 256.0f, w / 256.0f, (v + 5) / 256.0f, 1.0f);
         }
     }
 

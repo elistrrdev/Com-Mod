@@ -6,7 +6,6 @@ import dev.elistrr.com.render.ComPauseMenuRenderer;
 
 public final class ComTick {
     private static final Mc.M LOAD_RENDERERS = Mc.m("bfr.a", "bma.a");
-    private static boolean guiWasOpen = false;
     private static boolean cycleWasDown = false;
     private static boolean nametagsWasDown = false;
 
@@ -23,10 +22,6 @@ public final class ComTick {
         if (playing) {
             ComPauseMenuRenderer.playing();
         }
-        if (guiWasOpen && playing) {
-            KeyHandling.resyncHeldKeys();
-        }
-        guiWasOpen = guiOpen;
 
         boolean cycle = playing && KeyHandling.isBindDown(ComRuntime.getProfiles().getActiveProfile().settings.cycleModProfilesKey);
         if (cycle && !cycleWasDown) {

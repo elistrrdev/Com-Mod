@@ -104,6 +104,11 @@ public class HudLayoutManager {
         return snapLineY;
     }
 
+    public void moveFreely(HudElement target, float x, float y, int scaledW, int scaledH) {
+        clearSnapLines();
+        target.setPosition(x, y, scaledW, scaledH);
+    }
+
     public void moveWithSnap(HudElement target, float rawX, float rawY, int scaledW, int scaledH) {
         clearSnapLines();
         float w = target.getRenderW();
