@@ -1,14 +1,14 @@
 cape 3_of_diamonds png 1 3 of Diamonds
 cape 8bit_ice_mountains png 0 8-bit Ice Mountains
 cape 8bit_night_city png 0 8-bit Night City
-cape 8bit_snowy_volcano jpg 0 8-bit Snowy Volcano
-cape 8bit_sunset jpg 0 8-bit Sunset
+cape 8bit_snowy_volcano png 0 8-bit Snowy Volcano
+cape 8bit_sunset png 0 8-bit Sunset
 cape artifact png 1 Artifact
 cape beach png 1 Beach
 cape bee jpg 0 Bee
 cape blue_turtle png 0 Blue Turtle
 cape cactus png 1 Cactus
-cape candy_stick jpg 0 Candy Stick
+cape candy_stick png 0 Candy Stick
 cape castlebreaker png 1 Castlebreaker
 cape cat_emoticon png 0 Cat Emoticon
 cape chatty png 1 Chatty
@@ -18,21 +18,21 @@ cape cold_night png 0 Cold Night
 cape com_8bit_city jpg 0 Com 8-bit City
 cape com_8bit_mountains png 0 Com 8-bit Mountains
 cape com_abstract jpg 0 Com Abstract
-cape com_black_purple_city jpg 0 Com Black Purple City
-cape com_blue jpg 0 Com Blue
+cape com_black_purple_city png 0 Com Black Purple City
+cape com_blue png 0 Com Blue
 cape com_blue_galaxy png 0 Com Blue Galaxy
 cape com_cherry_tree jpg 0 Com Cherry Tree
 cape com_chroma png 1 Com Chroma
 cape com_chroma_outline png 1 Com Chroma Outline
 cape com_cyan_galaxy png 0 Com Cyan Galaxy
 cape com_droplets jpg 0 Com Droplets
-cape com_enderman jpg 0 Com Enderman
-cape com_fan_club jpg 0 Com Fan Club
+cape com_enderman png 0 Com Enderman
+cape com_fan_club png 0 Com Fan Club
 cape com_forest png 1 Com Forest
 cape com_gold jpg 0 Com Gold
 cape com_golden_apple png 1 Com Golden Apple
-cape com_golden_yellow jpg 0 Com Golden Yellow
-cape com_green jpg 0 Com Green
+cape com_golden_yellow png 0 Com Golden Yellow
+cape com_green png 0 Com Green
 cape com_grey_galaxy png 0 Com Grey Galaxy
 cape com_lands png 0 Com Lands
 cape com_landscape jpg 0 Com Landscape
@@ -43,17 +43,17 @@ cape com_night jpg 0 Com Night
 cape com_night_cityscape jpg 0 Com Night Cityscape
 cape com_nitro jpg 0 Com Nitro
 cape com_no_connection jpg 0 Com No Connection
-cape com_orange jpg 0 Com Orange
-cape com_orange_purple_city jpg 0 Com Orange Purple City
-cape com_pink jpg 0 Com Pink
+cape com_orange png 0 Com Orange
+cape com_orange_purple_city png 0 Com Orange Purple City
+cape com_pink png 0 Com Pink
 cape com_pixels png 0 Com Pixels
-cape com_purple jpg 0 Com Purple
+cape com_purple png 0 Com Purple
 cape com_purple_galaxy png 0 Com Purple Galaxy
 cape com_rainbow jpg 0 Com Rainbow
-cape com_red jpg 0 Com Red
-cape com_red_purple_city jpg 0 Com Red Purple City
+cape com_red png 0 Com Red
+cape com_red_purple_city png 0 Com Red Purple City
 cape com_red_sky jpg 0 Com Red Sky
-cape com_redline jpg 0 Com Redline
+cape com_redline png 0 Com Redline
 cape com_reflections png 0 Com Reflections
 cape com_sea jpg 0 Com Sea
 cape com_sea_sunset jpg 0 Com Sea Sunset
@@ -65,18 +65,18 @@ cape com_solid_white png 0 Com Solid White
 cape com_spruce jpg 0 Com Spruce
 cape com_summer jpg 0 Com Summer
 cape com_supernova jpg 0 Com Supernova
-cape com_teal jpg 0 Com Teal
-cape com_tokyo jpg 0 Com Tokyo
+cape com_teal png 0 Com Teal
+cape com_tokyo png 0 Com Tokyo
 cape com_ultra_red png 0 Com Ultra Red
 cape com_vampire png 0 Com Vampire
 cape com_waves jpg 0 Com Waves
-cape com_white_purple_city jpg 0 Com White Purple City
+cape com_white_purple_city png 0 Com White Purple City
 cape com_winter png 0 Com Winter
-cape com_yellow jpg 0 Com Yellow
+cape com_yellow png 0 Com Yellow
 cape com_yellow_galaxy png 0 Com Yellow Galaxy
 cape cow_abduction png 0 Cow Abduction
 cape creeper png 1 Creeper
-cape crown jpg 0 Crown
+cape crown png 0 Crown
 cape dark_com_frame jpg 0 Dark Com Frame
 cape dark_hardcore_gray png 0 Dark Hardcore Gray
 cape dark_hardcore_red png 0 Dark Hardcore Red
@@ -97,7 +97,7 @@ cape frozen_hardcore_hearts png 0 Frozen Hardcore Hearts
 cape furnace png 1 Furnace
 cape futuristic_com png 0 Futuristic Com
 cape ghast png 0 Ghast
-cape glossy_dark_hardcore_red jpg 0 Glossy Dark Hardcore Red
+cape glossy_dark_hardcore_red png 0 Glossy Dark Hardcore Red
 cape gold_ingot jpg 0 Gold Ingot
 cape golden_apple jpg 0 Golden Apple
 cape golden_apple_black png 0 Golden Apple Black
@@ -110,7 +110,7 @@ cape holidays_tree png 0 Holidays Tree
 cape i_use_arch_btw png 0 I Use Arch btw
 cape instant_damage png 1 Instant Damage
 cape iron_ingot jpg 0 Iron Ingot
-cape lapis jpg 0 Lapis
+cape lapis png 0 Lapis
 cape layers png 1 Layers
 cape light_bulb png 1 Light Bulb
 cape light_hardcore_red png 0 Light Hardcore Red
@@ -118,12 +118,12 @@ cape lightning_rod jpg 0 Lightning Rod
 cape lightning_rod_artifact jpg 0 Lightning Rod Artifact
 cape lucky_block jpg 0 Lucky Block
 cape magma_cream png 0 Magma Cream
-cape matrix jpg 0 Matrix
+cape matrix png 0 Matrix
 cape midnight png 0 Midnight
-cape moon jpg 0 Moon
+cape moon png 0 Moon
 cape mushroom png 0 Mushroom
 cape netherite png 0 Netherite
-cape noir_rose jpg 0 Noir Rose
+cape noir_rose png 0 Noir Rose
 cape og_com_black png 1 OG Com Black
 cape og_com_blue png 1 OG Com Blue
 cape og_com_blue_outline png 1 OG Com Blue Outline
@@ -140,12 +140,12 @@ cape pitch_black_com png 0 Pitch Black Com
 cape poison png 1 Poison
 cape polar_bear jpg 0 Polar Bear
 cape potion jpg 0 Potion
-cape prismatic_com jpg 0 Prismatic Com
+cape prismatic_com png 0 Prismatic Com
 cape pumpkin png 1 Pumpkin
-cape redstone jpg 0 Redstone
-cape rose jpg 0 Rose
-cape ruby jpg 0 Ruby
-cape sea_midnight jpg 0 Sea Midnight
+cape redstone png 0 Redstone
+cape rose png 0 Rose
+cape ruby png 0 Ruby
+cape sea_midnight png 0 Sea Midnight
 cape sea_shell png 1 Sea Shell
 cape sea_sunset png 0 Sea Sunset
 cape shield png 0 Shield
@@ -154,14 +154,14 @@ cape shock_emoticon png 0 Shock Emoticon
 cape shulker png 0 Shulker
 cape smily_emoticon png 0 Smiley Emoticon
 cape snowball jpg 0 Snowball
-cape snowy_mountains jpg 0 Snowy Mountains
+cape snowy_mountains png 0 Snowy Mountains
 cape soup jpg 0 Soup
 cape space_invaders png 0 Space Invaders
 cape starry_night png 1 Starry Night
 cape sunset jpg 0 Sunset
 cape sword jpg 0 Sword
 cape tokyo_night_run jpg 0 Tokyo Night Run
-cape totem jpg 0 Totem
+cape totem png 0 Totem
 cape turtle png 0 Turtle
 cape unicycle_frog png 1 Unicycle Frog
 cape volcano png 0 Volcano
@@ -174,9 +174,9 @@ wings black jpg+ 0 Black
 wings black_outline png 0 Black Outline
 wings blood jpg+ 0 Blood
 wings blue jpg+ 0 Blue
-wings blue_and_white jpg+ 0 Blue and White
+wings blue_and_white png 0 Blue and White
 wings blue_galaxy jpg+ 0 Blue Galaxy
-wings blue_hearts jpg+ 0 Blue Hearts
+wings blue_hearts png 0 Blue Hearts
 wings blue_stripes jpg+ 0 Blue Stripes
 wings bone jpg+ 0 Bone
 wings bone_blue jpg+ 0 Bone Blue
@@ -222,10 +222,10 @@ wings dark_purple jpg+ 0 Dark Purple
 wings dark_red jpg+ 0 Dark Red
 wings dark_red_galaxy jpg+ 0 Dark Red Galaxy
 wings dim_blue jpg+ 0 Dim Blue
-wings dim_blue_stripes jpg+ 0 Dim Blue Stripes
-wings dim_cyan_stripes jpg+ 0 Dim Cyan Stripes
+wings dim_blue_stripes png 0 Dim Blue Stripes
+wings dim_cyan_stripes png 0 Dim Cyan Stripes
 wings dim_green_stripes png 0 Dim Green Stripes
-wings dim_red_stripes jpg+ 0 Dim Red Stripes
+wings dim_red_stripes png 0 Dim Red Stripes
 wings dragon_black png 1 Dragon Black
 wings dragon_blue png 1 Dragon Blue
 wings dragon_dark_blue png 1 Dragon Dark Blue
@@ -239,19 +239,19 @@ wings fiery_red jpg+ 0 Fiery Red
 wings galaxy jpg+ 0 Galaxy
 wings ghost jpg+ 0 Ghost
 wings glowing_blue jpg+ 0 Glowing Blue
-wings glowing_green jpg+ 0 Glowing Green
+wings glowing_green png 0 Glowing Green
 wings glowing_green_outline jpg+ 0 Glowing Green Outline
 wings glowing_red jpg+ 0 Glowing Red
 wings glowing_red_outline jpg+ 0 Glowing Red Outline
-wings glowing_red_stripes jpg+ 0 Glowing Red Stripes
+wings glowing_red_stripes png 0 Glowing Red Stripes
 wings gold jpg+ 0 Gold
 wings green jpg+ 0 Green
 wings green_and_white png 0 Green and White
 wings green_galaxy jpg+ 0 Green Galaxy
-wings green_hearts jpg+ 0 Green Hearts
-wings green_stripes jpg+ 0 Green Stripes
+wings green_hearts png 0 Green Hearts
+wings green_stripes png 0 Green Stripes
 wings grey_stripes jpg+ 0 Grey Stripes
-wings ice jpg+ 0 Ice
+wings ice png 0 Ice
 wings ice_spikes jpg+ 0 Ice Spikes
 wings indigo jpg+ 0 Indigo
 wings large_pixelated_blue_hearts jpg+ 0 Large Pixelated Blue Hearts
@@ -263,7 +263,7 @@ wings light_cyan_stripes jpg+ 0 Light Cyan Stripes
 wings light_green_galaxy jpg+ 0 Light Green Galaxy
 wings light_green_outline png 0 Light Green Outline
 wings light_green_stripes jpg+ 0 Light Green Stripes
-wings light_magenta_stripes jpg+ 0 Light Magenta Stripes
+wings light_magenta_stripes png 0 Light Magenta Stripes
 wings light_pink jpg+ 0 Light Pink
 wings light_purple_stripes jpg+ 0 Light Purple Stripes
 wings light_red_outline png 0 Light Red Outline
@@ -286,14 +286,14 @@ wings pixelated_red_hearts jpg+ 0 Pixelated Red Hearts
 wings prismatic jpg+ 0 Prismatic
 wings purple jpg+ 0 Purple
 wings purple_galaxy jpg+ 0 Purple Galaxy
-wings purple_stripes jpg+ 0 Purple Stripes
+wings purple_stripes png 0 Purple Stripes
 wings rainbow_outline png 0 Rainbow Outline
 wings red jpg+ 0 Red
 wings red_and_white png 0 Red and White
 wings red_galaxy jpg+ 0 Red Galaxy
-wings red_hearts jpg+ 0 Red Hearts
+wings red_hearts png 0 Red Hearts
 wings red_outline png 0 Red Outline
-wings red_stripes jpg+ 0 Red Stripes
+wings red_stripes png 0 Red Stripes
 wings silver png 0 Silver
 wings smoky_blue jpg+ 0 Smoky Blue
 wings snowflake_ice jpg+ 0 Snowflake Ice
@@ -303,7 +303,7 @@ wings the_end jpg+ 0 The End
 wings turquoise jpg+ 0 Turquoise
 wings vampire jpg+ 0 Vampire
 wings void jpg+ 0 Void
-wings white jpg+ 0 White
+wings white png 0 White
 wings white_outline png 0 White Outline
 wings yellow jpg+ 0 Yellow
 wings yellow_galaxy jpg+ 0 Yellow Galaxy

@@ -6,12 +6,15 @@ import org.lwjgl.opengl.GL13;
 
 public final class CosmeticRenderer {
     private static final float PIXEL = 0.0625f;
+    private static final float SNEAK_LIFT = 25.0f;
     private static final float HELMET_GROW = 1.27f;
     private static final float CHESTPLATE = 1.1f;
     private static final Mc.F RENDERER = Mc.V18 ? Mc.f("bkt.a", "") : null;
     private static final Mc.F MODEL = Mc.f("bjl.f", "boh.i");
     private static final Mc.F HEAD = Mc.f("bbj.e", "bhm.c");
     private static final Mc.F BODY = Mc.f("bbj.g", "bhm.e");
+    private static final Mc.F BEND = Mc.f("bct.f", "bix.f");
+    private static final Mc.F CAPE_RENDERER = Mc.V18 ? Mc.f("bkp.a", "") : null;
     private static final Mc.M ATTACH = Mc.m("bct.c", "bix.c", float.class);
     private static final Mc.M INVISIBLE = Mc.m("pk.ax", "sa.ap");
     private static final Mc.M SNEAKING = Mc.m("pk.av", "sa.an");
@@ -60,6 +63,26 @@ public final class CosmeticRenderer {
         return Cosmetics.worn(Cosmetics.CAPES) != null && isSelf(player);
     }
 
+    public static void holdVanillaCape(Object layer, Object player) {
+        if (SNEAKING.callBool(player)) {
+            GL11.glTranslatef(0.0f, 0.0f, -0.125f);
+            bend(MODEL.get(CAPE_RENDERER.get(layer)));
+            GL11.glTranslatef(0.0f, 0.0f, 0.125f);
+            GL11.glRotatef(-SNEAK_LIFT, 1.0f, 0.0f, 0.0f);
+        }
+    }
+
+    public static void dropVanillaPivot(Object player) {
+        if (SNEAKING.callBool(player)) {
+            GL11.glTranslatef(0.0f, -0.125f, 0.0f);
+        }
+    }
+
+    private static void bend(Object model) {
+        GL11.glTranslatef(0.0f, 0.2f, 0.0f);
+        GL11.glRotatef((float) Math.toDegrees(BEND.getDouble(BODY.get(model))), 1.0f, 0.0f, 0.0f);
+    }
+
     public static void render(Object source, Object player, float partial) {
         if (isSelf(player) && isWearing()) {
             draw(player, MODEL.get(Mc.V18 ? RENDERER.get(source) : source), partial);
@@ -90,14 +113,11 @@ public final class CosmeticRenderer {
             if (cape != null && CosmeticTextures.bind(cape)) {
                 GL11.glPushMatrix();
                 if (sneaking && Mc.V18) {
-                    GL11.glTranslatef(0.0f, 0.125f, 0.0f);
+                    bend(model);
                 }
                 GL11.glScalef(PIXEL, PIXEL, PIXEL);
                 GL11.glTranslatef(0.0f, 0.0f, 2.0f + back);
-                swing(player, partial, sneaking);
-                if (sneaking && Mc.V18) {
-                    GL11.glTranslatef(0.0f, 2.0f, 0.0f);
-                }
+                swing(player, partial, sneaking && !Mc.V18);
                 CosmeticModels.drawCape();
                 GL11.glPopMatrix();
             }
@@ -124,7 +144,7 @@ public final class CosmeticRenderer {
                 GL11.glPushMatrix();
                 ATTACH.call(BODY.get(model), PIXEL);
                 GL11.glScalef(PIXEL, PIXEL, PIXEL);
-                CosmeticModels.drawWings(FLAP.fold(), FLAP.tip(), back);
+                CosmeticModels.drawWings(Cosmetics.value(wings), FLAP.fold(), FLAP.tip(), back);
                 GL11.glPopMatrix();
             }
             if (sneaking && Mc.V18) {
@@ -148,7 +168,7 @@ public final class CosmeticRenderer {
 
     static void drawHat(Cosmetics.Item hat) {
         GL11.glPushMatrix();
-        GL11.glTranslatef(0.0f, -Cosmetics.height(hat), 0.0f);
+        GL11.glTranslatef(0.0f, -Cosmetics.value(hat), 0.0f);
         GL11.glEnable(GL11.GL_CULL_FACE);
         CosmeticModels.drawHat(hat);
         GL11.glDisable(GL11.GL_CULL_FACE);
@@ -167,7 +187,7 @@ public final class CosmeticRenderer {
         double side = (dx * cos - dz * sin) * 100.0;
         lift += Math.sin(mix(WALK_FROM, WALK_TO, player, partial) * 6.0) * 32.0 * mix(BOB_FROM, BOB_TO, player, partial);
         if (sneaking) {
-            lift += 25.0;
+            lift += SNEAK_LIFT;
         }
         GL11.glRotatef((float) (6.0 + forward * 0.5 + lift), 1.0f, 0.0f, 0.0f);
         GL11.glRotatef((float) (side * 0.5), 0.0f, 0.0f, 1.0f);

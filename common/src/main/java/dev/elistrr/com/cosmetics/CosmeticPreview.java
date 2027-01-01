@@ -24,7 +24,11 @@ public final class CosmeticPreview {
     private CosmeticPreview() {
     }
 
-    public static void draw(float x, float y, float pixel, float yaw, float pitch, float alpha, Cosmetics.Item hat) {
+    public static float fitting(float width, Cosmetics.Item wings) {
+        return width / (250.0f * CosmeticModels.WING_SCALE * Math.max(1.0f, Cosmetics.value(wings)));
+    }
+
+    public static void draw(float x, float y, float pixel, float yaw, float pitch, float alpha, Cosmetics.Item hat, Cosmetics.Item wings) {
         AccountSkin account = NickHiderState.isEnabled() && NickHiderState.shouldHideSkin(true) ? null : AccountSkin.of(PLAYER_ID.callString(SESSION.call(Mc.instance())));
         BufferedImage skin = account == null ? defaultSkin() : account.image;
         boolean slim = account != null && account.slim;
@@ -61,10 +65,9 @@ public final class CosmeticPreview {
             if (hat != null && CosmeticTextures.bind(hat)) {
                 CosmeticRenderer.drawHat(hat);
             }
-            Cosmetics.Item wings = Cosmetics.worn(Cosmetics.WINGS);
             if (wings != null && CosmeticTextures.bind(wings)) {
                 FLAP.move(0.0);
-                CosmeticModels.drawWings(FLAP.fold() + PREVIEW_FOLD, FLAP.tip(), 0.0f);
+                CosmeticModels.drawWings(Cosmetics.value(wings), FLAP.fold() + PREVIEW_FOLD, FLAP.tip(), 0.0f);
             }
         } finally {
             GL11.glPopMatrix();

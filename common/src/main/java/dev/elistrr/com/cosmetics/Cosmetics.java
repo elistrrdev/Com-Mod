@@ -19,10 +19,13 @@ public final class Cosmetics {
     public static final int CAPES = 0;
     public static final int WINGS = 1;
     public static final int HATS = 2;
-    public static final float MAX_HEIGHT = 6.0f;
 
     private static final String[] KEYS = {"cape", "wings", "hat"};
-    private static final String HEIGHTS = "hatHeights";
+    private static final String[] ADJUSTED = {"", "wingSizes", "hatHeights"};
+    private static final float[] NORMAL = {0.0f, 1.0f, 0.0f};
+    private static final float[] LEAST = {0.0f, 0.5f, -6.0f};
+    private static final float[] MOST = {0.0f, 2.0f, 6.0f};
+    private static final float[] STEPS = {1.0f, 20.0f, 4.0f};
     private static final String[] FOLDERS = {"capes", "wings", "hats"};
     private static final List<List<Item>> ITEMS = new ArrayList<List<Item>>();
     private static final Item[] WORN = new Item[KEYS.length];
@@ -32,13 +35,14 @@ public final class Cosmetics {
         public final int kind;
         public final String id;
         public final String name;
-        private float height = 0.0f;
+        private float value;
         final String type;
         final boolean pixelArt;
         private final String search;
 
         Item(int kind, String id, String type, boolean pixelArt, String name) {
             this.kind = kind;
+            this.value = NORMAL[kind];
             this.id = id;
             this.type = type;
             this.pixelArt = pixelArt;
@@ -61,12 +65,16 @@ public final class Cosmetics {
     public static List<Item> find(int kind, String text) {
         load();
         String q = text.trim().toLowerCase(Locale.ROOT);
-        if (q.isEmpty()) {
+        Item first = WORN[kind];
+        if (q.isEmpty() && first == null) {
             return ITEMS.get(kind);
         }
         List<Item> out = new ArrayList<Item>();
+        if (first != null && first.search.contains(q)) {
+            out.add(first);
+        }
         for (Item item : ITEMS.get(kind)) {
-            if (item.search.contains(q)) {
+            if (item != first && item.search.contains(q)) {
                 out.add(item);
             }
         }
@@ -78,12 +86,33 @@ public final class Cosmetics {
         return WORN[kind];
     }
 
-    public static float height(Item item) {
-        return item.height;
+    public static boolean isAdjustable(int kind) {
+        return LEAST[kind] < MOST[kind];
     }
 
-    public static void setHeight(Item item, float height) {
-        item.height = Math.max(-MAX_HEIGHT, Math.min(MAX_HEIGHT, height));
+    public static float value(Item item) {
+        return item.value;
+    }
+
+    public static float share(Item item) {
+        return (item.value - LEAST[item.kind]) / (MOST[item.kind] - LEAST[item.kind]);
+    }
+
+    public static void setShare(Item item, float share) {
+        float value = LEAST[item.kind] + share * (MOST[item.kind] - LEAST[item.kind]);
+        setValue(item, Math.round(value * STEPS[item.kind]) / STEPS[item.kind]);
+    }
+
+    public static boolean isChanged(Item item) {
+        return item.value != NORMAL[item.kind];
+    }
+
+    public static void reset(Item item) {
+        item.value = NORMAL[item.kind];
+    }
+
+    private static void setValue(Item item, float value) {
+        item.value = Math.max(LEAST[item.kind], Math.min(MOST[item.kind], value));
     }
 
     public static boolean isWorn(Item item) {
@@ -136,11 +165,13 @@ public final class Cosmetics {
                 }
             }
         }
-        JsonElement heights = saved == null ? null : saved.get(HEIGHTS);
-        for (Item item : ITEMS.get(HATS)) {
-            JsonElement height = heights != null && heights.isJsonObject() ? heights.getAsJsonObject().get(item.id) : null;
-            if (height != null && height.isJsonPrimitive() && height.getAsJsonPrimitive().isNumber()) {
-                setHeight(item, height.getAsFloat());
+        for (int kind = 0; saved != null && kind < KEYS.length; kind++) {
+            JsonElement values = saved.get(ADJUSTED[kind]);
+            for (Item item : ITEMS.get(kind)) {
+                JsonElement value = values != null && values.isJsonObject() ? values.getAsJsonObject().get(item.id) : null;
+                if (value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber()) {
+                    setValue(item, value.getAsFloat());
+                }
             }
         }
     }
@@ -159,13 +190,18 @@ public final class Cosmetics {
         for (int kind = 0; kind < KEYS.length; kind++) {
             out.addProperty(KEYS[kind], WORN[kind] == null ? "" : WORN[kind].id);
         }
-        JsonObject heights = new JsonObject();
-        for (Item item : ITEMS.get(HATS)) {
-            if (item.height != 0.0f) {
-                heights.addProperty(item.id, Float.valueOf(item.height));
+        for (int kind = 0; kind < KEYS.length; kind++) {
+            if (!isAdjustable(kind)) {
+                continue;
             }
+            JsonObject values = new JsonObject();
+            for (Item item : ITEMS.get(kind)) {
+                if (isChanged(item)) {
+                    values.addProperty(item.id, Float.valueOf(item.value));
+                }
+            }
+            out.add(ADJUSTED[kind], values);
         }
-        out.add(HEIGHTS, heights);
         SafeStore.save(file(), out.toString());
     }
 

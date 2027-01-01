@@ -195,7 +195,7 @@ public final class ComModGuiRenderer {
         boolean covered = ComCosmeticsRenderer.isAdjusting();
         ComCosmeticsRenderer.renderPreview(p.x, p.y + HEADER_H, previewW, p.h - HEADER_H, vs.vw, vs.vh, displayW, displayH, mx, my);
         ComCosmeticsRenderer.render(p.x + previewW + 6.0f, p.contentY, p.w - previewW - 12.0f, p.contentH, vs.vw, vs.vh, displayW, displayH, covered ? -1 : mx, covered ? -1 : my);
-        ComCosmeticsRenderer.renderHeight(p.x, p.y + HEADER_H, p.w, p.h - HEADER_H, mx, my);
+        ComCosmeticsRenderer.renderAdjust(p.x, p.y + HEADER_H, p.w, p.h - HEADER_H, mx, my);
     }
 
     private static boolean clickCosmetics(Panel p, int mx, int my, int button) {
@@ -210,11 +210,11 @@ public final class ComModGuiRenderer {
             }
         }
         float previewW = ComCosmeticsRenderer.PREVIEW_W;
-        if (ComCosmeticsRenderer.clickHeight(p.x, p.y + HEADER_H, p.w, p.h - HEADER_H, mx, my)) {
+        if (ComCosmeticsRenderer.clickAdjust(p.x, p.y + HEADER_H, p.w, p.h - HEADER_H, mx, my)) {
             return true;
         }
         if (hit(mx, my, p.x, p.y + HEADER_H, previewW, p.h - HEADER_H)) {
-            ComCosmeticsRenderer.clickPreview(mx, my);
+            ComCosmeticsRenderer.clickPreview();
             return true;
         }
         return ComCosmeticsRenderer.mouseClicked(p.x + previewW + 6.0f, p.contentY, p.w - previewW - 12.0f, p.contentH, mx, my);

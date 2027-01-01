@@ -11,7 +11,7 @@ import java.util.Map;
 
 final class CosmeticModels {
     private static final float WING_LENGTH = 56.0f;
-    private static final float WING_SCALE = 0.12f;
+    static final float WING_SCALE = 0.15f;
     static final float WING_TEX_H = 112.0f;
     static final float WING_GAP = 8.0f;
     private static final float WING_SHEET_W = 240.0f;
@@ -33,7 +33,7 @@ final class CosmeticModels {
         GL11.glCallList(cape);
     }
 
-    static void drawWings(float fold, float tip, float back) {
+    static void drawWings(float size, float fold, float tip, float back) {
         if (outerWing == 0) {
             innerWing = begin();
             box(-WING_LENGTH, -4.0f, -4.0f, WING_LENGTH, 8.0f, 8.0f, 112.0f, 0.0f, WING_SHEET_W, WING_SHEET_H, 0.0f);
@@ -46,19 +46,19 @@ final class CosmeticModels {
         }
         GL11.glDepthMask(true);
         GL11.glAlphaFunc(GL11.GL_GEQUAL, 0.9f);
-        wingPair(fold, tip, back);
+        wingPair(size * WING_SCALE, fold, tip, back);
         GL11.glDepthMask(false);
         GL11.glAlphaFunc(GL11.GL_LESS, 0.9f);
-        wingPair(fold, tip, back);
+        wingPair(size * WING_SCALE, fold, tip, back);
         GL11.glDepthMask(true);
     }
 
-    private static void wingPair(float fold, float tip, float back) {
+    private static void wingPair(float scale, float fold, float tip, float back) {
         for (int side = -1; side <= 1; side += 2) {
             GL11.glPushMatrix();
             GL11.glScalef(side, 1.0f, 1.0f);
-            GL11.glTranslatef(-1.0f, 2.5f, 2.4f + back);
-            GL11.glScalef(WING_SCALE, WING_SCALE, WING_SCALE);
+            GL11.glTranslatef(-1.0f, 2.5f, 1.9f + scale * 4.0f + back);
+            GL11.glScalef(scale, scale, scale);
             GL11.glRotatef(16.0f, 0.0f, 0.0f, 1.0f);
             GL11.glRotatef(24.0f + fold, 0.0f, 1.0f, 0.0f);
             GL11.glRotatef(-78.0f, 1.0f, 0.0f, 0.0f);

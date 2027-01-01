@@ -2,8 +2,11 @@ package dev.elistrr.com.cosmetics;
 
 import dev.elistrr.com.ComDebug;
 import org.lwjgl.BufferUtils;
+import org.lwjgl.opengl.EXTTextureFilterAnisotropic;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL14;
+import org.lwjgl.opengl.GLContext;
 
 import javax.imageio.ImageIO;
 import javax.imageio.stream.ImageInputStream;
@@ -21,10 +24,15 @@ public final class CosmeticTextures {
     private static final int LEVELS = 5;
     private static final int CAPE_UNITS_W = 22;
     private static final int FAINT = 26;
+    private static final int THUMB_UNIT = 16;
+    private static final int CAPE_WIDTH = 10;
+    private static final float SHARPER = -0.5f;
     private static final Map<Cosmetics.Item, Texture> WORN = new HashMap<Cosmetics.Item, Texture>();
     private static final Map<Cosmetics.Item, Texture> THUMBS = new HashMap<Cosmetics.Item, Texture>();
     private static final LinkedBlockingDeque<Texture> QUEUE = new LinkedBlockingDeque<Texture>();
     private static boolean started = false;
+    private static volatile boolean largeThumbs = false;
+    private static float anisotropy = -1.0f;
 
     public static final class Texture {
         public int width;
@@ -50,6 +58,14 @@ public final class CosmeticTextures {
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture.id);
         }
         return texture != null;
+    }
+
+    public static void fitThumbs(float pixels) {
+        boolean large = pixels > THUMB_UNIT * CAPE_WIDTH;
+        if (large != largeThumbs) {
+            releaseThumbs();
+            largeThumbs = large;
+        }
     }
 
     public static Texture bindThumb(Cosmetics.Item item) {
@@ -149,7 +165,7 @@ public final class CosmeticTextures {
             int unit = w / CAPE_UNITS_W;
             x = unit;
             y = unit;
-            w = unit * 10;
+            w = unit * CAPE_WIDTH;
             h = unit * 16;
         }
         int[] argb = image.getRGB(x, y, w, h, null, 0, w);
@@ -159,6 +175,11 @@ public final class CosmeticTextures {
         if (item.kind == Cosmetics.WINGS && !texture.thumb) {
             argb = parted(argb, w, h);
             h = argb.length / w;
+        }
+        if (texture.thumb && item.kind == Cosmetics.CAPES && w > THUMB_UNIT * CAPE_WIDTH && !largeThumbs) {
+            argb = half(argb, w, h);
+            w >>= 1;
+            h >>= 1;
         }
         texture.width = w;
         texture.height = h;
@@ -276,8 +297,22 @@ public final class CosmeticTextures {
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, mipmaps ? GL11.GL_LINEAR_MIPMAP_LINEAR : GL11.GL_NEAREST);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+        if (!sharp) {
+            GL11.glTexParameterf(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_LOD_BIAS, SHARPER);
+            if (anisotropy() > 1.0f) {
+                GL11.glTexParameterf(GL11.GL_TEXTURE_2D, EXTTextureFilterAnisotropic.GL_TEXTURE_MAX_ANISOTROPY_EXT, anisotropy());
+            }
+        }
         GL11.glPopAttrib();
         GL11.glPopClientAttrib();
         return id;
+    }
+
+    private static float anisotropy() {
+        if (anisotropy < 0.0f) {
+            boolean known = GLContext.getCapabilities().GL_EXT_texture_filter_anisotropic;
+            anisotropy = known ? Math.min(8.0f, GL11.glGetFloat(EXTTextureFilterAnisotropic.GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : 0.0f;
+        }
+        return anisotropy;
     }
 }
