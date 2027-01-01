@@ -3,7 +3,9 @@ package dev.elistrr.com.v1_7_10.mixin;
 import dev.elistrr.com.module.runtime.ToggleSprintSneakController;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.lang.reflect.Field;
@@ -31,6 +33,7 @@ public abstract class EntityPlayerSPMixin {
     private static Method mIsSneaking;
     private static float baseFlySpeed = 0.05f;
     private static boolean flySpeedBoosted = false;
+    private static float comFlyBoost = 1.0f;
 
     private static void ensureReflect() throws Exception {
         if (comSpInit) {
@@ -67,6 +70,11 @@ public abstract class EntityPlayerSPMixin {
         comSpInit = true;
     }
 
+    @ModifyConstant(method = "e()V", constant = @Constant(doubleValue = 0.15), require = 2, remap = false)
+    private double comBoostUpAndDown(double speed) {
+        return speed * comFlyBoost;
+    }
+
     @Inject(method = "e()V", at = @At(value = "INVOKE", target = "Lbli;a()V", shift = At.Shift.AFTER), remap = false)
     private void comToggleSprintSneakTick(CallbackInfo ci) {
         try {
@@ -93,6 +101,7 @@ public abstract class EntityPlayerSPMixin {
             boolean flying = caps != null && fIsFlying.getBoolean(caps);
             if (caps != null) {
                 float boost = ToggleSprintSneakController.getFlyBoostMultiplier(flying, vanillaSprint);
+                comFlyBoost = boost;
                 if (boost > 1.0f) {
                     if (!flySpeedBoosted) {
                         baseFlySpeed = fFlySpeed.getFloat(caps);
