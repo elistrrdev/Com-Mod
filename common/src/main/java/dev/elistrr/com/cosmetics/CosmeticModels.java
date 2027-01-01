@@ -11,7 +11,7 @@ import java.util.Map;
 
 final class CosmeticModels {
     private static final float WING_LENGTH = 56.0f;
-    private static final float WING_SCALE = 0.19f;
+    private static final float WING_SCALE = 0.12f;
     static final float WING_TEX_H = 112.0f;
     static final float WING_GAP = 8.0f;
     private static final float WING_SHEET_W = 240.0f;
@@ -57,7 +57,7 @@ final class CosmeticModels {
         for (int side = -1; side <= 1; side += 2) {
             GL11.glPushMatrix();
             GL11.glScalef(side, 1.0f, 1.0f);
-            GL11.glTranslatef(-1.0f, 2.5f, 2.6f + back);
+            GL11.glTranslatef(-1.0f, 2.5f, 2.4f + back);
             GL11.glScalef(WING_SCALE, WING_SCALE, WING_SCALE);
             GL11.glRotatef(16.0f, 0.0f, 0.0f, 1.0f);
             GL11.glRotatef(24.0f + fold, 0.0f, 1.0f, 0.0f);

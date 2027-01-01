@@ -192,11 +192,17 @@ public final class ComModGuiRenderer {
     private static void drawCosmetics(Panel p, VirtualSpace vs, int displayW, int displayH, int mx, int my) {
         float previewW = ComCosmeticsRenderer.PREVIEW_W;
         ComGL.drawRoundedRectCorners(p.x, p.y + HEADER_H, previewW, p.h - HEADER_H, 0.0f, 0.0f, 0.0f, 6.0f, 0x8016191E);
+        boolean covered = ComCosmeticsRenderer.isAdjusting();
         ComCosmeticsRenderer.renderPreview(p.x, p.y + HEADER_H, previewW, p.h - HEADER_H, vs.vw, vs.vh, displayW, displayH, mx, my);
-        ComCosmeticsRenderer.render(p.x + previewW + 6.0f, p.contentY, p.w - previewW - 12.0f, p.contentH, vs.vw, vs.vh, displayW, displayH, mx, my);
+        ComCosmeticsRenderer.render(p.x + previewW + 6.0f, p.contentY, p.w - previewW - 12.0f, p.contentH, vs.vw, vs.vh, displayW, displayH, covered ? -1 : mx, covered ? -1 : my);
+        ComCosmeticsRenderer.renderHeight(p.x, p.y + HEADER_H, p.w, p.h - HEADER_H, mx, my);
     }
 
-    private static boolean clickCosmetics(Panel p, int mx, int my) {
+    private static boolean clickCosmetics(Panel p, int mx, int my, int button) {
+        if (button == 1) {
+            ComCosmeticsRenderer.rightClicked(p.x + ComCosmeticsRenderer.PREVIEW_W + 6.0f, p.contentY, p.w - ComCosmeticsRenderer.PREVIEW_W - 12.0f, p.contentH, mx, my);
+            return true;
+        }
         for (int i = 0; i < ComCosmeticsRenderer.TABS.length; i++) {
             if (hit(mx, my, cosmeticTabX(p, i), p.tabY, ComCosmeticsRenderer.TAB_W, p.tabH)) {
                 ComCosmeticsRenderer.setTab(i);
@@ -204,6 +210,9 @@ public final class ComModGuiRenderer {
             }
         }
         float previewW = ComCosmeticsRenderer.PREVIEW_W;
+        if (ComCosmeticsRenderer.clickHeight(p.x, p.y + HEADER_H, p.w, p.h - HEADER_H, mx, my)) {
+            return true;
+        }
         if (hit(mx, my, p.x, p.y + HEADER_H, previewW, p.h - HEADER_H)) {
             ComCosmeticsRenderer.clickPreview(mx, my);
             return true;
@@ -623,7 +632,8 @@ public final class ComModGuiRenderer {
             Panel p = computePanel(vs.vw, vs.vh);
             return ComModuleSettingsRenderer.mouseClicked("crosshair", p.contentX, p.contentY, p.contentW, p.contentH, mouseX, mouseY, 1);
         }
-        if (button != 0) {
+        boolean cosmetics = ComGuiState.getView() == ComGuiState.View.COSMETICS;
+        if (button != 0 && !(button == 1 && cosmetics)) {
             return false;
         }
         VirtualSpace vs = computeSpace(scaledW, scaledH, displayW, displayH);
@@ -637,8 +647,8 @@ public final class ComModGuiRenderer {
         if (hit(mouseX, mouseY, p.closeX, p.closeY, p.closeS, p.closeS)) {
             return false;
         }
-        if (ComGuiState.getView() == ComGuiState.View.COSMETICS) {
-            return clickCosmetics(p, mouseX, mouseY);
+        if (cosmetics) {
+            return clickCosmetics(p, mouseX, mouseY, button);
         }
         if (hit(mouseX, mouseY, p.tabModsX, p.tabY, p.tabW, p.tabH)) {
             resetFocus();

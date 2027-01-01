@@ -4,9 +4,6 @@ cape 8bit_night_city png 0 8-bit Night City
 cape 8bit_snowy_volcano jpg 0 8-bit Snowy Volcano
 cape 8bit_sunset jpg 0 8-bit Sunset
 cape artifact png 1 Artifact
-cape battle_games_basic jpg 0 Battle Games Basic
-cape battle_games_gold jpg 0 Battle Games Gold
-cape battle_games_x png 0 Battle Games X
 cape beach png 1 Beach
 cape bee jpg 0 Bee
 cape blue_turtle png 0 Blue Turtle
@@ -17,9 +14,7 @@ cape cat_emoticon png 0 Cat Emoticon
 cape chatty png 1 Chatty
 cape cherry_tree png 0 Cherry Tree
 cape chess_pawn png 0 Chess Pawn
-cape cold_basic png 0 Cold Basic
 cape cold_night png 0 Cold Night
-cape cold_stark png 0 Cold Stark
 cape com_8bit_city jpg 0 Com 8-bit City
 cape com_8bit_mountains png 0 Com 8-bit Mountains
 cape com_abstract jpg 0 Com Abstract
@@ -29,13 +24,9 @@ cape com_blue_galaxy png 0 Com Blue Galaxy
 cape com_cherry_tree jpg 0 Com Cherry Tree
 cape com_chroma png 1 Com Chroma
 cape com_chroma_outline png 1 Com Chroma Outline
-cape com_contributor jpg 0 Com Contributor
-cape com_cosmetics_designer jpg 0 Com Cosmetics Designer
 cape com_cyan_galaxy png 0 Com Cyan Galaxy
-cape com_developer jpg 0 Com Developer
 cape com_droplets jpg 0 Com Droplets
 cape com_enderman jpg 0 Com Enderman
-cape com_famous jpg 0 Com Famous
 cape com_fan_club jpg 0 Com Fan Club
 cape com_forest png 1 Com Forest
 cape com_gold jpg 0 Com Gold
@@ -43,12 +34,10 @@ cape com_golden_apple png 1 Com Golden Apple
 cape com_golden_yellow jpg 0 Com Golden Yellow
 cape com_green jpg 0 Com Green
 cape com_grey_galaxy png 0 Com Grey Galaxy
-cape com_helper jpg 0 Com Helper
 cape com_lands png 0 Com Lands
 cape com_landscape jpg 0 Com Landscape
 cape com_lights jpg 0 Com Lights
 cape com_lines jpg 0 Com Lines
-cape com_moderator jpg 0 Com Moderator
 cape com_mushroom png 1 Com Mushroom
 cape com_night jpg 0 Com Night
 cape com_night_cityscape jpg 0 Com Night Cityscape
@@ -56,8 +45,6 @@ cape com_nitro jpg 0 Com Nitro
 cape com_no_connection jpg 0 Com No Connection
 cape com_orange jpg 0 Com Orange
 cape com_orange_purple_city jpg 0 Com Orange Purple City
-cape com_owner jpg 0 Com Owner
-cape com_partner jpg 0 Com Partner
 cape com_pink jpg 0 Com Pink
 cape com_pixels png 0 Com Pixels
 cape com_purple jpg 0 Com Purple
@@ -76,31 +63,24 @@ cape com_solid_black png 0 Com Solid Black
 cape com_solid_red png 0 Com Solid Red
 cape com_solid_white png 0 Com Solid White
 cape com_spruce jpg 0 Com Spruce
-cape com_streamer jpg 0 Com Streamer
 cape com_summer jpg 0 Com Summer
 cape com_supernova jpg 0 Com Supernova
 cape com_teal jpg 0 Com Teal
 cape com_tokyo jpg 0 Com Tokyo
 cape com_ultra_red png 0 Com Ultra Red
 cape com_vampire png 0 Com Vampire
-cape com_vip jpg 0 Com VIP
 cape com_waves jpg 0 Com Waves
 cape com_white_purple_city jpg 0 Com White Purple City
 cape com_winter png 0 Com Winter
 cape com_yellow jpg 0 Com Yellow
 cape com_yellow_galaxy png 0 Com Yellow Galaxy
-cape com_youtube_famous jpg 0 Com YouTube Famous
-cape com_youtuber jpg 0 Com YouTuber
 cape cow_abduction png 0 Cow Abduction
 cape creeper png 1 Creeper
 cape crown jpg 0 Crown
 cape dark_com_frame jpg 0 Dark Com Frame
 cape dark_hardcore_gray png 0 Dark Hardcore Gray
 cape dark_hardcore_red png 0 Dark Hardcore Red
-cape dark_youtube_heart png 0 Dark YouTube Heart
-cape dealer png 0 Dealer
 cape diamond jpg 0 Diamond
-cape discord png 0 Discord
 cape emerald jpg 0 Emerald
 cape enchanting_table png 0 Enchanting Table
 cape enderman png 0 Enderman
@@ -122,8 +102,6 @@ cape gold_ingot jpg 0 Gold Ingot
 cape golden_apple jpg 0 Golden Apple
 cape golden_apple_black png 0 Golden Apple Black
 cape golden_apple_white jpg 0 Golden Apple White
-cape goldenpvp_network_forest png 0 GoldenPvP Network Forest
-cape goldenpvp_network_sea jpg 0 GoldenPvP Network Sea
 cape grave_bane jpg 0 Grave Bane
 cape grin_emoticon png 0 Grin Emoticon
 cape half_a_heart png 0 Half a Heart
@@ -142,13 +120,9 @@ cape lucky_block jpg 0 Lucky Block
 cape magma_cream png 0 Magma Cream
 cape matrix jpg 0 Matrix
 cape midnight png 0 Midnight
-cape minehq_hcteams_map_xii png 0 MineHQ HCTeams Map XII
-cape minehq_network_black png 0 MineHQ Network Black
-cape minehq_network_white png 0 MineHQ Network White
 cape moon jpg 0 Moon
 cape mushroom png 0 Mushroom
 cape netherite png 0 Netherite
-cape nitro_booster png 0 Nitro Booster
 cape noir_rose jpg 0 Noir Rose
 cape og_com_black png 1 OG Com Black
 cape og_com_blue png 1 OG Com Blue
@@ -168,7 +142,6 @@ cape polar_bear jpg 0 Polar Bear
 cape potion jpg 0 Potion
 cape prismatic_com jpg 0 Prismatic Com
 cape pumpkin png 1 Pumpkin
-cape pvprivals png 0 PvPRivals
 cape redstone jpg 0 Redstone
 cape rose jpg 0 Rose
 cape ruby jpg 0 Ruby
@@ -187,23 +160,13 @@ cape space_invaders png 0 Space Invaders
 cape starry_night png 1 Starry Night
 cape sunset jpg 0 Sunset
 cape sword jpg 0 Sword
-cape tiktok jpg 0 TikTok
-cape tiktok_famous jpg 0 TikTok Famous
 cape tokyo_night_run jpg 0 Tokyo Night Run
 cape totem jpg 0 Totem
 cape turtle png 0 Turtle
-cape twitch png 0 Twitch
-cape twitch_famous png 0 Twitch Famous
-cape ultra_network_black png 0 Ultra Network Black
-cape ultra_network_white png 0 Ultra Network White
 cape unicycle_frog png 1 Unicycle Frog
 cape volcano png 0 Volcano
 cape wild_com jpg 0 Wild Com
 cape wither png 1 Wither
-cape youtube png 0 YouTube
-cape youtube_famous png 0 YouTube Famous
-cape youtube_white png 0 YouTube White
-cape ziblacking jpg 0 Ziblacking
 wings autumn jpg+ 0 Autumn
 wings baby_purple jpg+ 0 Baby Purple
 wings beach_wings jpg+ 0 Beach

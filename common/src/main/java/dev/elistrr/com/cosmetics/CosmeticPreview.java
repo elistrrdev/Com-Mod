@@ -24,7 +24,7 @@ public final class CosmeticPreview {
     private CosmeticPreview() {
     }
 
-    public static void draw(float x, float y, float pixel, float yaw, float pitch, float alpha) {
+    public static void draw(float x, float y, float pixel, float yaw, float pitch, float alpha, Cosmetics.Item hat) {
         AccountSkin account = NickHiderState.isEnabled() && NickHiderState.shouldHideSkin(true) ? null : AccountSkin.of(PLAYER_ID.callString(SESSION.call(Mc.instance())));
         BufferedImage skin = account == null ? defaultSkin() : account.image;
         boolean slim = account != null && account.slim;
@@ -58,7 +58,6 @@ public final class CosmeticPreview {
                 CosmeticModels.drawCape();
                 GL11.glPopMatrix();
             }
-            Cosmetics.Item hat = Cosmetics.worn(Cosmetics.HATS);
             if (hat != null && CosmeticTextures.bind(hat)) {
                 CosmeticRenderer.drawHat(hat);
             }

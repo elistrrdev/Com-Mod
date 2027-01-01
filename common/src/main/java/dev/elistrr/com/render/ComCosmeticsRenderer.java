@@ -23,6 +23,10 @@ final class ComCosmeticsRenderer {
     private static final float WINGS_YAW = 168.0f;
     private static final float FRONT_YAW = -28.0f;
     private static final float PITCH = 12.0f;
+    private static final float POP_W = 158.0f;
+    private static final float POP_H = 44.0f;
+    private static final float TRACK_X = 56.0f;
+    private static final float TRACK_W = 78.0f;
     private static final SmoothScroll SCROLL = new SmoothScroll();
 
     private static int tab = Cosmetics.CAPES;
@@ -39,6 +43,8 @@ final class ComCosmeticsRenderer {
     private static boolean overPreview = false;
     private static int turnX = 0;
     private static int turnY = 0;
+    private static Cosmetics.Item adjusted = null;
+    private static boolean draggingHeight = false;
     private static float yaw = BACK_YAW;
     private static float pitch = PITCH;
 
@@ -53,11 +59,16 @@ final class ComCosmeticsRenderer {
         if (tab == next) {
             return;
         }
+        closeHeight();
         tab = next;
         scrollY = 0.0f;
         SCROLL.stop();
         yaw = next == Cosmetics.HATS ? FRONT_YAW : (next == Cosmetics.WINGS ? WINGS_YAW : BACK_YAW);
         pitch = PITCH;
+    }
+
+    static boolean isAdjusting() {
+        return adjusted != null;
     }
 
     static boolean isOverPreview() {
@@ -71,17 +82,24 @@ final class ComCosmeticsRenderer {
     static void resetFocus() {
         searchFocused = false;
         searchSelectedAll = false;
+        closeHeight();
         mouseReleased();
         SCROLL.stop();
     }
 
     static void mouseReleased() {
+        if (draggingHeight) {
+            draggingHeight = false;
+            Cosmetics.save();
+        }
         draggingBar = false;
         turning = false;
     }
 
     static void handleWheel(int wheel) {
-        scrollY = SCROLL.wheel(scrollY, wheel, 40.0f, maxScrollY);
+        if (adjusted == null) {
+            scrollY = SCROLL.wheel(scrollY, wheel, 40.0f, maxScrollY);
+        }
     }
 
     static void renderPreview(float x, float y, float w, float h, float scaledW, float scaledH, int displayW, int displayH, int mx, int my) {
@@ -95,8 +113,9 @@ final class ComCosmeticsRenderer {
         float shownYaw = Motion.follow("cosmetics yaw", yaw, !turning);
         float shownPitch = Motion.follow("cosmetics pitch", pitch, !turning);
         ComGL.enableScissorF(x, y, w, h, scaledW, scaledH, displayW, displayH);
-        float size = Motion.follow("cosmetics size", Cosmetics.worn(Cosmetics.WINGS) == null ? 5.0f : 3.1f);
-        CosmeticPreview.draw(x + w * 0.5f, y + h * 0.5f + (Cosmetics.worn(Cosmetics.HATS) == null ? 0.0f : 4.0f), size, shownYaw, shownPitch, ComGL.getFade());
+        Cosmetics.Item hat = adjusted == null ? Cosmetics.worn(Cosmetics.HATS) : adjusted;
+        float size = Motion.follow("cosmetics size", Cosmetics.worn(Cosmetics.WINGS) == null ? 5.0f : 4.6f);
+        CosmeticPreview.draw(x + w * 0.5f, y + h * 0.5f + (hat == null ? 0.0f : 4.0f), size, shownYaw, shownPitch, ComGL.getFade(), hat);
         ComGL.disableScissor();
     }
 
@@ -238,22 +257,116 @@ final class ComCosmeticsRenderer {
             SCROLL.stop();
             return true;
         }
-        if (!inside(mx, my, x, listY, w - BAR_SPACE, listH)) {
-            return true;
+        Cosmetics.Item item = itemAt(x, y, w, h, mx, my);
+        if (item != null) {
+            Cosmetics.toggle(item);
+        }
+        return true;
+    }
+
+    static void renderHeight(float px, float py, float pw, float ph, int mx, int my) {
+        if (adjusted == null) {
+            return;
+        }
+        float away = Motion.enter("hat height", adjusted.id.hashCode() & 0xFFFF, true);
+        float shown = Motion.shown(away);
+        float fade = ComGL.beginGroup(shown, 0.0f, 0.0f);
+        ComGL.drawRoundedRectCorners(px + PREVIEW_W, py, pw - PREVIEW_W, ph, 0.0f, 0.0f, 6.0f, 0.0f, 0xA016191E);
+        ComGL.endGroup(fade);
+        fade = ComGL.beginGroup(shown, 0.0f, Math.abs(away) * 6.0f);
+        try {
+            drawHeight(px + (pw - POP_W) * 0.5f, py + (ph - POP_H) * 0.5f, mx, my);
+        } finally {
+            ComGL.endGroup(fade);
+        }
+    }
+
+    private static void drawHeight(float x, float y, int mx, int my) {
+        if (draggingHeight) {
+            slideHeight(x, mx);
+        }
+        float height = Cosmetics.height(adjusted);
+        float rowY = y + 24.0f;
+        ComUi.popup(x, y, POP_W, POP_H);
+        ComFont.semibold().drawString(ComUi.fit(ComFont.semibold(), adjusted.name, POP_W - 30.0f, 7.6f), x + 8.0f, y + 7.0f, 7.6f, 0xFFFFFFFF);
+        boolean overClose = ComCursor.hover(inside(mx, my, x + POP_W - 17.0f, y + 4.0f, 13.0f, 13.0f));
+        ComGL.drawCloseIcon(x + POP_W - 10.5f, y + 10.5f, 2.4f, 1.0f, overClose ? 0xFFFFFFFF : 0xFFB0B8C5);
+        ComFont.medium().drawString("Height", x + 8.0f, rowY + 2.0f, 6.9f, 0xFFE3E8F0);
+        ComFont.medium().drawRightString(String.format("%.2f", height), x + TRACK_X - 7.0f, rowY + 2.4f, 6.4f, 0xFFB7C0CE);
+        ComUi.slider(x + TRACK_X, rowY + 5.3f, TRACK_W, (height / Cosmetics.MAX_HEIGHT + 1.0f) * 0.5f);
+        if (height != 0.0f) {
+            boolean overReset = ComCursor.hover(inside(mx, my, x + POP_W - 17.0f, rowY, 13.0f, 13.0f));
+            ComGL.drawResetIcon(x + POP_W - 10.5f, rowY + 6.4f, 3.6f, overReset ? 0xFFFFFFFF : 0xFFB0B8C5);
+        }
+    }
+
+    private static void slideHeight(float x, int mx) {
+        float at = ComModGuiRenderer.clamp((mx - x - TRACK_X) / TRACK_W, 0.0f, 1.0f) * 2.0f - 1.0f;
+        Cosmetics.setHeight(adjusted, Math.round(at * Cosmetics.MAX_HEIGHT * 4.0f) / 4.0f);
+    }
+
+    static boolean clickHeight(float px, float py, float pw, float ph, int mx, int my) {
+        if (adjusted == null) {
+            return false;
+        }
+        float x = px + (pw - POP_W) * 0.5f;
+        float y = py + (ph - POP_H) * 0.5f;
+        float rowY = y + 24.0f;
+        if (!inside(mx, my, x, y, POP_W, POP_H)) {
+            if (inside(mx, my, px, py, PREVIEW_W, ph)) {
+                return false;
+            }
+            closeHeight();
+        } else if (inside(mx, my, x + POP_W - 17.0f, y + 4.0f, 13.0f, 13.0f)) {
+            closeHeight();
+        } else if (Cosmetics.height(adjusted) != 0.0f && inside(mx, my, x + POP_W - 17.0f, rowY, 13.0f, 13.0f)) {
+            Cosmetics.setHeight(adjusted, 0.0f);
+            Cosmetics.save();
+        } else if (inside(mx, my, x + TRACK_X - 4.0f, rowY, TRACK_W + 8.0f, 13.0f)) {
+            draggingHeight = true;
+            slideHeight(x, mx);
+        }
+        return true;
+    }
+
+    private static void closeHeight() {
+        if (adjusted != null) {
+            mouseReleased();
+            Cosmetics.releaseUnworn(adjusted);
+            adjusted = null;
+        }
+    }
+
+    static void rightClicked(float x, float y, float w, float h, int mx, int my) {
+        Cosmetics.Item item = adjusted == null && tab == Cosmetics.HATS ? itemAt(x, y, w, h, mx, my) : null;
+        if (item != null) {
+            UiSound.click();
+            searchFocused = false;
+            adjusted = item;
+        }
+    }
+
+    private static Cosmetics.Item itemAt(float x, float y, float w, float h, int mx, int my) {
+        float listY = y + SEARCH_H + GAP;
+        if (!inside(mx, my, x, listY, w - BAR_SPACE, h - SEARCH_H - GAP)) {
+            return null;
         }
         float tileW = tileWidth(w);
         float tileH = tileHeight(tileW);
         List<Cosmetics.Item> items = Cosmetics.find(tab, searchText);
         for (int i = 0; i < items.size(); i++) {
             if (inside(mx, my, x + i % COLUMNS * (tileW + GAP), listY + i / COLUMNS * (tileH + GAP) - scrollY, tileW, tileH)) {
-                Cosmetics.toggle(items.get(i));
-                return true;
+                return items.get(i);
             }
         }
-        return true;
+        return null;
     }
 
     static boolean handleKeyTyped(char typedChar, int keyCode) {
+        if (adjusted != null && keyCode == 1) {
+            closeHeight();
+            return true;
+        }
         if (!searchFocused) {
             return false;
         }

@@ -147,9 +147,12 @@ public final class CosmeticRenderer {
     }
 
     static void drawHat(Cosmetics.Item hat) {
+        GL11.glPushMatrix();
+        GL11.glTranslatef(0.0f, -Cosmetics.height(hat), 0.0f);
         GL11.glEnable(GL11.GL_CULL_FACE);
         CosmeticModels.drawHat(hat);
         GL11.glDisable(GL11.GL_CULL_FACE);
+        GL11.glPopMatrix();
     }
 
     private static void swing(Object player, float partial, boolean sneaking) {
