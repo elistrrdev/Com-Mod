@@ -2,7 +2,6 @@ package dev.elistrr.com.module.runtime;
 
 import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.config.ModuleConfigs;
-import org.lwjgl.input.Keyboard;
 
 public final class TabEditorState {
     public static boolean toggleTabActive = false;
@@ -28,8 +27,7 @@ public final class TabEditorState {
         ModuleConfigs.TabEditorConfig c = cfg();
         boolean down = vanillaTabDown;
         if (c.tabKeybind != null && !c.tabKeybind.isEmpty() && !"TAB".equalsIgnoreCase(c.tabKeybind)) {
-            int code = Keyboard.getKeyIndex(c.tabKeybind.toUpperCase());
-            down = code > 0 && Keyboard.isKeyDown(code);
+            down = KeyHandling.isBindDown(c.tabKeybind);
         }
         if (c.toggleTab) {
             if (inWorldNoGui && down && !tabKeyWasDown) {

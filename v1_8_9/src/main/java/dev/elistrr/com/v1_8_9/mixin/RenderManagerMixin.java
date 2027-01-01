@@ -63,7 +63,7 @@ public abstract class RenderManagerMixin {
         fRmY = rm.getField("i");
         fRmZ = rm.getField("j");
         cLiving = Class.forName("pr");
-        fHurtTime = cLiving.getField("ax");
+        fHurtTime = cLiving.getField("au");
         cPlayer = Class.forName("wn");
         cItem = Class.forName("uz");
         cXp = Class.forName("pp");

@@ -7,6 +7,7 @@ import dev.elistrr.com.hud.HudElement;
 import dev.elistrr.com.render.ClientAssets;
 import dev.elistrr.com.render.ComGL;
 import dev.elistrr.com.render.ComGuiState;
+import dev.elistrr.com.render.PotionIcons;
 import dev.elistrr.com.render.VanillaFont;
 
 import java.util.ArrayList;
@@ -20,6 +21,12 @@ public final class HudRenderer {
         armorExample("Diamond Chestplate", "diamond_chestplate", 150, 528),
         armorExample("Diamond Helmet", "diamond_helmet", 40, 363)
     };
+    private static final long NO_COLOR = Long.MIN_VALUE;
+    private static final java.util.Map<String, Long> COLORS = new java.util.concurrent.ConcurrentHashMap<String, Long>();
+    private static final CoordText[] COORDS = {new CoordText(), new CoordText(), new CoordText()};
+    private static int shownFps = -1;
+    private static String shownFpsText = "";
+
     private HudRenderer() {
     }
 
@@ -27,10 +34,11 @@ public final class HudRenderer {
         if (hideGui) {
             return;
         }
-        CrosshairRenderer.renderIngame(scaledW, scaledH, displayW, displayH);
+        ModuleConfigs.CrosshairStyle crosshair = CrosshairRenderer.ingameStyle();
 
         ComSettings gs = ComRuntime.getProfiles().getActiveProfile().settings;
         if (debugInfoOpen && !gs.showHudInF3) {
+            CrosshairRenderer.renderAlone(crosshair, scaledW, scaledH, displayW, displayH);
             return;
         }
 
@@ -73,11 +81,15 @@ public final class HudRenderer {
             && !drawClock && !drawMemory && !drawCombo && !drawReach && !drawServerAddr && !drawSaturationHud && !drawBossBar
             && !drawActionBar && !drawF3Display
             && !drawTitles && !drawBreak && !drawSbNotice && !drawWpErr && !drawChatExtras && !drawNotifs) {
+            CrosshairRenderer.renderAlone(crosshair, scaledW, scaledH, displayW, displayH);
             return;
         }
 
         ComGL.beginOverlayF(scaledW, scaledH, displayW, displayH);
         try {
+            if (crosshair != null) {
+                CrosshairRenderer.renderStyle(crosshair, scaledW * 0.5f, scaledH * 0.5f, 1.0f, true);
+            }
             if (drawFps) {
                 HudElement el = findElement("fps");
                 if (el != null) renderFps(el, scaledW, scaledH, false);
@@ -308,7 +320,12 @@ public final class HudRenderer {
         ModuleConfigs.HudStyleConfig st = cfg.style;
         el.setScale(st.scale);
         int fpsVal = preview && ComRuntime.getCurrentFps() <= 0 ? 144 : ComRuntime.getCurrentFps();
-        String text = cfg.showFpsText ? (cfg.reverseOrder ? ("FPS " + fpsVal) : (fpsVal + " FPS")) : String.valueOf(fpsVal);
+        int wanted = fpsVal * 4 + (cfg.showFpsText ? 2 : 0) + (cfg.reverseOrder ? 1 : 0);
+        if (wanted != shownFps) {
+            shownFps = wanted;
+            shownFpsText = cfg.showFpsText ? (cfg.reverseOrder ? ("FPS " + fpsVal) : (fpsVal + " FPS")) : String.valueOf(fpsVal);
+        }
+        String text = shownFpsText;
         drawStyledTextBox(el, st, text, null, null, null, scaledW, scaledH, false);
     }
 
@@ -384,9 +401,9 @@ public final class HudRenderer {
         String biome = preview ? "Plains" : ModuleSnapshots.biomeName;
         String cStr = preview ? "12/84" : ModuleSnapshots.cRenderers;
 
-        if (cfg.showX) parts.add(new String[]{cfg.xShowLabel ? "X: " : "", fmtCoord(xVal, cfg), cfg.xLabelColor, cfg.xTextColor});
-        if (cfg.showY) parts.add(new String[]{cfg.yShowLabel ? "Y: " : "", fmtCoord(yVal, cfg), cfg.yLabelColor, cfg.yTextColor});
-        if (cfg.showZ) parts.add(new String[]{cfg.zShowLabel ? "Z: " : "", fmtCoord(zVal, cfg), cfg.zLabelColor, cfg.zTextColor});
+        if (cfg.showX) parts.add(new String[]{cfg.xShowLabel ? "X: " : "", COORDS[0].get(xVal, cfg), cfg.xLabelColor, cfg.xTextColor});
+        if (cfg.showY) parts.add(new String[]{cfg.yShowLabel ? "Y: " : "", COORDS[1].get(yVal, cfg), cfg.yLabelColor, cfg.yTextColor});
+        if (cfg.showZ) parts.add(new String[]{cfg.zShowLabel ? "Z: " : "", COORDS[2].get(zVal, cfg), cfg.zLabelColor, cfg.zTextColor});
         if (cfg.showC) parts.add(new String[]{cfg.cShowLabel ? "C: " : "", cStr, cfg.cLabelColor, cfg.cTextColor});
         if (cfg.showDirection) {
             String dirVal = "";
@@ -489,11 +506,22 @@ public final class HudRenderer {
         }
     }
 
-    private static String fmtCoord(double v, ModuleConfigs.CoordinatesConfig cfg) {
-        if (cfg.decimalCoords) {
-            return String.format("%." + cfg.decimalPlaces + "f", Double.valueOf(v));
+    private static final class CoordText {
+        private long value = Long.MIN_VALUE;
+        private int places = -1;
+        private String text = "";
+
+        String get(double v, ModuleConfigs.CoordinatesConfig cfg) {
+            int wanted = cfg.decimalCoords ? cfg.decimalPlaces : 0;
+            long rounded = cfg.decimalCoords ? Math.round(v * Math.pow(10.0, wanted)) : (long) Math.floor(v);
+            int mode = cfg.decimalCoords ? wanted : -2;
+            if (rounded != value || mode != places) {
+                value = rounded;
+                places = mode;
+                text = cfg.decimalCoords ? String.format(java.util.Locale.ROOT, "%." + wanted + "f", Double.valueOf(v)) : String.valueOf(rounded);
+            }
+            return text;
         }
-        return String.valueOf((int) Math.floor(v));
     }
 
     private static String biomePresetColor(String biome) {
@@ -610,8 +638,7 @@ public final class HudRenderer {
 
     private static float easeKeyFade(ModuleConfigs.KeyStrokesConfig cfg, float raw) {
         if (!cfg.animate) return raw > 0.5f ? 1.0f : 0.0f;
-        float durScale = Math.max(0.2f, Math.min(2.0f, 0.5f / Math.max(0.1f, cfg.animationDuration)));
-        float t = Math.max(0.0f, Math.min(1.0f, raw * ("Full".equalsIgnoreCase(cfg.timerType) ? 1.0f : 1.0f) * Math.min(1.0f, durScale)));
+        float t = Math.max(0.0f, Math.min(1.0f, raw));
         String fn = cfg.timingFunction == null ? "Linear" : cfg.timingFunction;
         if ("Ease In".equalsIgnoreCase(fn)) return t * t;
         if ("Ease Out".equalsIgnoreCase(fn)) return 1.0f - (1.0f - t) * (1.0f - t);
@@ -965,22 +992,31 @@ public final class HudRenderer {
     }
 
     public static HudElement findElement(String id) {
-        for (HudElement el : ComRuntime.getHud().getAll()) {
-            if (el.getModuleId().equals(id)) return el;
-        }
-        return null;
+        return ComRuntime.getHud().get(id);
     }
 
     public static int parseArgb(String raw, int fallback) {
         if (raw == null) return fallback;
+        Long known = COLORS.get(raw);
+        if (known == null) {
+            if (COLORS.size() >= 2048) {
+                COLORS.clear();
+            }
+            known = Long.valueOf(readArgb(raw));
+            COLORS.put(raw, known);
+        }
+        return known.longValue() == NO_COLOR ? fallback : (int) known.longValue();
+    }
+
+    private static long readArgb(String raw) {
         String s = raw.trim();
         if (s.startsWith("#")) s = s.substring(1);
         try {
-            if (s.length() == 6) return (int) (0xFF000000L | Long.parseLong(s, 16));
-            if (s.length() == 8) return (int) Long.parseLong(s, 16);
+            if (s.length() == 6) return 0xFF000000L | Long.parseLong(s, 16);
+            if (s.length() == 8) return Long.parseLong(s, 16);
         } catch (NumberFormatException ignored) {
         }
-        return fallback;
+        return NO_COLOR;
     }
 
     private static void renderPotionEffects(HudElement el, int scaledW, int scaledH, boolean preview) {
@@ -992,9 +1028,9 @@ public final class HudRenderer {
         List<ModuleSnapshots.PotionEntry> list = new ArrayList<ModuleSnapshots.PotionEntry>();
         if (preview) {
             ModuleSnapshots.PotionEntry p1 = new ModuleSnapshots.PotionEntry();
-            p1.id = 1; p1.name = "Speed"; p1.amplifier = 1; p1.durationTicks = 1200; p1.maxDurationTicks = 1800; p1.liquidColor = 0xFF7CAFC6;
+            p1.id = 1; p1.name = "Speed"; p1.amplifier = 1; p1.durationTicks = 1200; p1.maxDurationTicks = 1800; p1.liquidColor = 0xFF7CAFC6; p1.icon = 0;
             ModuleSnapshots.PotionEntry p2 = new ModuleSnapshots.PotionEntry();
-            p2.id = 5; p2.name = "Strength"; p2.amplifier = 0; p2.durationTicks = 180; p2.maxDurationTicks = 1800; p2.liquidColor = 0xFF932423;
+            p2.id = 5; p2.name = "Strength"; p2.amplifier = 0; p2.durationTicks = 180; p2.maxDurationTicks = 1800; p2.liquidColor = 0xFF932423; p2.icon = 4;
             list.add(p1);
             list.add(p2);
         } else {
@@ -1045,7 +1081,10 @@ public final class HudRenderer {
                     ComGL.drawRoundedRect(tx, ty, tile, tile, 2.0f * s, 0x7010141A);
                 }
                 int dotCol = (0xFF << 24) | (e.liquidColor & 0x00FFFFFF);
-                ComGL.drawRoundedRect(tx + tile * 0.25f, ty + tile * 0.2f, tile * 0.5f, tile * 0.5f, tile * 0.25f, dotCol);
+                float ics = 18.0f * s;
+                if (!PotionIcons.draw(e.icon, tx + (tile - ics) * 0.5f, ty + (tile - ics) * 0.5f, ics)) {
+                    ComGL.drawRoundedRect(tx + tile * 0.25f, ty + tile * 0.2f, tile * 0.5f, tile * 0.5f, tile * 0.25f, dotCol);
+                }
                 if (cfg.durationBars && (cfg.barShowOnComHud || cfg.barShowOnHudIcons)) {
                     boolean barTop = "Top".equalsIgnoreCase(cfg.barPosition);
                     drawPotionBar(cfg, e, tx + 2.0f * s, barTop ? (ty + 1.0f * s) : (ty + tile - 3.0f * s), tile - 4.0f * s, 2.0f * s);
@@ -1083,6 +1122,7 @@ public final class HudRenderer {
 
         float lineH = VanillaFont.getLineHeight(s);
         float rowH = 18.0f * s;
+        float durGap = (cfg.durationBars && cfg.barShowOnComHud ? 0.5f : 1.5f) * s;
         float maxW = 60.0f * s;
         for (int i = 0; i < list.size(); i++) {
             ModuleSnapshots.PotionEntry e = list.get(i);
@@ -1090,7 +1130,7 @@ public final class HudRenderer {
             String dur = cfg.showEffectDuration ? formatPotionDuration(e, cfg.formattedDurations) : "";
             float w1 = VanillaFont.getWidth(title, s);
             float w2 = dur.isEmpty() ? 0.0f : VanillaFont.getWidth(dur, 0.85f * s);
-            maxW = Math.max(maxW, Math.max(w1, w2) + 18.0f * s);
+            maxW = Math.max(maxW, Math.max(w1, w2) + 20.0f * s);
         }
         float listW = maxW + 6.0f * s;
         float listH = list.size() * rowH + 4.0f * s;
@@ -1104,29 +1144,32 @@ public final class HudRenderer {
             ModuleSnapshots.PotionEntry e = list.get(i);
             float ry = y + i * rowH;
             int effCol = (0xFF << 24) | (e.liquidColor & 0x00FFFFFF);
-            ComGL.drawRoundedRect(x + 1.0f * s, ry + 3.0f * s, 10.0f * s, 10.0f * s, 5.0f * s, effCol);
+            float ix = cfg.reversedText ? x + maxW - 16.0f * s : x;
+            if (!PotionIcons.draw(e.icon, ix, ry + 1.0f * s, 16.0f * s)) {
+                ComGL.drawRoundedRect(ix + 3.0f * s, ry + 4.0f * s, 10.0f * s, 10.0f * s, 5.0f * s, effCol);
+            }
             String title = buildPotionTitle(e, cfg);
             int nameCol = cfg.colorNameBasedOnEffect ? effCol : parseArgb(st.textColor, 0xFFFFFFFF);
             int infoCol = cfg.colorInfoBasedOnEffect ? effCol : parseArgb(cfg.infoColor, 0xFFFFFFFF);
             boolean blinking = !preview && cfg.blink && !e.permanent && e.durationTicks <= cfg.blinkDuration * 20;
             String dur = (cfg.showEffectDuration && (!blinking || blinkOn)) ? formatPotionDuration(e, cfg.formattedDurations) : "";
-            float tx = x + 14.0f * s;
+            float tx = x + 18.0f * s;
             if (cfg.reversedText) {
                 float tw = VanillaFont.getWidth(title, s);
-                drawText(title, x + maxW - tw - 14.0f * s, ry + 1.0f * s, s, nameCol, st.textShadow);
+                drawText(title, x + maxW - tw - 18.0f * s, ry + 1.0f * s, s, nameCol, st.textShadow);
                 if (!dur.isEmpty()) {
                     float dw = VanillaFont.getWidth(dur, 0.85f * s);
-                    drawText(dur, x + maxW - dw - 14.0f * s, ry + lineH + 0.5f * s, 0.85f * s, infoCol, st.textShadow);
+                    drawText(dur, x + maxW - dw - 18.0f * s, ry + lineH + durGap, 0.85f * s, infoCol, st.textShadow);
                 }
             } else {
                 drawText(title, tx, ry + 1.0f * s, s, nameCol, st.textShadow);
                 if (!dur.isEmpty()) {
-                    drawText(dur, tx, ry + lineH + 0.5f * s, 0.85f * s, infoCol, st.textShadow);
+                    drawText(dur, tx, ry + lineH + durGap, 0.85f * s, infoCol, st.textShadow);
                 }
             }
             if (cfg.durationBars && cfg.barShowOnComHud) {
                 boolean barTop = "Top".equalsIgnoreCase(cfg.barPosition);
-                drawPotionBar(cfg, e, tx, barTop ? (ry + 0.5f * s) : (ry + rowH - 2.2f * s), maxW - 18.0f * s, 1.6f * s);
+                drawPotionBar(cfg, e, cfg.reversedText ? x : tx, barTop ? (ry + 0.5f * s) : (ry + rowH - 2.2f * s), maxW - 18.0f * s, 1.6f * s);
             }
         }
     }
@@ -1168,7 +1211,7 @@ public final class HudRenderer {
             if (mins > 0) return mins + "m " + (secs % 60) + "s";
             return secs + "s";
         }
-        return String.format("%d:%02d", Integer.valueOf(secs / 60), Integer.valueOf(secs % 60));
+        return secs / 60 + (secs % 60 < 10 ? ":0" : ":") + secs % 60;
     }
 
     private static String toRoman(int n) {
@@ -1322,19 +1365,6 @@ public final class HudRenderer {
                 ComGL.drawRoundedRect(mx - 1.5f * s, my, 3.0f * s, 4.0f * s, 1.5f * s, 0xFF55FF55);
             }
         }
-        if (!"OFF".equalsIgnoreCase(cfg.externalMarkersMode)) {
-            boolean above = "ABOVE".equalsIgnoreCase(cfg.externalMarkersMode);
-            float my = above ? (y - 3.0f * s) : (y + barH + 1.0f * s);
-            float[] extDeg = {0.0f, 90.0f, 180.0f, 270.0f};
-            for (int i = 0; i < extDeg.length; i++) {
-                float delta = extDeg[i] - normYaw;
-                while (delta > 180.0f) delta -= 360.0f;
-                while (delta < -180.0f) delta += 360.0f;
-                if (Math.abs(delta) > 85.0f) continue;
-                float mx = centerX + delta * pxPerDeg;
-                ComGL.drawRect(mx - 0.5f, my, 1.0f, 2.5f * s, 0xAA759EE5);
-            }
-        }
     }
 
     private static void renderScoreboardPreview(HudElement el, int scaledW, int scaledH) {
@@ -1411,19 +1441,20 @@ public final class HudRenderer {
         int tCol = (aByte << 24) | ((preview ? parseArgb(cfg.previewTitleColor, 0xFFFF5555) : 0xFFFFFFFF) & 0x00FFFFFF);
         int sCol = (aByte << 24) | ((preview ? parseArgb(cfg.previewSubtitleColor, 0xFFFFFFFF) : 0xFFFFFFFF) & 0x00FFFFFF);
 
-        float tScale = 2.4f * s;
-        float sScale = 1.2f * s;
+        float tScale = 4.0f * s;
+        float sScale = 2.0f * s;
         float tw = (cfg.showTitle && title != null && !title.isEmpty()) ? VanillaFont.getWidth(title, tScale) : 0.0f;
         float sw = (cfg.showSubtitle && sub != null && !sub.isEmpty()) ? VanillaFont.getWidth(sub, sScale) : 0.0f;
         float tH = (tw > 0.0f) ? VanillaFont.getLineHeight(tScale) : 0.0f;
         float sH = (sw > 0.0f) ? VanillaFont.getLineHeight(sScale) : 0.0f;
         float boxW = Math.max(24.0f, Math.max(tw, sw) + 6.0f * s);
-        float gap = (tw > 0.0f && sw > 0.0f) ? 4.0f * s : 0.0f;
+        float gap = (tw > 0.0f && sw > 0.0f) ? 18.0f * s : 0.0f;
         float boxH = Math.max(14.0f, tH + gap + sH + 2.0f * s);
 
         float leftX = cfg.lockToVanillaPosition ? (scaledW * 0.5f - boxW * 0.5f) : el.getX(scaledW, boxW);
-        float topY = cfg.lockToVanillaPosition ? (scaledH * 0.42f - boxH * 0.5f) : el.getY(scaledH, boxH);
-        if (leftX + boxW > scaledW) leftX = Math.max(0.0f, scaledW - boxW);
+        float topY = cfg.lockToVanillaPosition ? (scaledH * 0.5f + (tw > 0.0f ? -41.0f : 9.0f) * s) : el.getY(scaledH, boxH);
+        if (boxW > scaledW) leftX = (scaledW - boxW) * 0.5f;
+        else if (leftX + boxW > scaledW) leftX = scaledW - boxW;
         if (topY + boxH > scaledH) topY = Math.max(0.0f, scaledH - boxH);
         float cx = leftX + boxW * 0.5f;
         el.setRenderedBounds(leftX, topY, boxW, boxH);
@@ -1658,7 +1689,7 @@ public final class HudRenderer {
         long max = rt.maxMemory();
         long used = rt.totalMemory() - rt.freeMemory();
         int pct = max > 0 ? (int) Math.max(0L, Math.min(100L, (used * 100L) / max)) : 0;
-        String text = "Mem: " + pct + "%";
+        String text = cfg.showInMb ? "Mem: " + (used >> 20) + "/" + (max >> 20) + " MB" : "Mem: " + pct + "%";
         String prevColor = st.textColor;
         if (cfg.colorBasedOnUsage) {
             st.textColor = pct < 50 ? cfg.lowMemColor : (pct < 80 ? cfg.medMemColor : cfg.highMemColor);

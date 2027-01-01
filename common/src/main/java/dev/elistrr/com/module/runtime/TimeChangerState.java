@@ -2,7 +2,6 @@ package dev.elistrr.com.module.runtime;
 
 import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.config.ModuleConfigs;
-import org.lwjgl.input.Keyboard;
 
 import java.util.Calendar;
 
@@ -72,10 +71,8 @@ public final class TimeChangerState {
         if (c.useRealCurrentTime) {
             return;
         }
-        int incCode = keyCode(c.increaseTimeKey);
-        int decCode = keyCode(c.decreaseTimeKey);
-        boolean inc = incCode > 0 && Keyboard.isKeyDown(incCode);
-        boolean dec = decCode > 0 && Keyboard.isKeyDown(decCode);
+        boolean inc = KeyHandling.isBindDown(c.increaseTimeKey);
+        boolean dec = KeyHandling.isBindDown(c.decreaseTimeKey);
         if (!inc && !dec) {
             lastKeyStepMs = 0L;
             return;
@@ -88,12 +85,5 @@ public final class TimeChangerState {
         int delta = inc ? 500 : -500;
         c.time = ((c.time + delta) % 24000 + 24000) % 24000;
         passageTicks = 0.0;
-    }
-
-    private static int keyCode(String name) {
-        if (name == null || name.trim().isEmpty() || "NONE".equalsIgnoreCase(name.trim())) {
-            return 0;
-        }
-        return Keyboard.getKeyIndex(name.trim().toUpperCase());
     }
 }

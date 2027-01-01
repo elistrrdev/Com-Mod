@@ -209,13 +209,17 @@ public final class ComGL {
         GL11.glDisable(GL11.GL_CULL_FACE);
         GL11.glDisable(GL11.GL_ALPHA_TEST);
         GL11.glEnable(GL11.GL_BLEND);
+        normalBlend();
+        GL11.glShadeModel(GL11.GL_SMOOTH);
+        GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_MODE, GL11.GL_MODULATE);
+    }
+
+    public static void normalBlend() {
         try {
             GL14.glBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
         } catch (Throwable ignored) {
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
         }
-        GL11.glShadeModel(GL11.GL_SMOOTH);
-        GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_MODE, GL11.GL_MODULATE);
     }
 
     public static Runnable afterOverlayHook = null;
@@ -637,6 +641,20 @@ public final class ComGL {
             drawRect(sx, sy, sw, sh, argb);
             return;
         }
+        DrawLists.Key key = new DrawLists.Key(1, argb, sw, sh, rTL, rTR, rBR, rBL, currentPixelScale, fade);
+        GL11.glPushMatrix();
+        GL11.glTranslatef(sx, sy, 0.0f);
+        if (!DrawLists.call(key)) {
+            boolean recorded = DrawLists.begin(key);
+            fillRoundedRect(sw, sh, rTL, rTR, rBR, rBL, argb);
+            if (recorded) {
+                DrawLists.end();
+            }
+        }
+        GL11.glPopMatrix();
+    }
+
+    private static void fillRoundedRect(float sw, float sh, float rTL, float rTR, float rBR, float rBL, int argb) {
         float half = 0.5f / Math.max(1.0f, currentPixelScale);
         float maxUsed = Math.max(Math.max(rTL, rTR), Math.max(rBR, rBL));
         int seg = Math.max(12, Math.min(24, (int) Math.ceil(maxUsed * currentPixelScale * 0.8f)));
@@ -646,14 +664,14 @@ public final class ComGL {
         float[] nx = new float[count];
         float[] ny = new float[count];
         int idx = 0;
-        idx = fillCornerPoints(px, py, nx, ny, idx, sx + sw - rTR, sy + rTR, rTR, -90.0f, 0.0f, seg);
-        idx = fillCornerPoints(px, py, nx, ny, idx, sx + sw - rBR, sy + sh - rBR, rBR, 0.0f, 90.0f, seg);
-        idx = fillCornerPoints(px, py, nx, ny, idx, sx + rBL, sy + sh - rBL, rBL, 90.0f, 180.0f, seg);
-        fillCornerPoints(px, py, nx, ny, idx, sx + rTL, sy + rTL, rTL, 180.0f, 270.0f, seg);
+        idx = fillCornerPoints(px, py, nx, ny, idx, sw - rTR, rTR, rTR, -90.0f, 0.0f, seg);
+        idx = fillCornerPoints(px, py, nx, ny, idx, sw - rBR, sh - rBR, rBR, 0.0f, 90.0f, seg);
+        idx = fillCornerPoints(px, py, nx, ny, idx, rBL, sh - rBL, rBL, 90.0f, 180.0f, seg);
+        fillCornerPoints(px, py, nx, ny, idx, rTL, rTL, rTL, 180.0f, 270.0f, seg);
 
         color(argb);
         GL11.glBegin(GL11.GL_TRIANGLE_FAN);
-        GL11.glVertex2f(sx + sw * 0.5f, sy + sh * 0.5f);
+        GL11.glVertex2f(sw * 0.5f, sh * 0.5f);
         for (int i = 0; i <= count; i++) {
             int k = i % count;
             GL11.glVertex2f(px[k] - nx[k] * half, py[k] - ny[k] * half);
@@ -682,9 +700,23 @@ public final class ComGL {
         float rBR = Math.min(br, maxR);
         float rBL = Math.min(bl, maxR);
         float r = Math.max(Math.max(rTL, rTR), Math.max(rBR, rBL));
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        DrawLists.Key key = new DrawLists.Key(2, argb, sw, sh, rTL, rTR, rBR, rBL, snappedLw, ps, currentPixelScale, fade);
+        GL11.glPushMatrix();
+        GL11.glTranslatef(sx, sy, 0.0f);
+        if (!DrawLists.call(key)) {
+            boolean recorded = DrawLists.begin(key);
+            fillRoundedOutline(sw, sh, rTL, rTR, rBR, rBL, r, snappedLw, ps, argb);
+            if (recorded) {
+                DrawLists.end();
+            }
+        }
+        GL11.glPopMatrix();
+    }
+
+    private static void fillRoundedOutline(float sw, float sh, float rTL, float rTR, float rBR, float rBL, float r, float snappedLw, float ps, int argb) {
         float half = snappedLw * 0.5f;
         float aa = aaFeather() * 0.65f;
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
         int seg = Math.max(10, Math.min(24, (int) Math.ceil(Math.max(1.0f, r) * ps * 0.8f)));
         int count = (seg + 1) * 4;
         float[] px = new float[count];
@@ -692,10 +724,10 @@ public final class ComGL {
         float[] nx = new float[count];
         float[] ny = new float[count];
         int idx = 0;
-        idx = fillCornerPoints(px, py, nx, ny, idx, sx + sw - rTR, sy + rTR, rTR, -90.0f, 0.0f, seg);
-        idx = fillCornerPoints(px, py, nx, ny, idx, sx + sw - rBR, sy + sh - rBR, rBR, 0.0f, 90.0f, seg);
-        idx = fillCornerPoints(px, py, nx, ny, idx, sx + rBL, sy + sh - rBL, rBL, 90.0f, 180.0f, seg);
-        fillCornerPoints(px, py, nx, ny, idx, sx + rTL, sy + rTL, rTL, 180.0f, 270.0f, seg);
+        idx = fillCornerPoints(px, py, nx, ny, idx, sw - rTR, rTR, rTR, -90.0f, 0.0f, seg);
+        idx = fillCornerPoints(px, py, nx, ny, idx, sw - rBR, sh - rBR, rBR, 0.0f, 90.0f, seg);
+        idx = fillCornerPoints(px, py, nx, ny, idx, rBL, sh - rBL, rBL, 90.0f, 180.0f, seg);
+        fillCornerPoints(px, py, nx, ny, idx, rTL, rTL, rTL, 180.0f, 270.0f, seg);
 
         GL11.glBegin(GL11.GL_QUAD_STRIP);
         for (int i = 0; i <= count; i++) {
@@ -762,13 +794,27 @@ public final class ComGL {
     }
 
     public static void drawArc(float cx, float cy, float radius, float thickness, float startDeg, float sweepDeg, int argb) {
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        DrawLists.Key key = new DrawLists.Key(3, argb, radius, thickness, startDeg, sweepDeg, currentPixelScale, fade);
+        GL11.glPushMatrix();
+        GL11.glTranslatef(cx, cy, 0.0f);
+        if (!DrawLists.call(key)) {
+            boolean recorded = DrawLists.begin(key);
+            fillArc(radius, thickness, startDeg, sweepDeg, argb);
+            if (recorded) {
+                DrawLists.end();
+            }
+        }
+        GL11.glPopMatrix();
+    }
+
+    private static void fillArc(float radius, float thickness, float startDeg, float sweepDeg, int argb) {
         int steps = Math.max(48, (int) Math.ceil(Math.abs(sweepDeg) * 1.5f));
         float inner = Math.max(0.0f, radius - thickness * 0.5f);
         float outer = radius + thickness * 0.5f;
         float aa = aaFeather();
         float innerFade = Math.max(0.0f, inner - aa);
         float outerFade = outer + aa;
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
 
         float[] cos = new float[steps + 1];
         float[] sin = new float[steps + 1];
@@ -781,26 +827,26 @@ public final class ComGL {
         GL11.glBegin(GL11.GL_QUAD_STRIP);
         for (int i = 0; i <= steps; i++) {
             colorAlphaScale(argb, 0.0f);
-            GL11.glVertex2f(cx + cos[i] * outerFade, cy + sin[i] * outerFade);
+            GL11.glVertex2f(cos[i] * outerFade, sin[i] * outerFade);
             color(argb);
-            GL11.glVertex2f(cx + cos[i] * outer, cy + sin[i] * outer);
+            GL11.glVertex2f(cos[i] * outer, sin[i] * outer);
         }
         GL11.glEnd();
 
         GL11.glBegin(GL11.GL_QUAD_STRIP);
         color(argb);
         for (int i = 0; i <= steps; i++) {
-            GL11.glVertex2f(cx + cos[i] * outer, cy + sin[i] * outer);
-            GL11.glVertex2f(cx + cos[i] * inner, cy + sin[i] * inner);
+            GL11.glVertex2f(cos[i] * outer, sin[i] * outer);
+            GL11.glVertex2f(cos[i] * inner, sin[i] * inner);
         }
         GL11.glEnd();
 
         GL11.glBegin(GL11.GL_QUAD_STRIP);
         for (int i = 0; i <= steps; i++) {
             color(argb);
-            GL11.glVertex2f(cx + cos[i] * inner, cy + sin[i] * inner);
+            GL11.glVertex2f(cos[i] * inner, sin[i] * inner);
             colorAlphaScale(argb, 0.0f);
-            GL11.glVertex2f(cx + cos[i] * innerFade, cy + sin[i] * innerFade);
+            GL11.glVertex2f(cos[i] * innerFade, sin[i] * innerFade);
         }
         GL11.glEnd();
     }

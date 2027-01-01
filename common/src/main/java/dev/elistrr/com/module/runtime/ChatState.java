@@ -279,8 +279,7 @@ public final class ChatState {
         }
         ModuleConfigs.ChatConfig c = cfg();
         if (inWorldNoGui && c.toggleChatVisibilityKey != null && !"NONE".equalsIgnoreCase(c.toggleChatVisibilityKey)) {
-            int code = Keyboard.getKeyIndex(c.toggleChatVisibilityKey.toUpperCase());
-            boolean down = code > 0 && Keyboard.isKeyDown(code);
+            boolean down = KeyHandling.isBindDown(c.toggleChatVisibilityKey);
             if (down && !toggleKeyWasDown) {
                 c.chatVisible = !c.chatVisible;
                 ComRuntime.getProfiles().saveDefaultStore();
@@ -290,18 +289,11 @@ public final class ChatState {
             toggleKeyWasDown = false;
         }
 
-        if (inWorldNoGui && c.chatPeekKey != null && !"NONE".equalsIgnoreCase(c.chatPeekKey)) {
-            int code = Keyboard.getKeyIndex(c.chatPeekKey.toUpperCase());
-            peekHeld = code > 0 && Keyboard.isKeyDown(code);
-        } else {
-            peekHeld = false;
-        }
+        peekHeld = inWorldNoGui && KeyHandling.isBindDown(c.chatPeekKey);
         ChatExtras.updateKeysAndPopups(inWorldNoGui, chatOpen, null);
 
         if (c.chatSearch && c.chatSearchKey != null && !"NONE".equalsIgnoreCase(c.chatSearchKey)) {
-            boolean ctrl = Keyboard.isKeyDown(Keyboard.KEY_LCONTROL) || Keyboard.isKeyDown(Keyboard.KEY_RCONTROL);
-            int code = Keyboard.getKeyIndex(c.chatSearchKey.toUpperCase());
-            boolean down = ctrl && code > 0 && Keyboard.isKeyDown(code);
+            boolean down = isCtrlDown() && KeyHandling.isBindDown(c.chatSearchKey);
             if (down && !searchKeyWasDown && (chatOpen || (inWorldNoGui && c.searchOutsideChat))) {
                 searchOpen = !searchOpen;
                 searchFocused = searchOpen;
@@ -311,6 +303,10 @@ public final class ChatState {
         } else {
             searchKeyWasDown = false;
         }
+    }
+
+    static boolean isCtrlDown() {
+        return Keyboard.isKeyDown(Keyboard.KEY_LCONTROL) || Keyboard.isKeyDown(Keyboard.KEY_RCONTROL);
     }
 
     public static boolean typeSearch(char typedChar, int keyCode) {
@@ -351,13 +347,6 @@ public final class ChatState {
         float t = elapsed / (float) durMs;
         float inv = 1.0f - t;
         return 9.0f * inv * inv;
-    }
-
-    public static boolean matchesSearch(String plain) {
-        if (!isEnabled() || !cfg().chatSearch || !searchOpen || searchQuery == null || searchQuery.isEmpty()) {
-            return true;
-        }
-        return ChatExtras.matchesSearchWithOperators(plain, searchQuery, cfg().caseSensitiveSearch, cfg().searchOperators);
     }
 
     public static int getAlphaScaledColor(int argb, float opacityScale) {

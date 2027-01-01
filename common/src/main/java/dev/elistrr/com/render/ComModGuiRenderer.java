@@ -90,7 +90,7 @@ public final class ComModGuiRenderer {
                 ComSettingsRenderer.handleWheel(wheel);
             } else if (view == ComGuiState.View.WAYPOINTS) {
                 ComWaypointsRenderer.handleWheel(wheel);
-            } else if (view == ComGuiState.View.MODULE_SETTINGS && ComModuleSettingsRenderer.isSupported(ComGuiState.getSelectedModuleId())) {
+            } else if (view == ComGuiState.View.MODULE_SETTINGS && ModuleRows.isSupported(ComGuiState.getSelectedModuleId())) {
                 ComModuleSettingsRenderer.handleWheel(wheel);
             } else {
                 scrollY = SCROLL.wheel(scrollY, wheel, 26.0f, maxScrollY);
@@ -510,7 +510,7 @@ public final class ComModGuiRenderer {
 
     private static void drawModuleSettings(Panel p, float scaledW, float scaledH, int displayW, int displayH, int mx, int my) {
         String id = ComGuiState.getSelectedModuleId();
-        if (id != null && ComModuleSettingsRenderer.isSupported(id)) {
+        if (id != null && ModuleRows.isSupported(id)) {
             ComModuleSettingsRenderer.render(id, p.contentX, p.contentY, p.contentW, p.contentH, scaledW, scaledH, displayW, displayH, mx, my);
             return;
         }
@@ -554,6 +554,10 @@ public final class ComModGuiRenderer {
         ComFont.medium().drawString("Text Color", px + 2.0f, noteY, 7.8f, 0xFFE5EAF2);
         ComUi.swatch(px + 90.0f, noteY - 1.0f, 9.0f, 9.0f, textCol);
         ComFont.regular().drawString(settings.globalTextColor, px + 104.0f, noteY + 0.5f, 7.2f, 0xFFB0B8C8);
+    }
+
+    public static boolean captureMouseKey(int button) {
+        return ComModuleSettingsRenderer.captureMouseKey(button) || ComSettingsRenderer.captureMouseKey(button);
     }
 
     public static boolean mouseClicked(int scaledW, int scaledH, int displayW, int displayH, int rawMouseX, int rawMouseY, int button) {
@@ -759,7 +763,7 @@ public final class ComModGuiRenderer {
 
     private static boolean clickModuleSettings(Panel p, int mx, int my) {
         String id = ComGuiState.getSelectedModuleId();
-        if (id != null && ComModuleSettingsRenderer.isSupported(id)) {
+        if (id != null && ModuleRows.isSupported(id)) {
             return ComModuleSettingsRenderer.mouseClicked(id, p.contentX, p.contentY, p.contentW, p.contentH, mx, my, 0);
         }
         float px = p.contentX;
@@ -802,7 +806,7 @@ public final class ComModGuiRenderer {
         if (ComGuiState.getView() == ComGuiState.View.WAYPOINTS && ComWaypointsRenderer.handleKeyTyped(typedChar, keyCode)) {
             return true;
         }
-        if (ComGuiState.getView() == ComGuiState.View.MODULE_SETTINGS && ComModuleSettingsRenderer.isSupported(ComGuiState.getSelectedModuleId()) && ComModuleSettingsRenderer.handleKeyTyped(typedChar, keyCode)) {
+        if (ComGuiState.getView() == ComGuiState.View.MODULE_SETTINGS && ModuleRows.isSupported(ComGuiState.getSelectedModuleId()) && ComModuleSettingsRenderer.handleKeyTyped(typedChar, keyCode)) {
             return true;
         }
         boolean ctrlDown = org.lwjgl.input.Keyboard.isKeyDown(29) || org.lwjgl.input.Keyboard.isKeyDown(157);

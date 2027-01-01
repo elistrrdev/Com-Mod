@@ -3,7 +3,6 @@ package dev.elistrr.com.module.runtime;
 import dev.elistrr.com.ComDebug;
 import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.config.ModuleConfigs;
-import org.lwjgl.input.Keyboard;
 
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
@@ -30,6 +29,7 @@ public final class ModuleSnapshots {
         public int durationTicks;
         public int maxDurationTicks;
         public int liquidColor = 0xFFFFFFFF;
+        public int icon = -1;
         public boolean isBad;
         public boolean permanent;
     }
@@ -71,8 +71,11 @@ public final class ModuleSnapshots {
 
     public static long totalWorldTime = 0L;
     public static long worldDayTime = 0L;
-    private static long lastDayTime = -1L;
-    private static int trackedCycleDays = 1;
+    private static final long READ_EVERY_NANOS = 50000000L;
+    private static final Mc.F WORLD_INFO = Mc.f("adm.x", "ahb.x");
+    private static final Mc.M DAY_TIME = Mc.m("ato.g", "ays.g");
+    private static Object readPlayer = null;
+    private static long readNanos = 0L;
 
     public static int targetKind = 0;
     public static float playerHealth = 20.0f;
@@ -140,22 +143,25 @@ public final class ModuleSnapshots {
     private ModuleSnapshots() {
     }
 
-    public static void updateDayRollover(long total, long dayTime) {
+    public static void updateDay(long total, Object world) {
         totalWorldTime = total;
-        if (lastDayTime >= 0L && dayTime < lastDayTime && (lastDayTime - dayTime) > 1000L) {
-            trackedCycleDays++;
-            ComDebug.log("day_counter rollover -> day " + trackedCycleDays);
-        }
-        lastDayTime = dayTime;
-        worldDayTime = dayTime;
+        Object day = DAY_TIME.call(WORLD_INFO.get(world));
+        worldDayTime = day instanceof Long ? ((Long) day).longValue() : total;
     }
 
     public static int getDisplayDay() {
-        ModuleConfigs.DayCounterConfig cfg = ComRuntime.getModuleConfigs().dayCounter;
-        if (cfg.useDayCycleTime) {
-            return Math.max(1, trackedCycleDays);
+        long time = ComRuntime.getModuleConfigs().dayCounter.useDayCycleTime ? Math.abs(worldDayTime) : Math.max(0L, totalWorldTime);
+        return (int) (time / 24000L) + 1;
+    }
+
+    public static boolean isDue(Object player) {
+        long now = System.nanoTime();
+        if (player == readPlayer && now - readNanos >= 0L && now - readNanos < READ_EVERY_NANOS) {
+            return false;
         }
-        return (int) (Math.max(0L, totalWorldTime) / 24000L) + 1;
+        readPlayer = player;
+        readNanos = now;
+        return true;
     }
 
     public static void updateMouseTracker(int dx, int dy, boolean inGui) {
@@ -211,8 +217,9 @@ public final class ModuleSnapshots {
         long now = System.nanoTime();
         float dt = lastKeyFadeNanos == 0L ? 0.016f : Math.min(0.1f, Math.max(0.001f, (now - lastKeyFadeNanos) / 1_000_000_000.0f));
         lastKeyFadeNanos = now;
-        int delayMs = ComRuntime.getModuleConfigs().keyStrokes.keyFadeDelay;
-        float speed = delayMs <= 0 ? 100.0f : (1000.0f / delayMs);
+        ModuleConfigs.KeyStrokesConfig cfg = ComRuntime.getModuleConfigs().keyStrokes;
+        float fadeMs = cfg.keyFadeDelay * cfg.animationDuration / 0.5f;
+        float speed = fadeMs <= 10.0f ? 100.0f : (1000.0f / fadeMs);
         boolean[] down = {keyW, keyA, keyS, keyD, keySpace, keyLmb, keyRmb};
         for (int i = 0; i < 7; i++) {
             float target = down[i] ? 1.0f : 0.0f;
@@ -232,16 +239,11 @@ public final class ModuleSnapshots {
             return;
         }
         String keyName = ComRuntime.getModuleConfigs().coordinates.copyKey;
-        if (keyName == null || keyName.trim().isEmpty() || "NONE".equalsIgnoreCase(keyName.trim())) {
-            copyKeyWasDown = false;
-            return;
-        }
-        int code = Keyboard.getKeyIndex(keyName.trim().toUpperCase());
-        boolean down = inWorldNoGui && code > 0 && Keyboard.isKeyDown(code);
+        boolean down = inWorldNoGui && KeyHandling.isBindDown(keyName);
         if (down && !copyKeyWasDown) {
             ModuleConfigs.CoordinatesConfig cfg = ComRuntime.getModuleConfigs().coordinates;
             String text = cfg.decimalCoords
-                ? String.format("%." + cfg.decimalPlaces + "f %." + cfg.decimalPlaces + "f %." + cfg.decimalPlaces + "f", Double.valueOf(posX), Double.valueOf(posY), Double.valueOf(posZ))
+                ? String.format(java.util.Locale.ROOT, "%." + cfg.decimalPlaces + "f %." + cfg.decimalPlaces + "f %." + cfg.decimalPlaces + "f", Double.valueOf(posX), Double.valueOf(posY), Double.valueOf(posZ))
                 : ((int) Math.floor(posX) + " " + (int) Math.floor(posY) + " " + (int) Math.floor(posZ));
             try {
                 Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
@@ -260,12 +262,7 @@ public final class ModuleSnapshots {
         }
         ModuleConfigs.ScoreboardConfig cfg = ComRuntime.getModuleConfigs().scoreboard;
         String keyName = cfg.toggleKey;
-        if (keyName == null || keyName.trim().isEmpty() || "NONE".equalsIgnoreCase(keyName.trim())) {
-            scoreboardToggleWasDown = false;
-            return;
-        }
-        int code = Keyboard.getKeyIndex(keyName.trim().toUpperCase());
-        boolean down = inWorldNoGui && code > 0 && Keyboard.isKeyDown(code);
+        boolean down = inWorldNoGui && KeyHandling.isBindDown(keyName);
         if (down && !scoreboardToggleWasDown) {
             scoreboardHiddenByKey = !scoreboardHiddenByKey;
             ComDebug.log("scoreboard toggle key -> hidden=" + scoreboardHiddenByKey);

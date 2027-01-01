@@ -7,12 +7,12 @@ import dev.elistrr.com.ComDebug;
 import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.config.ModuleConfigs;
 import dev.elistrr.com.config.SafeStore;
-import org.lwjgl.input.Keyboard;
 
 import java.io.File;
 import java.io.Reader;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
@@ -48,6 +48,9 @@ public final class WaypointManager {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final List<Waypoint> WAYPOINTS = new ArrayList<Waypoint>();
+    private static volatile List<Waypoint> renderable = null;
+    private static int renderableDimension = 0;
+    private static String renderableWorld = "";
     private static boolean loaded = false;
     private static boolean displayVisible = true;
     private static boolean wasDead = false;
@@ -103,6 +106,7 @@ public final class WaypointManager {
 
     public static synchronized void save() {
         ensureLoaded();
+        renderable = null;
         SafeStore.save(getFile(), GSON.toJson(WAYPOINTS));
     }
 
@@ -130,18 +134,29 @@ public final class WaypointManager {
         return out;
     }
 
-    public static synchronized List<Waypoint> getRenderable() {
+    public static List<Waypoint> getRenderable() {
+        if (!displayVisible || !ComRuntime.isModuleEnabled("waypoints")) {
+            return Collections.emptyList();
+        }
+        List<Waypoint> known = renderable;
+        if (known != null && renderableDimension == currentDimension && currentWorldKey.equals(renderableWorld)) {
+            return known;
+        }
+        return findRenderable();
+    }
+
+    private static synchronized List<Waypoint> findRenderable() {
         ensureLoaded();
         List<Waypoint> out = new ArrayList<Waypoint>();
-        if (!displayVisible || !ComRuntime.isModuleEnabled("waypoints")) {
-            return out;
-        }
         for (Waypoint wp : WAYPOINTS) {
             if (wp.visible && wp.dimension == currentDimension && currentWorldKey.equals(wp.worldKey)) {
                 out.add(wp);
             }
         }
-        return out;
+        renderableDimension = currentDimension;
+        renderableWorld = currentWorldKey;
+        renderable = Collections.unmodifiableList(out);
+        return renderable;
     }
 
     public static Integer resolveGroundY(int x, int y, int z, int dim) {
@@ -273,10 +288,10 @@ public final class WaypointManager {
             return 0;
         }
         ModuleConfigs.WaypointsConfig cfg = ComRuntime.getModuleConfigs().waypoints;
-        boolean mDown = isBindDown(cfg.keyMenu);
-        boolean cDown = isBindDown(cfg.keyCreate);
-        boolean qDown = isBindDown(cfg.keyQuickCreate);
-        boolean tDown = isBindDown(cfg.keyToggleDisplay);
+        boolean mDown = KeyHandling.isBindDown(cfg.keyMenu);
+        boolean cDown = KeyHandling.isBindDown(cfg.keyCreate);
+        boolean qDown = KeyHandling.isBindDown(cfg.keyQuickCreate);
+        boolean tDown = KeyHandling.isBindDown(cfg.keyToggleDisplay);
 
         int action = 0;
         if (tDown && !toggleKeyWasDown) {
@@ -298,14 +313,6 @@ public final class WaypointManager {
         quickKeyWasDown = qDown;
         toggleKeyWasDown = tDown;
         return action;
-    }
-
-    private static boolean isBindDown(String keyName) {
-        if (keyName == null || keyName.isEmpty() || "NONE".equalsIgnoreCase(keyName)) {
-            return false;
-        }
-        int code = Keyboard.getKeyIndex(keyName);
-        return code > 0 && Keyboard.isKeyDown(code);
     }
 
     public static String dimensionLabel(int dim) {

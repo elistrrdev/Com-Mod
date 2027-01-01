@@ -4,6 +4,8 @@ import dev.elistrr.com.ComDebug;
 import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.module.runtime.HudRenderer;
 import dev.elistrr.com.module.runtime.ModuleSnapshots;
+import dev.elistrr.com.module.runtime.ScoreRows;
+import dev.elistrr.com.module.runtime.TabRows;
 import dev.elistrr.com.render.ComGuiState;
 import dev.elistrr.com.render.SharpText;
 import dev.elistrr.com.v1_7_10.GameFont;
@@ -70,7 +72,6 @@ public abstract class GuiIngameMixin {
     private static Method mGetHealth;
     private static Method mGetMaxHealth;
     private static Method mGetTotalTime;
-    private static Method mGetDayTime;
     private static Method mGetBiome;
     private static Method mGetDebugRenders;
     private static Method mGetTextureManager;
@@ -89,6 +90,7 @@ public abstract class GuiIngameMixin {
     private static Method mPotNameKey;
     private static Method mPotIsBad;
     private static Method mPotColor;
+    private static Method mPotIcon;
     private static Method mI18nFormat;
     private static Object[] arrPotions;
     private static Method mObjScoreboard;
@@ -225,6 +227,7 @@ public abstract class GuiIngameMixin {
         mPotNameKey = rvClass.getMethod("a");
         mPotIsBad = rvClass.getMethod("f");
         mPotColor = rvClass.getMethod("j");
+        mPotIcon = rvClass.getMethod("e");
         arrPotions = (Object[]) rvClass.getField("a").get(null);
         mI18nFormat = Class.forName("brp").getMethod("a", String.class, Object[].class);
         Class<?> azxClass = Class.forName("azx");
@@ -245,7 +248,6 @@ public abstract class GuiIngameMixin {
         mFrDraw = frClass.getMethod("a", String.class, int.class, int.class, int.class, boolean.class);
         fFrHeight = frClass.getField("a");
         mGetTotalTime = worldClass.getMethod("I");
-        mGetDayTime = worldClass.getMethod("J");
         mGetBiome = worldClass.getMethod("a", int.class, int.class);
         mGetDebugRenders = rgClass.getMethod("d");
         mGetTextureManager = mcClass.getMethod("P");
@@ -390,6 +392,7 @@ public abstract class GuiIngameMixin {
         if (player == null || world == null) {
             ModuleSnapshots.SCOREBOARD_LINES.clear();
             ModuleSnapshots.scoreboardTitle = "";
+            dev.elistrr.com.module.runtime.NickHiderState.clearOthers();
             return;
         }
         try {
@@ -404,34 +407,7 @@ public abstract class GuiIngameMixin {
         ModuleSnapshots.posY = fPosY.getDouble(player);
         ModuleSnapshots.posZ = fPosZ.getDouble(player);
         try {
-            Object selfName = player.getClass().getMethod("b_").invoke(player);
-            if (selfName != null) {
-                dev.elistrr.com.module.runtime.NickHiderState.setLocalPlayerName(selfName.toString());
-            }
-            if (dev.elistrr.com.module.runtime.NickHiderState.isEnabled() && dev.elistrr.com.module.runtime.NickHiderState.cfg().hideOthersNames) {
-                java.util.List<?> pe = (java.util.List<?>) Class.forName("ahb").getField("h").get(world);
-                if (pe != null) {
-                    for (int i = 0; i < pe.size(); i++) {
-                        Object p = pe.get(i);
-                        if (p != null && p != player) {
-                            Object pn = p.getClass().getMethod("b_").invoke(p);
-                            if (pn != null) dev.elistrr.com.module.runtime.NickHiderState.registerOtherPlayer(pn.toString());
-                        }
-                    }
-                }
-                Object nh = Class.forName("bao").getMethod("v").invoke(mc);
-                if (nh != null) {
-                    java.util.List<?> infoList = (java.util.List<?>) Class.forName("bjb").getField("b").get(nh);
-                    if (infoList != null) {
-                        for (int i = 0; i < infoList.size(); i++) {
-                            Object info = infoList.get(i);
-                            if (info == null) continue;
-                            Object name = Class.forName("bgu").getField("a").get(info);
-                            if (name != null) dev.elistrr.com.module.runtime.NickHiderState.registerOtherPlayer(name.toString());
-                        }
-                    }
-                }
-            }
+            dev.elistrr.com.module.runtime.PlayerNames.update(mc, world, player);
         } catch (Throwable ignored) {
         }
         ModuleSnapshots.yaw = fYaw.getFloat(player);
@@ -443,8 +419,24 @@ public abstract class GuiIngameMixin {
         ModuleSnapshots.totalArmor = ((Integer) mGetTotalArmor.invoke(player)).intValue();
 
         long totalT = ((Long) mGetTotalTime.invoke(world)).longValue();
-        long dayT = ((Long) mGetDayTime.invoke(world)).longValue();
-        ModuleSnapshots.updateDayRollover(totalT, dayT);
+        ModuleSnapshots.updateDay(totalT, world);
+
+        Object mop = fObjectMouseOver.get(mc);
+        Object hitEnt = mop == null ? null : fEntityHit.get(mop);
+        if (hitEnt == null) {
+            ModuleSnapshots.targetKind = 0;
+        } else if (cIMob.isInstance(hitEnt)) {
+            ModuleSnapshots.targetKind = 2;
+        } else if (cAnimal.isInstance(hitEnt) || cVillager.isInstance(hitEnt) || cPlayer.isInstance(hitEnt)) {
+            ModuleSnapshots.targetKind = 1;
+        } else {
+            ModuleSnapshots.targetKind = 0;
+        }
+
+        lastPartialTicks = partialTicks;
+        if (!ModuleSnapshots.isDue(player)) {
+            return;
+        }
 
         Object biome = mGetBiome.invoke(world, Integer.valueOf((int) Math.floor(ModuleSnapshots.posX)), Integer.valueOf((int) Math.floor(ModuleSnapshots.posZ)));
         if (biome != null) {
@@ -463,18 +455,6 @@ public abstract class GuiIngameMixin {
                     ModuleSnapshots.cRenderers = raw.substring(start, Math.min(end, raw.length()));
                 }
             }
-        }
-
-        Object mop = fObjectMouseOver.get(mc);
-        Object hitEnt = mop == null ? null : fEntityHit.get(mop);
-        if (hitEnt == null) {
-            ModuleSnapshots.targetKind = 0;
-        } else if (cIMob.isInstance(hitEnt)) {
-            ModuleSnapshots.targetKind = 2;
-        } else if (cAnimal.isInstance(hitEnt) || cVillager.isInstance(hitEnt) || cPlayer.isInstance(hitEnt)) {
-            ModuleSnapshots.targetKind = 1;
-        } else {
-            ModuleSnapshots.targetKind = 0;
         }
 
         Object inv = fInventory.get(player);
@@ -552,7 +532,6 @@ public abstract class GuiIngameMixin {
         }
         dev.elistrr.com.module.runtime.ItemCatalog.healingPotionCount = potCount;
         dev.elistrr.com.module.runtime.ItemCatalog.soupCount = soupCnt;
-        lastPartialTicks = partialTicks;
         ModuleSnapshots.ItemSlot held = ModuleSnapshots.ARMOR_SLOTS[0];
         int useCount = ((Integer) mGetUseCount.invoke(player)).intValue();
         if (useCount > 0 && held.nativeStack != null && cBow.isInstance(mGetStackItem.invoke(held.nativeStack))) {
@@ -610,6 +589,7 @@ public abstract class GuiIngameMixin {
                 entry.name = String.valueOf(mI18nFormat.invoke(null, key, new Object[0]));
                 entry.isBad = Boolean.TRUE.equals(mPotIsBad.invoke(rv));
                 entry.liquidColor = ((Integer) mPotColor.invoke(rv)).intValue();
+                entry.icon = ((Integer) mPotIcon.invoke(rv)).intValue();
                 ModuleSnapshots.ACTIVE_POTIONS.add(entry);
             }
         }
@@ -662,60 +642,35 @@ public abstract class GuiIngameMixin {
         ModuleSnapshots.menuScoreboard = null;
         try {
             ensureReflect();
-            ModuleSnapshots.SCOREBOARD_LINES.clear();
-            if (objective == null) {
+            final Object fr = fontRenderer;
+            if (objective == null || fr == null) {
+                ModuleSnapshots.SCOREBOARD_LINES.clear();
                 ModuleSnapshots.scoreboardTitle = "";
                 return;
             }
-            ModuleSnapshots.scoreboardTitle = String.valueOf(mObjDisplay.invoke(objective));
-            Object sb = mObjScoreboard.invoke(objective);
-            java.util.Collection<?> scores = (java.util.Collection<?>) mSbScores.invoke(sb, objective);
-            java.util.List<Object> filtered = new java.util.ArrayList<Object>();
-            if (scores != null) {
-                for (Object sc : scores) {
-                    if (sc == null) continue;
-                    String pName = String.valueOf(mScoreName.invoke(sc));
-                    if (pName != null && !pName.startsWith("#")) {
-                        filtered.add(sc);
-                    }
-                }
-                if (filtered.size() > 15) {
-                    filtered = new java.util.ArrayList<Object>(filtered.subList(filtered.size() - 15, filtered.size()));
-                }
-                for (int i = filtered.size() - 1; i >= 0; i--) {
-                    Object sc = filtered.get(i);
-                    String pName = String.valueOf(mScoreName.invoke(sc));
-                    Object team = mSbPlayerTeam.invoke(sb, pName);
-                    String formatted = String.valueOf(mTeamFormat.invoke(null, team, pName));
-                    ModuleSnapshots.ScoreboardLine ln = new ModuleSnapshots.ScoreboardLine();
-                    ln.text = formatted;
-                    ln.score = ((Integer) mScoreVal.invoke(sc)).intValue();
-                    ModuleSnapshots.SCOREBOARD_LINES.add(ln);
-                }
+            dev.elistrr.com.config.ModuleConfigs.ScoreboardConfig cfg = ComRuntime.getModuleConfigs().scoreboard;
+            if (!ScoreRows.isFresh(objective, cfg.hideNumbers)) {
+                comFillScoreboard(objective, fr, cfg.hideNumbers);
             }
             if (!ComRuntime.isModuleEnabled("scoreboard")) {
                 return;
             }
             ci.cancel();
-            dev.elistrr.com.config.ModuleConfigs.ScoreboardConfig cfg = ComRuntime.getModuleConfigs().scoreboard;
-            if (cfg.hideScoreboard || ModuleSnapshots.scoreboardHiddenByKey || filtered.isEmpty() || fontRenderer == null) {
+            if (cfg.hideScoreboard || ModuleSnapshots.scoreboardHiddenByKey || ScoreRows.ROWS.isEmpty()) {
                 return;
             }
-            final Object fr = fontRenderer;
-            final Object board = sb;
-            final java.util.List<Object> rows = filtered;
             final int sw = width;
             final int sh = height;
             if (ComGuiState.isMenuOpen()) {
                 ModuleSnapshots.menuScoreboard = new Runnable() {
                     @Override
                     public void run() {
-                        comDrawScoreboard(fr, board, rows, sw, sh);
+                        comDrawScoreboard(fr, sw, sh);
                     }
                 };
                 return;
             }
-            comDrawScoreboard(fr, board, rows, sw, sh);
+            comDrawScoreboard(fr, sw, sh);
         } catch (Throwable ex) {
             ComDebug.log("1.7.10 scoreboard error: " + ex);
         }
@@ -739,32 +694,52 @@ public abstract class GuiIngameMixin {
         return text.replaceAll("\u00a7.", "").trim().isEmpty();
     }
 
-    private static void comDrawScoreboard(Object fontRenderer, Object sb, java.util.List<Object> filtered, int width, int height) {
+    private static void comFillScoreboard(Object objective, Object fr, boolean hideNumbers) throws Exception {
+        ModuleSnapshots.SCOREBOARD_LINES.clear();
+        ModuleSnapshots.scoreboardTitle = String.valueOf(mObjDisplay.invoke(objective));
+        ScoreRows.titleWidth = ((Integer) mFrWidth.invoke(fr, ModuleSnapshots.scoreboardTitle)).intValue();
+        ScoreRows.width = ScoreRows.titleWidth;
+        Object sb = mObjScoreboard.invoke(objective);
+        java.util.Collection<?> scores = (java.util.Collection<?>) mSbScores.invoke(sb, objective);
+        java.util.List<Object> filtered = new java.util.ArrayList<Object>();
+        if (scores != null) {
+            for (Object sc : scores) {
+                if (sc != null && !String.valueOf(mScoreName.invoke(sc)).startsWith("#")) {
+                    filtered.add(sc);
+                }
+            }
+        }
+        for (int i = Math.max(0, filtered.size() - 15); i < filtered.size(); i++) {
+            Object sc = filtered.get(i);
+            String pName = String.valueOf(mScoreName.invoke(sc));
+            ScoreRows.Row row = new ScoreRows.Row();
+            row.name = String.valueOf(mTeamFormat.invoke(null, mSbPlayerTeam.invoke(sb, pName), pName));
+            int value = ((Integer) mScoreVal.invoke(sc)).intValue();
+            row.score = hideNumbers ? "" : "\u00a7c" + value;
+            row.scoreWidth = hideNumbers ? 0 : ((Integer) mFrWidth.invoke(fr, row.score)).intValue();
+            ScoreRows.width = Math.max(ScoreRows.width, ((Integer) mFrWidth.invoke(fr, hideNumbers ? row.name : row.name + ": " + row.score)).intValue());
+            ScoreRows.ROWS.add(row);
+            ModuleSnapshots.ScoreboardLine ln = new ModuleSnapshots.ScoreboardLine();
+            ln.text = row.name;
+            ln.score = value;
+            ModuleSnapshots.SCOREBOARD_LINES.add(0, ln);
+        }
+    }
+
+    private static void comDrawScoreboard(Object fontRenderer, int width, int height) {
         try {
             dev.elistrr.com.config.ModuleConfigs.ScoreboardConfig cfg = ComRuntime.getModuleConfigs().scoreboard;
             int fontH = fFrHeight.getInt(fontRenderer);
             String title = ModuleSnapshots.scoreboardTitle;
-            int maxW = ((Integer) mFrWidth.invoke(fontRenderer, title)).intValue();
-            java.util.List<String> lineNames = new java.util.ArrayList<String>(filtered.size());
-            java.util.List<String> lineScores = new java.util.ArrayList<String>(filtered.size());
-            for (int i = 0; i < filtered.size(); i++) {
-                Object sc = filtered.get(i);
-                String pName = String.valueOf(mScoreName.invoke(sc));
-                Object team = mSbPlayerTeam.invoke(sb, pName);
-                String left = String.valueOf(mTeamFormat.invoke(null, team, pName));
-                String right = cfg.hideNumbers ? "" : ("\u00a7c" + ((Integer) mScoreVal.invoke(sc)).intValue());
-                lineNames.add(left);
-                lineScores.add(right);
-                int w = ((Integer) mFrWidth.invoke(fontRenderer, cfg.hideNumbers ? left : (left + ": " + right))).intValue();
-                if (w > maxW) maxW = w;
-            }
+            int maxW = ScoreRows.width;
+            int count = ScoreRows.ROWS.size();
             float scale = cfg.useMcGuiScale ? 1.0f : cfg.scale;
             float s = scale;
             float ratio = dev.elistrr.com.render.VanillaFont.fit(s, org.lwjgl.opengl.Display.getWidth() / (float) width) / s;
             float textW = maxW * Math.max(1.0f, ratio);
             float boxW = textW + 4.0f;
             float hdrH = fontH + 2.0f;
-            float bodyH = filtered.size() * fontH;
+            float bodyH = count * fontH;
             float boxH = hdrH + bodyH;
             dev.elistrr.com.hud.HudElement el = HudRenderer.findElement("scoreboard");
             float drawX;
@@ -805,18 +780,15 @@ public abstract class GuiIngameMixin {
                 GL11.glEnable(GL11.GL_TEXTURE_2D);
                 GL11.glEnable(GL11.GL_BLEND);
                 GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
-                int titleW = ((Integer) mFrWidth.invoke(fontRenderer, title)).intValue();
                 SharpText text = new SharpText();
-                text.add(title, 2.0f + (textW - titleW * ratio) * 0.5f, 1.0f, 0xFFFFFFFF, cfg.textShadow);
-                for (int i = 0; i < filtered.size(); i++) {
-                    int rowIdx = filtered.size() - 1 - i;
+                text.add(title, 2.0f + (textW - ScoreRows.titleWidth * ratio) * 0.5f, 1.0f, 0xFFFFFFFF, cfg.textShadow);
+                for (int i = 0; i < count; i++) {
+                    int rowIdx = count - 1 - i;
                     int ry = (int) (hdrH + rowIdx * fontH);
-                    String left = lineNames.get(i);
-                    String right = lineScores.get(i);
-                    text.add(left, 2, ry, 0xFFFFFFFF, cfg.textShadow);
-                    if (!cfg.hideNumbers && !right.isEmpty()) {
-                        int rw = ((Integer) mFrWidth.invoke(fontRenderer, right)).intValue();
-                        text.add(right, boxW - rw * ratio - 1.0f, ry, 0xFFFFFFFF, cfg.textShadow);
+                    ScoreRows.Row row = ScoreRows.ROWS.get(i);
+                    text.add(row.name, 2, ry, 0xFFFFFFFF, cfg.textShadow);
+                    if (!cfg.hideNumbers) {
+                        text.add(row.score, boxW - row.scoreWidth * ratio - 1.0f, ry, 0xFFFFFFFF, cfg.textShadow);
                     }
                 }
                 text.draw(new GameFont(fontRenderer, mFrDraw), boxW, boxH, px);
@@ -965,34 +937,63 @@ public abstract class GuiIngameMixin {
         }
     }
 
+    private static Field comTabConnection;
+    private static Field comTabMax;
+    private static Field comTabList;
+    private static Field comTabName;
+    private static Field comTabPing;
+    private static Method comTabSelf;
+
+    private static void comFillTab(Object mc, Object player, Object fr, Object nh, dev.elistrr.com.config.ModuleConfigs.TabEditorConfig cfg) throws Exception {
+        java.util.List<?> infos = (java.util.List<?>) comTabList.get(nh);
+        if (infos == null) {
+            return;
+        }
+        String selfName = String.valueOf(comTabSelf.invoke(player));
+        Object world = fWorld.get(mc);
+        Object scoreboard = world == null ? null : mWorldScoreboard.invoke(world);
+        int top = 0;
+        for (Object info : infos) {
+            if (info == null) continue;
+            TabRows.Row row = new TabRows.Row();
+            row.name = String.valueOf(comTabName.get(info));
+            if (cfg.hideHypixelNpc && dev.elistrr.com.module.runtime.TabEditorState.isHypixelNpc(row.name, row.name, null)) continue;
+            row.self = row.name.equalsIgnoreCase(selfName);
+            row.shown = comTabName(scoreboard, row.name);
+            row.ping = comTabPing.getInt(info);
+            row.pingText = String.valueOf(Math.max(0, row.ping));
+            row.pingWidth = ((Integer) mFrWidth.invoke(fr, row.pingText)).intValue();
+            if (row.self && cfg.moveSelfToTop) TabRows.ROWS.add(top++, row);
+            else TabRows.ROWS.add(row);
+        }
+    }
+
     private void render1710CustomTab(Object mc, int sw, int sh) {
         try {
             dev.elistrr.com.config.ModuleConfigs.TabEditorConfig cfg = dev.elistrr.com.module.runtime.TabEditorState.cfg();
             Object player = fPlayer.get(mc);
             Object fr = fFontRenderer.get(mc);
             if (player == null || fr == null) return;
-            Object nh = Class.forName("bjk").getField("a").get(player);
+            if (comTabConnection == null) {
+                comTabMax = Class.forName("bjb").getField("c");
+                comTabList = Class.forName("bjb").getField("b");
+                comTabName = Class.forName("bjl").getField("a");
+                comTabPing = Class.forName("bjl").getField("b");
+                comTabSelf = Class.forName("yz").getMethod("b_");
+                comTabConnection = Class.forName("bjk").getField("a");
+            }
+            Object nh = comTabConnection.get(player);
             if (nh == null) return;
-            java.util.List<?> rawList = (java.util.List<?>) Class.forName("bjb").getField("b").get(nh);
-            int maxPlayers = Class.forName("bjb").getField("c").getInt(nh);
-            String selfName = String.valueOf(Class.forName("yz").getMethod("b_").invoke(player));
-            Field fName = Class.forName("bjl").getField("a");
-            Field fPing = Class.forName("bjl").getField("b");
-            Object world = fWorld.get(mc);
-            Object scoreboard = world == null ? null : Class.forName("ahb").getMethod("W").invoke(world);
-
-            java.util.List<Object> list = new java.util.ArrayList<Object>();
-            java.util.List<Object> selfList = new java.util.ArrayList<Object>();
-            if (rawList != null) {
-                for (Object info : rawList) {
-                    if (info == null) continue;
-                    String nm = String.valueOf(fName.get(info));
-                    if (cfg.hideHypixelNpc && dev.elistrr.com.module.runtime.TabEditorState.isHypixelNpc(nm, nm, null)) continue;
-                    if (cfg.moveSelfToTop && nm.equalsIgnoreCase(selfName)) selfList.add(info);
-                    else list.add(info);
+            int maxPlayers = comTabMax.getInt(nh);
+            if (!TabRows.isFresh(player, nh)) {
+                try {
+                    comFillTab(mc, player, fr, nh, cfg);
+                } catch (Exception ex) {
+                    TabRows.drop();
+                    throw ex;
                 }
             }
-            list.addAll(0, selfList);
+            java.util.List<TabRows.Row> list = TabRows.ROWS;
             int totalSlots = Math.max(list.size(), Math.min(80, Math.max(1, maxPlayers)));
             int rows = totalSlots;
             int cols = 1;
@@ -1032,10 +1033,9 @@ public abstract class GuiIngameMixin {
                 for (int i = 0; i < totalSlots; i++) {
                     int sx = (i % cols) * colW;
                     int sy = (i / cols) * 9;
-                    Object info = i < list.size() ? list.get(i) : null;
-                    int ping = info == null ? 0 : fPing.getInt(info);
-                    String nm = info == null ? "" : String.valueOf(fName.get(info));
-                    boolean isSelf = info != null && nm.equalsIgnoreCase(selfName);
+                    TabRows.Row info = i < list.size() ? list.get(i) : null;
+                    int ping = info == null ? 0 : info.ping;
+                    boolean isSelf = info != null && info.self;
                     int rCol;
                     if (isSelf && cfg.highlightOwnName) {
                         int ownC = dev.elistrr.com.module.runtime.TabEditorState.parseArgb(cfg.ownNameColor, 0x66FF0000);
@@ -1052,14 +1052,11 @@ public abstract class GuiIngameMixin {
                     int nameCol = (isSelf && cfg.highlightOwnName) ? (dev.elistrr.com.module.runtime.TabEditorState.parseArgb(cfg.ownNameColor, 0xFFFF0000) | 0xFF000000) : 0xFFFFFFFF;
                     GL11.glEnable(GL11.GL_TEXTURE_2D);
                     GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
-                    String shown = comTabName(scoreboard, nm);
-                    if (comIsBlank(shown)) continue;
-                    text.add(shown, sx, sy, nameCol, cfg.addShadowForName);
+                    if (comIsBlank(info.shown)) continue;
+                    text.add(info.shown, sx, sy, nameCol, cfg.addShadowForName);
                     if (!cfg.hidePing && (!cfg.hidePingIfOver500 || ping <= 500)) {
                         if (cfg.displayPingAsNumber) {
-                            String pStr = String.valueOf(Math.max(0, ping));
-                            int pw = ((Integer) mFrWidth.invoke(fr, pStr)).intValue();
-                            text.add(pStr, sx + colW - pw * ratio - 2.0f, sy, dev.elistrr.com.module.runtime.TabEditorState.getPingColor(ping), cfg.pingNumberShadow);
+                            text.add(info.pingText, sx + colW - info.pingWidth * ratio - 2.0f, sy, dev.elistrr.com.module.runtime.TabEditorState.getPingColor(ping), cfg.pingNumberShadow);
                         } else {
                             dev.elistrr.com.module.runtime.TabPreview.drawPingBars(sx + colW - 12, sy, ping);
                         }

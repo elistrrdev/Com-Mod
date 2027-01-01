@@ -158,4 +158,14 @@ public abstract class RenderGlobalSkyMixin {
         } catch (Throwable ignored) {
         }
     }
+
+    @Inject(method = "a(Lpk;Lbia;F)V", at = @At("HEAD"), remap = false)
+    private void comEntitiesBegin(@Coerce Object viewer, @Coerce Object camera, float partialTicks, CallbackInfo ci) {
+        dev.elistrr.com.module.runtime.HitboxState.beginEntities();
+    }
+
+    @Inject(method = "a(Lpk;Lbia;F)V", at = @At("RETURN"), remap = false)
+    private void comEntitiesEnd(@Coerce Object viewer, @Coerce Object camera, float partialTicks, CallbackInfo ci) {
+        dev.elistrr.com.module.runtime.HitboxState.endEntities();
+    }
 }

@@ -5,6 +5,9 @@ import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class KeyHandling {
     private static final Mc.F ALL = Mc.f("avb.a", "bal.a");
@@ -25,6 +28,9 @@ public final class KeyHandling {
         SNEAK,
         SPRINT
     };
+
+    private static final int MOUSE_OFFSET = 100;
+    private static final Map<String, Integer> CODES = new ConcurrentHashMap<String, Integer>();
 
     private KeyHandling() {
     }
@@ -82,17 +88,53 @@ public final class KeyHandling {
 
     private static boolean isHeld(int code) {
         if (code < 0) {
-            return Mouse.isCreated() && Mouse.isButtonDown(code + 100);
+            int button = code + MOUSE_OFFSET;
+            return Mouse.isCreated() && button >= 0 && button < Mouse.getButtonCount() && Mouse.isButtonDown(button);
         }
-        return code < Keyboard.KEYBOARD_SIZE && Keyboard.isCreated() && Keyboard.isKeyDown(code);
+        return code > 0 && code < Keyboard.KEYBOARD_SIZE && Keyboard.isCreated() && Keyboard.isKeyDown(code);
+    }
+
+    public static int codeOf(String name) {
+        if (name == null) {
+            return 0;
+        }
+        Integer known = CODES.get(name);
+        if (known == null) {
+            known = Integer.valueOf(findCode(name.trim().toUpperCase(Locale.ROOT)));
+            CODES.put(name, known);
+        }
+        return known.intValue();
+    }
+
+    private static int findCode(String key) {
+        if (key.isEmpty() || "NONE".equals(key)) {
+            return 0;
+        }
+        if (key.startsWith("MOUSE") || key.startsWith("BUTTON")) {
+            try {
+                return Integer.parseInt(key.replaceAll("[^0-9]", "")) - MOUSE_OFFSET;
+            } catch (NumberFormatException ignored) {
+                return 0;
+            }
+        }
+        return Keyboard.getKeyIndex(key);
+    }
+
+    public static String mouseName(int button) {
+        return "BUTTON" + button;
+    }
+
+    public static boolean isMouse(String name, int button) {
+        return codeOf(name) == button - MOUSE_OFFSET;
+    }
+
+    public static String label(String name) {
+        int code = codeOf(name);
+        return code < 0 ? "MOUSE " + (code + MOUSE_OFFSET + 1) : name;
     }
 
     public static boolean isBindDown(String name) {
-        if (name == null || name.trim().isEmpty() || "NONE".equalsIgnoreCase(name.trim())) {
-            return false;
-        }
-        int code = Keyboard.getKeyIndex(name.trim().toUpperCase());
-        return code > 0 && Keyboard.isKeyDown(code);
+        return isHeld(codeOf(name));
     }
 
     public static boolean isDropStackDown() {

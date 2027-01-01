@@ -752,7 +752,6 @@ public class ModuleConfigs {
         public boolean animate = false;
         public boolean animateExpanded = false;
         public String animationType = "Stacked";
-        public String timerType = "Half";
         public String animationStyle = "Ripple";
         public float animationDuration = 0.5f;
         public String timingFunction = "Linear";
@@ -1058,7 +1057,6 @@ public class ModuleConfigs {
         public boolean showMarkerValue = true;
         public String waypointsMode = "ABOVE";
         public String teammatesMode = "ABOVE";
-        public String externalMarkersMode = "BELOW";
         public String markerColor = "#ffffffff";
         public String directionColor = "#ffffffff";
         public HudStyleConfig style = new HudStyleConfig();
@@ -1080,7 +1078,6 @@ public class ModuleConfigs {
             if (hudStyle == null || hudStyle.isEmpty()) hudStyle = "Normal";
             if (waypointsMode == null || waypointsMode.isEmpty()) waypointsMode = "ABOVE";
             if (teammatesMode == null || teammatesMode.isEmpty()) teammatesMode = "ABOVE";
-            if (externalMarkersMode == null || externalMarkersMode.isEmpty()) externalMarkersMode = "BELOW";
             if (markerColor == null || markerColor.isEmpty()) markerColor = "#ffffffff";
             if (directionColor == null || directionColor.isEmpty()) directionColor = "#ffffffff";
         }
@@ -1639,6 +1636,7 @@ public class ModuleConfigs {
     }
 
     public static class MemoryUsageConfig {
+        public boolean showInMb = false;
         public boolean colorBasedOnUsage = true;
         public String lowMemColor = "#ff55ff55";
         public String medMemColor = "#ffffff55";

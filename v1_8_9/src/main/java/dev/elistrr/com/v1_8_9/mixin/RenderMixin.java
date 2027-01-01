@@ -1,7 +1,6 @@
 package dev.elistrr.com.v1_8_9.mixin;
 
 import dev.elistrr.com.ComRuntime;
-import dev.elistrr.com.config.ModuleConfigs;
 import dev.elistrr.com.module.runtime.NametagsState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -14,7 +13,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.util.Collection;
 
 @Mixin(targets = "biv", remap = false)
 public abstract class RenderMixin {
@@ -23,12 +21,6 @@ public abstract class RenderMixin {
     private static Field fMcSettings;
     private static Field fThirdPerson;
     private static Method mGuiEnabled;
-    private static Method mGetNetHandler;
-    private static Method mGetPlayerMap;
-    private static Method mInfoProfile;
-    private static Method mInfoPing;
-    private static Method mGetEntityName;
-    private static Class<?> cPlayer;
     private static boolean comLabelIsLocal = false;
     private static Object comCurrentLabelEntity = null;
 
@@ -41,37 +33,6 @@ public abstract class RenderMixin {
         fMcSettings = ave.getField("t");
         fThirdPerson = Class.forName("avh").getField("aB");
         mGuiEnabled = ave.getMethod("v");
-        mGetNetHandler = ave.getMethod("u");
-        mGetPlayerMap = Class.forName("bcy").getMethod("d");
-        Class<?> bdc = Class.forName("bdc");
-        mInfoProfile = bdc.getMethod("a");
-        mInfoPing = bdc.getMethod("c");
-        cPlayer = Class.forName("wn");
-        mGetEntityName = Class.forName("pk").getMethod("e_");
-    }
-
-    private static int lookupPlayerPing(Object mc, Object entity) {
-        if (mc == null || entity == null || !cPlayer.isInstance(entity)) return -1;
-        try {
-            Object targetName = mGetEntityName.invoke(entity);
-            if (targetName == null) return -1;
-            String tn = targetName.toString();
-            Object nh = mGetNetHandler.invoke(mc);
-            if (nh == null) return -1;
-            Collection<?> list = (Collection<?>) mGetPlayerMap.invoke(nh);
-            if (list == null) return -1;
-            for (Object info : list) {
-                if (info == null) continue;
-                Object gp = mInfoProfile.invoke(info);
-                if (gp == null) continue;
-                Object gn = gp.getClass().getMethod("getName").invoke(gp);
-                if (gn != null && tn.equalsIgnoreCase(gn.toString())) {
-                    return ((Integer) mInfoPing.invoke(info)).intValue();
-                }
-            }
-        } catch (Throwable ignored) {
-        }
-        return -1;
     }
 
     @ModifyVariable(
@@ -82,17 +43,10 @@ public abstract class RenderMixin {
         remap = false
     )
     private String comAppendPingToNametag(String str) {
-        if (!ComRuntime.isModuleEnabled("ping") || comCurrentLabelEntity == null) return str;
-        ModuleConfigs.PingConfig pc = ComRuntime.getModuleConfigs().ping;
-        if (!pc.pingNametag || !pc.renderPingAboveNames || str == null) return str;
+        if (comCurrentLabelEntity == null || !ComRuntime.isModuleEnabled("ping")) return str;
         try {
             ensureRefs();
-            Object mc = fMcInstance.get(null);
-            int ping = lookupPlayerPing(mc, comCurrentLabelEntity);
-            if (ping >= 0) {
-                String col = ping < 65 ? "\u00a7a" : (ping < 120 ? "\u00a7e" : (ping < 250 ? "\u00a7c" : "\u00a74"));
-                return str + " " + col + ping + "ms";
-            }
+            return dev.elistrr.com.module.runtime.PlayerNames.withPing(str, fMcInstance.get(null), comCurrentLabelEntity);
         } catch (Throwable ignored) {
         }
         return str;

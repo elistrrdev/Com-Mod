@@ -17,14 +17,17 @@ public final class IconTint {
     private static final Mc.M BIND = Mc.m("bmj.a", "bqf.a", "jy|bqx");
     private static final Mc.M BIND_ID = Mc.m("bfl.i", "bao.B", int.class);
     private static int texture = -1;
-    private static String builtFor = null;
+    private static boolean built = false;
+    private static final Object[] BUILT_FOR = new Object[3];
+    private static boolean builtHealth = false;
+    private static boolean builtHunger = false;
     private static boolean bound = false;
 
     private IconTint() {
     }
 
     static void reset() {
-        builtFor = null;
+        built = false;
     }
 
     public static void begin() {
@@ -36,15 +39,24 @@ public final class IconTint {
         if (!c.customHealthColor && !c.customHungerColor) {
             return;
         }
-        String key = c.customHealthColor + c.healthColor + c.healthColorMode + c.customHungerColor + c.hungerColor;
-        if (!key.equals(builtFor)) {
-            builtFor = key;
+        if (!isBuilt(c)) {
+            built = true;
+            builtHealth = c.customHealthColor;
+            builtHunger = c.customHungerColor;
+            BUILT_FOR[0] = c.healthColor;
+            BUILT_FOR[1] = c.healthColorMode;
+            BUILT_FOR[2] = c.hungerColor;
             build(c);
         }
         if (texture > 0) {
             bind(texture);
             bound = true;
         }
+    }
+
+    private static boolean isBuilt(ModuleConfigs.OverlayConfig c) {
+        return built && builtHealth == c.customHealthColor && builtHunger == c.customHungerColor
+            && String.valueOf(c.healthColor).equals(BUILT_FOR[0]) && String.valueOf(c.healthColorMode).equals(BUILT_FOR[1]) && String.valueOf(c.hungerColor).equals(BUILT_FOR[2]);
     }
 
     public static void end() {

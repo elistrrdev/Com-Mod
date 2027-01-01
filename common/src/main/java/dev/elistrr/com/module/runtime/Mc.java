@@ -5,11 +5,14 @@ import dev.elistrr.com.ComDebug;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class Mc {
     public static final boolean V18 = Mc.class.getResource("/mixins.com.1_8_9.json") != null;
     private static final Set<String> LOGGED = new HashSet<String>();
+    private static final Map<String, Class<?>> TYPES = new ConcurrentHashMap<String, Class<?>>();
 
     public static final F WORLD = f("ave.f", "bao.f");
     public static final F RENDER_GLOBAL = f("ave.g", "bao.g");
@@ -57,15 +60,11 @@ public final class Mc {
     }
 
     public static Object create(String v18, String v17, Object[] params, Object... args) {
-        String name = V18 ? v18 : v17;
-        try {
-            Constructor<?> c = Class.forName(name).getDeclaredConstructor(resolve(params));
-            c.setAccessible(true);
-            return c.newInstance(args);
-        } catch (Throwable ex) {
-            fail("new " + name, ex);
-            return null;
-        }
+        return c(v18, v17, params).create(args);
+    }
+
+    public static C c(String v18, String v17, Object... params) {
+        return new C(V18 ? v18 : v17, params);
     }
 
     static void fail(String what, Throwable ex) {
@@ -78,8 +77,14 @@ public final class Mc {
     }
 
     private static Class<?> load(String name) {
+        Class<?> known = TYPES.get(name);
+        if (known != null) {
+            return known;
+        }
         try {
-            return Class.forName(name);
+            Class<?> found = Class.forName(name);
+            TYPES.put(name, found);
+            return found;
         } catch (Throwable ex) {
             fail(name, ex);
             return null;
@@ -97,6 +102,36 @@ public final class Mc {
             }
         }
         return out;
+    }
+
+    public static final class C {
+        private final String name;
+        private final Object[] params;
+        private Constructor<?> constructor;
+        private boolean broken;
+
+        C(String name, Object[] params) {
+            this.name = name;
+            this.params = params;
+        }
+
+        public Object create(Object... args) {
+            if (broken) {
+                return null;
+            }
+            try {
+                if (constructor == null) {
+                    Constructor<?> found = Class.forName(name).getDeclaredConstructor(resolve(params));
+                    found.setAccessible(true);
+                    constructor = found;
+                }
+                return constructor.newInstance(args);
+            } catch (Throwable ex) {
+                broken = true;
+                fail("new " + name, ex);
+                return null;
+            }
+        }
     }
 
     public static final class F {
@@ -147,17 +182,45 @@ public final class Mc {
         }
 
         public int getInt(Object o) {
+            if (broken || o == null && !isStatic()) {
+                return 0;
+            }
+            try {
+                java.lang.reflect.Field f = field();
+                if (f.getType() == int.class) {
+                    return f.getInt(o);
+                }
+            } catch (Throwable ignored) {
+            }
             Object v = get(o);
             return v instanceof Number ? ((Number) v).intValue() : 0;
         }
 
         public double getDouble(Object o) {
+            if (broken || o == null && !isStatic()) {
+                return 0.0;
+            }
+            try {
+                java.lang.reflect.Field f = field();
+                if (f.getType() == double.class || f.getType() == float.class) {
+                    return f.getDouble(o);
+                }
+            } catch (Throwable ignored) {
+            }
             Object v = get(o);
             return v instanceof Number ? ((Number) v).doubleValue() : 0.0;
         }
 
         public boolean getBool(Object o) {
             return Boolean.TRUE.equals(get(o));
+        }
+
+        private boolean isStatic() {
+            try {
+                return java.lang.reflect.Modifier.isStatic(field().getModifiers());
+            } catch (Throwable ignored) {
+                return false;
+            }
         }
     }
 

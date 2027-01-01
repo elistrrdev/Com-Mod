@@ -9,6 +9,7 @@ import org.lwjgl.input.Mouse;
 
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 
 public final class ServerTools {
@@ -32,6 +33,7 @@ public final class ServerTools {
     private static final Mc.M SERVERS_COUNT = Mc.m("bdf.c", "bjp.c");
     private static final Mc.M CURRENT_SERVER = Mc.m("ave.D", "bao.E");
     private static final Mc.F SERVER_IP = Mc.f("bde.b", "bjn.b");
+    private static final Mc.M SERVER_BRAND = Mc.m("bew.w", "bjk.l");
     private static final Mc.F SERVER_NAME = Mc.f("bde.a", "bjn.a");
     private static final Mc.M CLICK_ACTION = Mc.m("et.a", "fh.a");
     private static final Mc.M CLICK_VALUE = Mc.m("et.b", "fh.b");
@@ -44,6 +46,7 @@ public final class ServerTools {
     private static int reconnects;
     private static long joinedAtMs;
     private static boolean wasInWorld;
+    private static boolean onHypixel;
     private static boolean dragPressed;
     private static int dragSlot = -1;
     private static float dragScroll;
@@ -61,10 +64,36 @@ public final class ServerTools {
         return wasInWorld && lastServer != null;
     }
 
+    public static boolean isOnHypixel() {
+        return onHypixel;
+    }
+
+    private static boolean isHypixel(Object mc, Object server) {
+        Object ip = SERVER_IP.get(server);
+        String host = ip == null ? "" : ip.toString().trim().toLowerCase(Locale.ROOT);
+        int port = host.indexOf(':');
+        if (port >= 0) {
+            host = host.substring(0, port);
+        }
+        if (host.endsWith(".")) {
+            host = host.substring(0, host.length() - 1);
+        }
+        if (host.equals("hypixel.net") || host.endsWith(".hypixel.net")) {
+            return true;
+        }
+        Object player = Mc.PLAYER.get(mc);
+        Object brand = player == null ? null : SERVER_BRAND.call(player);
+        return brand != null && brand.toString().toLowerCase(Locale.ROOT).contains("hypixel");
+    }
+
     public static void tick(Object mc, boolean inWorld) {
         long now = System.currentTimeMillis();
+        if (!inWorld) {
+            onHypixel = false;
+        }
         if (inWorld) {
             Object server = CURRENT_SERVER.call(mc);
+            onHypixel = server != null && isHypixel(mc, server);
             if (!wasInWorld) {
                 joinedAtMs = now;
                 lastServer = server;

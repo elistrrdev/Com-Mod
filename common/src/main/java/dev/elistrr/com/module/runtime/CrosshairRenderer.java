@@ -14,34 +14,43 @@ public final class CrosshairRenderer {
     private CrosshairRenderer() {
     }
 
-    public static void renderIngame(int scaledW, int scaledH, int displayW, int displayH) {
-        if (ComGuiState.isSuppressCrosshair()) {
+    static ModuleConfigs.CrosshairStyle ingameStyle() {
+        return ComGuiState.isSuppressCrosshair() ? null : visibleStyle();
+    }
+
+    static void renderAlone(ModuleConfigs.CrosshairStyle style, int scaledW, int scaledH, int displayW, int displayH) {
+        if (style == null) {
             return;
         }
-        renderCrosshairInternal(scaledW, scaledH, displayW, displayH);
+        ComGL.beginOverlayF(scaledW, scaledH, displayW, displayH);
+        try {
+            renderStyle(style, scaledW * 0.5f, scaledH * 0.5f, 1.0f, true);
+        } finally {
+            ComGL.endOverlay();
+        }
     }
 
     public static void renderOverlayOnly(int scaledW, int scaledH, int displayW, int displayH) {
-        renderCrosshairInternal(scaledW, scaledH, displayW, displayH);
+        renderAlone(visibleStyle(), scaledW, scaledH, displayW, displayH);
     }
 
     public static boolean hiddenInThirdPerson() {
         return ModuleSnapshots.thirdPersonView > 0 && !ComRuntime.getProfiles().getActiveProfile().settings.showCrosshairInThirdPerson;
     }
 
-    private static void renderCrosshairInternal(int scaledW, int scaledH, int displayW, int displayH) {
+    private static ModuleConfigs.CrosshairStyle visibleStyle() {
         if (hiddenInThirdPerson()) {
-            return;
+            return null;
         }
         if (!ComRuntime.isModuleEnabled("crosshair")) {
-            return;
+            return null;
         }
         if (ModuleSnapshots.liveCrosshairUpdater != null) {
             ModuleSnapshots.liveCrosshairUpdater.update();
         }
         ModuleConfigs.CrosshairConfig cfg = ComRuntime.getModuleConfigs().crosshair;
         if (ModuleSnapshots.thirdPersonView > 0 && !cfg.showInThirdPerson) {
-            return;
+            return null;
         }
 
         ModuleConfigs.CrosshairStyle style = null;
@@ -53,20 +62,13 @@ public final class CrosshairRenderer {
             style = cfg.normal;
         }
         if (style == null) {
-            return;
+            return null;
         }
         if (ModuleSnapshots.isSpectator && !style.visibleInSpectator) {
-            return;
+            return null;
         }
 
-        ComGL.beginOverlayF(scaledW, scaledH, displayW, displayH);
-        try {
-            float cx = scaledW * 0.5f;
-            float cy = scaledH * 0.5f;
-            renderStyle(style, cx, cy, 1.0f, true);
-        } finally {
-            ComGL.endOverlay();
-        }
+        return style;
     }
 
     public static void renderStyle(ModuleConfigs.CrosshairStyle st, float cx, float cy, float previewMul, boolean liveDynamics) {
@@ -111,7 +113,7 @@ public final class CrosshairRenderer {
             }
         } finally {
             if (blendInvert) {
-                GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                ComGL.normalBlend();
             }
         }
     }

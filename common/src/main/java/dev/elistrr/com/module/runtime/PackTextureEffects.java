@@ -54,6 +54,8 @@ public final class PackTextureEffects {
     };
 
     private static int activeAtlasTexId = -1;
+    private static long usedOptions = -1L;
+    private static String usedString = null;
     private static final List<SpriteSlot> SLOTS = new ArrayList<SpriteSlot>();
 
     private PackTextureEffects() {
@@ -124,6 +126,8 @@ public final class PackTextureEffects {
         GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, prevPack);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex);
         IconTint.reset();
+        SaturationState.invalidateCache();
+        usedOptions = -1L;
         applyAll();
         ComDebug.log("PackTextureEffects captured tex=" + texId + " " + atlasW + "x" + atlasH + " sprites=" + SLOTS.size());
     }
@@ -132,6 +136,13 @@ public final class PackTextureEffects {
         if (activeAtlasTexId <= 0 || SLOTS.isEmpty()) {
             return;
         }
+        long options = options();
+        String string = OverlayState.cfg().stringColor;
+        if (options == usedOptions && (string == null ? usedString == null : string.equals(usedString))) {
+            return;
+        }
+        usedOptions = options;
+        usedString = string;
         boolean bound = false;
         int prevTex = 0;
         int prevUnpack = 4;
@@ -164,6 +175,20 @@ public final class PackTextureEffects {
             GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, prevUnpack);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex);
         }
+    }
+
+    private static long options() {
+        ModuleConfigs.OverlayConfig c = OverlayState.cfg();
+        ModuleConfigs.PackOrganizerConfig p = PackOrganizerState.cfg();
+        boolean[] flags = {
+            overlay(), c.clearGlass, c.clearColoredGlass, c.clearGlassOutlines, c.coloredString, c.boldString,
+            c.oreOutlines, c.cobwebOutline, PackOrganizerState.isEnabled(), p.clearGlass, p.coloredString
+        };
+        long bits = 0L;
+        for (int i = 0; i < flags.length; i++) {
+            bits = bits << 1 | (flags[i] ? 1L : 0L);
+        }
+        return bits << 32 | Float.floatToIntBits(c.clearGlassTransparency) & 0xFFFFFFFFL;
     }
 
     private static boolean overlay() {

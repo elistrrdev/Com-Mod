@@ -1,9 +1,9 @@
 package dev.elistrr.com.v1_8_9.mixin;
 
 import dev.elistrr.com.ComDebug;
-import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.config.ModuleConfigs;
 import dev.elistrr.com.module.runtime.ChatExtras;
+import dev.elistrr.com.module.runtime.ChatLines;
 import dev.elistrr.com.module.runtime.ChatState;
 import dev.elistrr.com.module.runtime.HudRenderer;
 import dev.elistrr.com.render.ComGL;
@@ -11,8 +11,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -21,15 +21,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.util.List;
 
 @Mixin(targets = "avt", remap = false)
 public abstract class GuiNewChatMixin {
     private static boolean comChatInit = false;
     private static Field fMc;
     private static Field fPlayer;
-    private static Field fDrawnLines;
-    private static Field fChatLines;
+    private static Field fCurrentScreen;
+    private static Field fIngame;
+    private static Method mGetUpdateCounter;
+    private static Method mScroll;
+    private static Class<?> cGuiChat;
     private static Method mGetFormatted;
     private static Method mGetUnformatted;
     private static Method mGetName;
@@ -39,11 +41,10 @@ public abstract class GuiNewChatMixin {
     private static Method mDrawRect;
     private static Constructor<?> cChatText;
     private static Method mAppendSibling;
-    private static Method mLineGetComp;
-    private static Method mLineGetId;
     private static Method mSetChatLine;
     private static Method mDeleteChatLine;
     private static boolean comSuppressModify = false;
+    private static boolean comShifted = false;
 
     private static void ensureReflect() throws Exception {
         if (comChatInit) {
@@ -53,17 +54,17 @@ public abstract class GuiNewChatMixin {
         Class<?> ave = Class.forName("ave");
         Class<?> eu = Class.forName("eu");
         Class<?> fa = Class.forName("fa");
-        Class<?> ava = Class.forName("ava");
         Class<?> avn = Class.forName("avn");
         Class<?> avp = Class.forName("avp");
         Class<?> pk = Class.forName("pk");
         fMc = avt.getDeclaredField("f");
         fMc.setAccessible(true);
-        fDrawnLines = avt.getDeclaredField("i");
-        fDrawnLines.setAccessible(true);
-        fChatLines = avt.getDeclaredField("h");
-        fChatLines.setAccessible(true);
         fPlayer = ave.getField("h");
+        fCurrentScreen = ave.getField("m");
+        fIngame = ave.getField("q");
+        mGetUpdateCounter = Class.forName("avo").getMethod("e");
+        mScroll = avt.getMethod("b", int.class);
+        cGuiChat = Class.forName("awv");
         mGetFormatted = eu.getMethod("d");
         mGetUnformatted = eu.getMethod("c");
         mGetName = pk.getMethod("e_");
@@ -73,12 +74,20 @@ public abstract class GuiNewChatMixin {
         mDrawRect = avp.getMethod("a", int.class, int.class, int.class, int.class, int.class);
         cChatText = fa.getConstructor(String.class);
         mAppendSibling = eu.getMethod("a", eu);
-        mLineGetComp = ava.getMethod("a");
-        mLineGetId = ava.getMethod("c");
         mSetChatLine = avt.getDeclaredMethod("a", eu, int.class, int.class, boolean.class);
         mSetChatLine.setAccessible(true);
         mDeleteChatLine = avt.getMethod("c", int.class);
         comChatInit = true;
+    }
+
+    private static int comTicks(Object mc) throws Exception {
+        Object ingame = mc == null ? null : fIngame.get(mc);
+        return ingame == null ? 0 : ((Integer) mGetUpdateCounter.invoke(ingame)).intValue();
+    }
+
+    @ModifyVariable(method = "a(II)Leu;", at = @At("HEAD"), index = 2, argsOnly = true, remap = false)
+    private int comShiftChatMouse(int mouseY) {
+        return ChatLines.shiftMouse(this, mouseY);
     }
 
     @Inject(method = "a()V", at = @At("HEAD"), cancellable = true, remap = false)
@@ -118,7 +127,8 @@ public abstract class GuiNewChatMixin {
                     }
                 };
             }
-            ChatExtras.recordTimestamp(plain);
+            int ticks = comTicks(mc);
+            ChatExtras.arrived(plain, ticks);
             ChatExtras.detectWaypointCoords(plain);
             if (ChatExtras.parsePopupAndMaybeHide(plain)) {
                 if (player != null && !"None".equalsIgnoreCase(c.popupSound)) {
@@ -151,15 +161,9 @@ public abstract class GuiNewChatMixin {
             }
             if (!modifyText && stackCount <= 1) {
                 if (c.stackSpamMessages && chatLineId == 0) {
-                    int useId = ChatState.lastMessageLineId - (++ChatState.lastAddedLineSeq % 5000);
+                    int useId = -91000 - (++ChatState.lastAddedLineSeq % 5000);
                     comSuppressModify = true;
                     try {
-                        List<?> cl = (List<?>) fChatLines.get(this);
-                        int ticks = 0;
-                        Object ig = Class.forName("ave").getField("q").get(mc);
-                        if (ig != null) {
-                            ticks = ((Integer) Class.forName("avo").getMethod("e").invoke(ig)).intValue();
-                        }
                         mSetChatLine.invoke(this, component, Integer.valueOf(useId), Integer.valueOf(ticks), Boolean.FALSE);
                         ChatState.lastMessageLineId = useId;
                         ci.cancel();
@@ -191,13 +195,6 @@ public abstract class GuiNewChatMixin {
             }
             comSuppressModify = true;
             try {
-                int ticks = 0;
-                if (mc != null) {
-                    Object ig = Class.forName("ave").getField("q").get(mc);
-                    if (ig != null) {
-                        ticks = ((Integer) Class.forName("avo").getMethod("e").invoke(ig)).intValue();
-                    }
-                }
                 mSetChatLine.invoke(this, rebuilt, Integer.valueOf(useId), Integer.valueOf(ticks), Boolean.FALSE);
             } finally {
                 comSuppressModify = false;
@@ -235,14 +232,14 @@ public abstract class GuiNewChatMixin {
             if (c.scrollWhilePeeking && ChatState.peekHeld) {
                 int w = org.lwjgl.input.Mouse.getDWheel();
                 if (w != 0) {
-                    Class.forName("avt").getMethod("b", int.class).invoke(this, Integer.valueOf(w > 0 ? 1 : -1));
+                    mScroll.invoke(this, Integer.valueOf(w > 0 ? 1 : -1));
                 }
             }
             boolean chatOpen = false;
             Object mc = fMc.get(this);
             if (mc != null) {
-                Object screen = Class.forName("ave").getField("m").get(mc);
-                chatOpen = screen != null && Class.forName("awv").isInstance(screen);
+                Object screen = fCurrentScreen.get(mc);
+                chatOpen = screen != null && cGuiChat.isInstance(screen);
             }
             if (!c.chatVisible && !ChatState.peekHeld && !chatOpen) {
                 ci.cancel();
@@ -252,9 +249,10 @@ public abstract class GuiNewChatMixin {
         }
         float offsetY = ChatState.getSmoothOffsetY();
         if (c.chatHeightFix) {
-            offsetY -= 12.0f;
+            offsetY -= ChatLines.HEIGHT_FIX;
         }
-        if (offsetY != 0.0f) {
+        comShifted = offsetY != 0.0f;
+        if (comShifted) {
             org.lwjgl.opengl.GL11.glPushMatrix();
             org.lwjgl.opengl.GL11.glTranslatef(0.0f, offsetY, 0.0f);
         }
@@ -262,15 +260,8 @@ public abstract class GuiNewChatMixin {
 
     @Inject(method = "a(I)V", at = @At("RETURN"), remap = false)
     private void comDrawChatTail(int updateCounter, CallbackInfo ci) {
-        if (!ChatState.isEnabled()) {
-            return;
-        }
-        ModuleConfigs.ChatConfig c = ChatState.cfg();
-        float offsetY = ChatState.getSmoothOffsetY();
-        if (c.chatHeightFix) {
-            offsetY -= 12.0f;
-        }
-        if (offsetY != 0.0f) {
+        if (comShifted) {
+            comShifted = false;
             org.lwjgl.opengl.GL11.glPopMatrix();
         }
     }
@@ -303,22 +294,21 @@ public abstract class GuiNewChatMixin {
                 return ((Integer) mFrDraw.invoke(fr, text, Float.valueOf(x), Float.valueOf(y), Integer.valueOf(color), Boolean.TRUE)).intValue();
             }
             ModuleConfigs.ChatConfig c = ChatState.cfg();
-            String plainAll = ChatState.stripColors(text);
-            if (c.chatTabs && !ChatExtras.matchesActiveTab(plainAll)) {
+            ChatLines.Line line = ChatLines.of(text);
+            if (!ChatExtras.matchesActiveTab(line)) {
                 return 0;
             }
             float drawX = x;
             if (c.showChatHeads) {
-                String senderName = ChatExtras.extractSender(plainAll);
+                String senderName = line.sender;
                 if (!senderName.isEmpty()) {
                     if (dev.elistrr.com.render.ClientAssets.drawHead((senderName.hashCode() & 1) != 0, x, y, 8.0f, ((color >>> 24) & 0xFF) / 255.0f)) {
                         drawX += 10.0f;
                     }
                 }
             }
-            if (c.chatSearch && ChatState.searchOpen && !ChatState.searchQuery.isEmpty()) {
-                String plain = plainAll;
-                boolean match = ChatState.matchesSearch(plain);
+            if (ChatLines.isSearching()) {
+                boolean match = ChatLines.matches(line);
                 if (!match) {
                     if (c.onlyShowMatches) {
                         return 0;
@@ -328,17 +318,14 @@ public abstract class GuiNewChatMixin {
                         color = (a << 24) | (color & 0x00FFFFFF);
                     }
                 } else if (!"Off".equalsIgnoreCase(c.highlightStyle)) {
-                    String hay = c.caseSensitiveSearch ? plain : plain.toLowerCase();
-                    String needle = c.caseSensitiveSearch ? ChatState.searchQuery : ChatState.searchQuery.toLowerCase();
-                    int idx = hay.indexOf(needle);
-                    if (idx >= 0) {
-                        int preW = ((Integer) mFrWidth.invoke(fr, plain.substring(0, idx))).intValue();
-                        int matchW = ((Integer) mFrWidth.invoke(fr, plain.substring(idx, idx + needle.length()))).intValue();
+                    if (line.from >= 0) {
+                        int preW = ((Integer) mFrWidth.invoke(fr, line.plain.substring(0, line.from))).intValue();
+                        int matchW = ((Integer) mFrWidth.invoke(fr, line.plain.substring(line.from, line.to))).intValue();
                         int hlCol = HudRenderer.parseArgb(c.highlightBgColor, 0x66FFFF55);
                         if ("Underline".equalsIgnoreCase(c.highlightStyle)) {
-                            ComGL.drawRect(x + preW, y + 8.5f, matchW, 1.0f, hlCol | 0xFF000000);
+                            ComGL.drawRect(drawX + preW, y + 8.5f, matchW, 1.0f, hlCol | 0xFF000000);
                         } else {
-                            ComGL.drawRect(x + preW, y - 0.5f, matchW, 9.0f, hlCol);
+                            ComGL.drawRect(drawX + preW, y - 0.5f, matchW, 9.0f, hlCol);
                         }
                         org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL11.GL_TEXTURE_2D);
                         org.lwjgl.opengl.GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);

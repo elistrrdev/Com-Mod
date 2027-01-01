@@ -19,7 +19,8 @@ public final class SharpText {
     }
 
     private static final int MAX_SIZE = 4096;
-    private static final FloatBuffer MATRIX = BufferUtils.createFloatBuffer(16);
+    private static final FloatBuffer PROJECTION = BufferUtils.createFloatBuffer(16);
+    private static final FloatBuffer MODELVIEW = BufferUtils.createFloatBuffer(16);
     private static final IntBuffer VIEWPORT = BufferUtils.createIntBuffer(16);
     private static int fbo = 0;
     private static int texture = 0;
@@ -34,13 +35,15 @@ public final class SharpText {
     }
 
     public static float snapOrigin() {
+        GL11.glGetFloat(GL11.GL_PROJECTION_MATRIX, PROJECTION);
+        GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, MODELVIEW);
+        GL11.glGetInteger(GL11.GL_VIEWPORT, VIEWPORT);
         float px = 1.0f;
         for (int axis = 0; axis < 2; axis++) {
-            float projection = matrix(GL11.GL_PROJECTION_MATRIX, axis * 5);
-            float projectionShift = matrix(GL11.GL_PROJECTION_MATRIX, 12 + axis);
-            float scale = matrix(GL11.GL_MODELVIEW_MATRIX, axis * 5);
-            float shift = matrix(GL11.GL_MODELVIEW_MATRIX, 12 + axis);
-            GL11.glGetInteger(GL11.GL_VIEWPORT, VIEWPORT);
+            float projection = PROJECTION.get(axis * 5);
+            float projectionShift = PROJECTION.get(12 + axis);
+            float scale = MODELVIEW.get(axis * 5);
+            float shift = MODELVIEW.get(12 + axis);
             float half = VIEWPORT.get(2 + axis) * 0.5f;
             float unit = projection * scale * half;
             if (unit == 0.0f) {
@@ -200,11 +203,6 @@ public final class SharpText {
             ComDebug.log("sharp text unavailable: framebuffer incomplete");
         }
         return complete;
-    }
-
-    private static float matrix(int which, int index) {
-        GL11.glGetFloat(which, MATRIX);
-        return MATRIX.get(index);
     }
 
     private static final class Line {

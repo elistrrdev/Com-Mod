@@ -1,28 +1,40 @@
 package dev.elistrr.com.module.runtime;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.config.ModuleConfigs;
+import dev.elistrr.com.config.SafeStore;
 import dev.elistrr.com.render.ComGL;
 import dev.elistrr.com.render.VanillaFont;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.GL11;
 
-import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
+import java.io.Reader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.ByteBuffer;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
-import java.util.HashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReadParam;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
 
 public final class ChatExtras {
     public static final class Popup {
@@ -44,14 +56,23 @@ public final class ChatExtras {
     }
 
     private static final class CachedImage {
-        volatile boolean loading;
         volatile boolean failed;
-        volatile BufferedImage image;
+        volatile ByteBuffer pixels;
         int texId = -1;
         int w;
         int h;
     }
 
+    private static final class Saved {
+        Map<String, String> aliases;
+        List<String> tabs;
+        String lastTab;
+    }
+
+    private static final int MAX_PM_TABS = 7;
+    private static final int MAX_IMAGES = 12;
+    private static final int MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+    private static final int MAX_IMAGE_SIDE = 2048;
     private static final Pattern URL_PATTERN = Pattern.compile("(https?://\\S+)");
     private static final Pattern COORD_PATTERN = Pattern.compile("(?:[Xx]:?\\s*(-?\\d{1,6})[,\\s]+[Yy]:?\\s*(-?\\d{1,4})[,\\s]+[Zz]:?\\s*(-?\\d{1,6}))|(?:\\[\\s*(-?\\d{1,6})\\s*,\\s*(-?\\d{1,4})\\s*,\\s*(-?\\d{1,6})\\s*\\])");
     private static final Pattern FRIEND_REQ_PATTERN = Pattern.compile("Friend request from (?:\\[[^\\]]+\\]\\s*)?([A-Za-z0-9_]{3,16})");
@@ -60,13 +81,29 @@ public final class ChatExtras {
     private static final Pattern GUILD_INV_PATTERN = Pattern.compile("(?:\\[[^\\]]+\\]\\s*)?([A-Za-z0-9_]{3,16}) invited you to join", Pattern.CASE_INSENSITIVE);
     private static final Pattern TPA_REQ_PATTERN = Pattern.compile("([A-Za-z0-9_]{3,16}) has requested to teleport to you", Pattern.CASE_INSENSITIVE);
 
-    private static final Map<String, String> COMMAND_ALIASES = new HashMap<String, String>();
-    private static final Map<String, CachedImage> IMAGE_CACHE = new HashMap<String, CachedImage>();
-    private static final Map<String, Long> LINE_TIMESTAMPS = new LinkedHashMap<String, Long>();
+    private static final Map<String, String> COMMAND_ALIASES = new LinkedHashMap<String, String>();
+    private static final Map<String, CachedImage> IMAGE_CACHE = new LinkedHashMap<String, CachedImage>(16, 0.75f, true) {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, CachedImage> eldest) {
+            if (size() <= MAX_IMAGES) {
+                return false;
+            }
+            if (eldest.getValue().texId > 0) {
+                GL11.glDeleteTextures(eldest.getValue().texId);
+            }
+            return true;
+        }
+    };
     private static final List<String> TABS = new ArrayList<String>();
     private static final List<Popup> POPUPS = new ArrayList<Popup>();
+    private static final Object SAVE_LOCK = new Object();
     private static String activeTab = "ALL";
     private static String lastTab = "ALL";
+    private static boolean loaded = false;
+    private static boolean writing = false;
+    private static String unsaved = null;
     private static boolean tabKeyWasDown = false;
     private static boolean popupK1Down = false;
     private static boolean popupK2Down = false;
@@ -81,10 +118,80 @@ public final class ChatExtras {
         COMMAND_ALIASES.put("/p", "/party");
         COMMAND_ALIASES.put("/l", "/lobby");
         COMMAND_ALIASES.put("/s", "/shout");
-        TABS.add("ALL");
     }
 
     private ChatExtras() {
+    }
+
+    private static File file() {
+        String appdata = System.getenv("APPDATA");
+        return appdata == null || appdata.trim().isEmpty() ? new File("com-chat.json") : new File(new File(new File(appdata, "Com-Client"), "game"), "com-chat.json");
+    }
+
+    private static void ensureLoaded() {
+        if (loaded) {
+            return;
+        }
+        loaded = true;
+        Saved saved = SafeStore.load(file(), new SafeStore.Parser<Saved>() {
+            @Override
+            public Saved parse(Reader reader) {
+                return new Gson().fromJson(reader, Saved.class);
+            }
+        });
+        if (saved == null) {
+            return;
+        }
+        if (saved.aliases != null) {
+            COMMAND_ALIASES.clear();
+            for (Map.Entry<String, String> alias : saved.aliases.entrySet()) {
+                if (alias.getKey() != null && alias.getValue() != null) {
+                    COMMAND_ALIASES.put(alias.getKey(), alias.getValue());
+                }
+            }
+        }
+        if (saved.tabs != null) {
+            for (String tab : saved.tabs) {
+                if (tab != null && tab.startsWith("PM:") && !TABS.contains(tab) && TABS.size() < MAX_PM_TABS) {
+                    TABS.add(tab);
+                }
+            }
+        }
+        if (saved.lastTab != null && !saved.lastTab.isEmpty()) {
+            lastTab = saved.lastTab;
+        }
+    }
+
+    private static void save() {
+        Saved saved = new Saved();
+        saved.aliases = COMMAND_ALIASES;
+        saved.tabs = TABS;
+        saved.lastTab = lastTab;
+        String text = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(saved);
+        synchronized (SAVE_LOCK) {
+            unsaved = text;
+            if (writing) {
+                return;
+            }
+            writing = true;
+        }
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                while (true) {
+                    String next;
+                    synchronized (SAVE_LOCK) {
+                        next = unsaved;
+                        unsaved = null;
+                        if (next == null) {
+                            writing = false;
+                            return;
+                        }
+                    }
+                    SafeStore.save(file(), next);
+                }
+            }
+        }, "com-chat-save").start();
     }
 
     public static String getActiveTab() {
@@ -92,6 +199,7 @@ public final class ChatExtras {
     }
 
     public static List<String> getTabs() {
+        ensureLoaded();
         ModuleConfigs.ChatConfig c = ChatState.cfg();
         List<String> out = new ArrayList<String>();
         out.add("ALL");
@@ -108,17 +216,15 @@ public final class ChatExtras {
     public static void setActiveTab(String tab) {
         if (tab == null || tab.isEmpty()) return;
         activeTab = tab;
-        if (ChatState.cfg().rememberLastTab) {
+        ensureLoaded();
+        if (ChatState.cfg().rememberLastTab && !tab.equals(lastTab)) {
             lastTab = tab;
+            save();
         }
     }
 
     public static void restoreLastTabIfNeeded() {
-        if (ChatState.cfg().rememberLastTab && lastTab != null && !lastTab.isEmpty()) {
-            activeTab = lastTab;
-        } else {
-            activeTab = "ALL";
-        }
+        activeTab = ChatState.cfg().rememberLastTab && getTabs().contains(lastTab) ? lastTab : "ALL";
     }
 
     public static void cycleTab() {
@@ -128,21 +234,12 @@ public final class ChatExtras {
         setActiveTab(tabs.get((idx + 1) % tabs.size()));
     }
 
-    public static String classifyLineTab(String plain) {
-        if (plain == null) return "ALL";
-        String lower = plain.toLowerCase();
-        if (lower.startsWith("from ") || lower.startsWith("to ") || lower.contains("[pm]") || lower.contains("whispers to you")) {
-            if (ChatState.cfg().playerPmTabs) {
-                String sender = extractSender(plain);
-                if (!sender.isEmpty()) {
-                    String tag = "PM:" + sender;
-                    if (!TABS.contains(tag) && TABS.size() < 8) {
-                        TABS.add(tag);
-                    }
-                    return tag;
-                }
-            }
-            return "PM";
+    static String classifyLineTab(String plain) {
+        String lower = plain.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("from ") || lower.startsWith("to ") || lower.startsWith("you whisper to ") || lower.contains("[pm]") || lower.contains("whispers to you")) {
+            int whisper = lower.indexOf(" whispers to you");
+            String sender = whisper > 0 ? cleanName(plain.substring(plain.lastIndexOf(' ', whisper - 1) + 1, whisper)) : extractSender(plain);
+            return sender.isEmpty() ? "PM" : "PM:" + sender;
         }
         if (lower.startsWith("guild >") || lower.startsWith("[g]")) {
             return "GUILD";
@@ -150,39 +247,42 @@ public final class ChatExtras {
         return "ALL";
     }
 
-    public static boolean matchesActiveTab(String plain) {
-        ModuleConfigs.ChatConfig c = ChatState.cfg();
-        if (!c.chatTabs || "ALL".equals(activeTab)) {
+    public static boolean matchesActiveTab(ChatLines.Line line) {
+        if (!ChatState.cfg().chatTabs || "ALL".equals(activeTab)) {
             return true;
         }
-        String cat = classifyLineTab(plain);
-        if ("PM".equals(activeTab)) {
-            return "PM".equals(cat) || cat.startsWith("PM:");
-        }
-        return activeTab.equalsIgnoreCase(cat);
+        return "PM".equals(activeTab) ? line.tab.startsWith("PM") : activeTab.equalsIgnoreCase(line.tab);
     }
 
-    public static void recordTimestamp(String plain) {
-        if (plain == null || plain.isEmpty()) return;
-        synchronized (LINE_TIMESTAMPS) {
-            if (LINE_TIMESTAMPS.size() > 300) {
-                String first = LINE_TIMESTAMPS.keySet().iterator().next();
-                LINE_TIMESTAMPS.remove(first);
+    public static void arrived(String plain, int tick) {
+        ChatLines.arrived(tick);
+        ModuleConfigs.ChatConfig c = ChatState.cfg();
+        if (!c.chatTabs || !c.playerPmTabs) {
+            return;
+        }
+        String tab = classifyLineTab(ChatState.stripColors(plain));
+        ensureLoaded();
+        if (!tab.startsWith("PM:") || TABS.contains(tab)) {
+            return;
+        }
+        for (int i = 0; i < TABS.size() && TABS.size() >= MAX_PM_TABS; i++) {
+            if (!TABS.get(i).equals(activeTab)) {
+                TABS.remove(i);
+                break;
             }
-            LINE_TIMESTAMPS.put(plain.trim(), Long.valueOf(System.currentTimeMillis()));
         }
+        TABS.add(tab);
+        save();
     }
 
-    public static String getHoverTimestamp(String plain) {
-        if (plain == null) return "";
-        Long ts;
-        synchronized (LINE_TIMESTAMPS) {
-            ts = LINE_TIMESTAMPS.get(plain.trim());
+    public static String getHoverTimestamp(Object line) {
+        long time = ChatLines.timeOf(line);
+        if (time == 0L) {
+            return "";
         }
-        if (ts == null) return "";
         ModuleConfigs.ChatConfig c = ChatState.cfg();
         String fmt = (c.twelveHourClock ? "h:mm" : "HH:mm") + (c.showSeconds ? ":ss" : "") + (c.twelveHourClock && c.showAmPm ? " a" : "");
-        return new SimpleDateFormat(fmt).format(new Date(ts.longValue()));
+        return new SimpleDateFormat(fmt).format(new Date(time));
     }
 
     public static String expandOutgoingMessage(String msg) {
@@ -201,12 +301,15 @@ public final class ChatExtras {
         if (!c.commandAliases || !msg.startsWith("/")) {
             return msg;
         }
+        ensureLoaded();
         if (msg.toLowerCase().startsWith("/alias add ")) {
             String[] p = msg.split("\\s+", 4);
             if (p.length >= 4) {
                 String k = p[2].startsWith("/") ? p[2].toLowerCase() : ("/" + p[2].toLowerCase());
                 String v = p[3].startsWith("/") ? p[3] : ("/" + p[3]);
                 COMMAND_ALIASES.put(k, v);
+                save();
+                ComNotifications.show("Alias saved", k + " = " + v, 0xFF759EE5, 2200L);
             }
             return null;
         }
@@ -214,7 +317,10 @@ public final class ChatExtras {
             String[] p = msg.split("\\s+", 3);
             if (p.length >= 3) {
                 String k = p[2].startsWith("/") ? p[2].toLowerCase() : ("/" + p[2].toLowerCase());
-                COMMAND_ALIASES.remove(k);
+                if (COMMAND_ALIASES.remove(k) != null) {
+                    save();
+                    ComNotifications.show("Alias removed", k, 0xFF759EE5, 2200L);
+                }
             }
             return null;
         }
@@ -225,36 +331,6 @@ public final class ChatExtras {
             return sp < 0 ? mapped : (mapped + msg.substring(sp));
         }
         return msg;
-    }
-
-    public static boolean matchesSearchWithOperators(String plain, String query, boolean caseSensitive, boolean useOps) {
-        if (query == null || query.isEmpty()) return true;
-        String hay = caseSensitive ? plain : plain.toLowerCase();
-        String q = caseSensitive ? query : query.toLowerCase();
-        if (!useOps) {
-            return hay.contains(q);
-        }
-        String[] orGroups = q.split("\\s+or\\s+");
-        for (String group : orGroups) {
-            boolean groupOk = true;
-            Matcher m = Pattern.compile("(-?\"[^\"]+\"|-?\\S+)").matcher(group.trim());
-            while (m.find()) {
-                String tok = m.group(1);
-                boolean neg = tok.startsWith("-");
-                if (neg) tok = tok.substring(1);
-                if (tok.startsWith("\"") && tok.endsWith("\"") && tok.length() >= 2) {
-                    tok = tok.substring(1, tok.length() - 1);
-                }
-                if (tok.isEmpty()) continue;
-                boolean has = hay.contains(tok);
-                if (neg ? has : !has) {
-                    groupOk = false;
-                    break;
-                }
-            }
-            if (groupOk) return true;
-        }
-        return false;
     }
 
     public static boolean parsePopupAndMaybeHide(String plain) {
@@ -367,48 +443,19 @@ public final class ChatExtras {
 
     public static void drawHoverImagePreview(String url, float mx, float my, int sw, int sh) {
         if (url == null || url.isEmpty()) return;
-        CachedImage ci;
-        synchronized (IMAGE_CACHE) {
-            ci = IMAGE_CACHE.get(url);
-            if (ci == null) {
-                ci = new CachedImage();
-                ci.loading = true;
-                IMAGE_CACHE.put(url, ci);
-                final CachedImage target = ci;
-                final String u = url;
-                Thread t = new Thread(new Runnable() {
-                    @Override
-                    public void run() {
-                        try {
-                            HttpURLConnection conn = (HttpURLConnection) new URL(u).openConnection();
-                            conn.setConnectTimeout(4000);
-                            conn.setReadTimeout(5000);
-                            conn.setRequestProperty("User-Agent", "ComClient/1.0");
-                            InputStream in = conn.getInputStream();
-                            BufferedImage img = ImageIO.read(in);
-                            in.close();
-                            if (img != null) {
-                                target.w = img.getWidth();
-                                target.h = img.getHeight();
-                                target.image = img;
-                            } else {
-                                target.failed = true;
-                            }
-                        } catch (Throwable ignored) {
-                            target.failed = true;
-                        } finally {
-                            target.loading = false;
-                        }
-                    }
-                }, "com-chat-img");
-                t.setDaemon(true);
-                t.start();
-            }
+        CachedImage ci = IMAGE_CACHE.get(url);
+        if (ci == null) {
+            ci = new CachedImage();
+            IMAGE_CACHE.put(url, ci);
+            download(url, ci);
         }
-        if (ci.failed || ci.w <= 0 || ci.h <= 0) return;
-        if (ci.texId <= 0 && ci.image != null) {
-            ci.texId = uploadImg(ci.image);
-            ci.image = null;
+        if (ci.failed) {
+            return;
+        }
+        ByteBuffer pixels = ci.pixels;
+        if (ci.texId <= 0 && pixels != null) {
+            ci.texId = upload(pixels, ci.w, ci.h);
+            ci.pixels = null;
         }
         if (ci.texId <= 0) return;
         ModuleConfigs.ChatConfig c = ChatState.cfg();
@@ -444,24 +491,97 @@ public final class ChatExtras {
         }
     }
 
-    private static int uploadImg(BufferedImage img) {
+    private static void download(final String url, final CachedImage target) {
+        Thread t = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+                    conn.setConnectTimeout(4000);
+                    conn.setReadTimeout(5000);
+                    conn.setRequestProperty("User-Agent", "ComClient/1.0");
+                    try {
+                        BufferedImage img = conn.getContentLength() > MAX_IMAGE_BYTES ? null : decode(readLimited(conn.getInputStream()));
+                        if (img == null) {
+                            target.failed = true;
+                            return;
+                        }
+                        target.w = img.getWidth();
+                        target.h = img.getHeight();
+                        target.pixels = toPixels(img);
+                    } finally {
+                        conn.disconnect();
+                    }
+                } catch (Throwable ignored) {
+                    target.failed = true;
+                }
+            }
+        }, "com-chat-img");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private static byte[] readLimited(InputStream in) throws IOException {
+        try {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] part = new byte[16384];
+            int n;
+            while ((n = in.read(part)) >= 0) {
+                out.write(part, 0, n);
+                if (out.size() > MAX_IMAGE_BYTES) {
+                    throw new IOException("picture too big");
+                }
+            }
+            return out.toByteArray();
+        } finally {
+            in.close();
+        }
+    }
+
+    static BufferedImage decode(byte[] data) throws IOException {
+        ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(data));
+        Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
+        if (!readers.hasNext()) {
+            return null;
+        }
+        ImageReader reader = readers.next();
+        try {
+            reader.setInput(in, true, true);
+            int side = Math.max(reader.getWidth(0), reader.getHeight(0));
+            int step = (side + MAX_IMAGE_SIDE - 1) / MAX_IMAGE_SIDE;
+            ImageReadParam param = reader.getDefaultReadParam();
+            if (step > 1) {
+                param.setSourceSubsampling(step, step, 0, 0);
+            }
+            return reader.read(0, param);
+        } finally {
+            reader.dispose();
+        }
+    }
+
+    private static ByteBuffer toPixels(BufferedImage img) {
         int w = img.getWidth();
         int h = img.getHeight();
-        int[] px = new int[w * h];
-        img.getRGB(0, 0, w, h, px, 0, w);
+        int[] row = new int[w];
         ByteBuffer buf = BufferUtils.createByteBuffer(w * h * 4);
-        for (int p : px) {
-            buf.put((byte) ((p >>> 16) & 0xFF));
-            buf.put((byte) ((p >>> 8) & 0xFF));
-            buf.put((byte) (p & 0xFF));
-            buf.put((byte) ((p >>> 24) & 0xFF));
+        for (int y = 0; y < h; y++) {
+            img.getRGB(0, y, w, 1, row, 0, w);
+            for (int p : row) {
+                buf.put((byte) (p >>> 16)).put((byte) (p >>> 8)).put((byte) p).put((byte) (p >>> 24));
+            }
         }
         buf.flip();
+        return buf;
+    }
+
+    private static int upload(ByteBuffer pixels, int w, int h) {
         int id = GL11.glGenTextures();
+        int before = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, id);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
-        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, w, h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, buf);
+        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, w, h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, pixels);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, before);
         return id;
     }
 
@@ -469,14 +589,11 @@ public final class ChatExtras {
         if (sender == null) sender = activeSender;
         if (!ChatState.isEnabled()) return;
         ModuleConfigs.ChatConfig c = ChatState.cfg();
-        if (c.chatTabs && c.switchTabKey != null && !"NONE".equalsIgnoreCase(c.switchTabKey)) {
-            int code = Keyboard.getKeyIndex(c.switchTabKey.toUpperCase());
-            boolean down = code > 0 && Keyboard.isKeyDown(code) && (chatOpen || (inWorldNoGui && c.switchTabOutsideChat));
-            if (down && !tabKeyWasDown) {
-                cycleTab();
-            }
-            tabKeyWasDown = down;
+        boolean switchTab = c.chatTabs && (chatOpen || inWorldNoGui && c.switchTabOutsideChat) && ChatState.isCtrlDown() && KeyHandling.isBindDown(c.switchTabKey);
+        if (switchTab && !tabKeyWasDown) {
+            cycleTab();
         }
+        tabKeyWasDown = switchTab;
         long now = System.currentTimeMillis();
         synchronized (POPUPS) {
             for (int i = POPUPS.size() - 1; i >= 0; i--) {
@@ -485,10 +602,10 @@ public final class ChatExtras {
                 }
             }
             if (!POPUPS.isEmpty() && inWorldNoGui) {
-                boolean d1 = isKeyDown(c.popupFirstKey);
-                boolean d2 = isKeyDown(c.popupSecondKey);
-                boolean d3 = isKeyDown(c.popupThirdKey);
-                boolean dd = isKeyDown(c.popupDismissKey);
+                boolean d1 = KeyHandling.isBindDown(c.popupFirstKey);
+                boolean d2 = KeyHandling.isBindDown(c.popupSecondKey);
+                boolean d3 = KeyHandling.isBindDown(c.popupThirdKey);
+                boolean dd = KeyHandling.isBindDown(c.popupDismissKey);
                 Popup first = POPUPS.get(0);
                 if (d1 && !popupK1Down && !first.acceptCmd.isEmpty() && sender != null) {
                     sender.send(first.acceptCmd);
@@ -508,12 +625,6 @@ public final class ChatExtras {
                 popupDismissDown = dd;
             }
         }
-    }
-
-    private static boolean isKeyDown(String key) {
-        if (key == null || "NONE".equalsIgnoreCase(key) || key.isEmpty()) return false;
-        int code = Keyboard.getKeyIndex(key.toUpperCase());
-        return code > 0 && Keyboard.isKeyDown(code);
     }
 
     public static void renderOverlays(int sw, int sh, boolean chatOpen) {
@@ -548,7 +659,7 @@ public final class ChatExtras {
             ComGL.drawRoundedRect(x, py, pw, ph, 3.0f, 0xDD141820);
             ComGL.drawRoundedOutline(x, py, pw, ph, 3.0f, 0.8f, 0xAA759EE5);
             VanillaFont.drawString(p.title + ": " + p.body, x + 5.0f, py + 4.0f, 0.72f, 0xFFFFFFFF, true);
-            String hint = "[" + c.popupFirstKey + "] Accept  [" + c.popupSecondKey + "] Deny  [" + c.popupDismissKey + "] X";
+            String hint = "[" + KeyHandling.label(c.popupFirstKey) + "] Accept  [" + KeyHandling.label(c.popupSecondKey) + "] Deny  [" + KeyHandling.label(c.popupDismissKey) + "] X";
             VanillaFont.drawString(hint, x + 5.0f, py + 15.0f, 0.62f, 0xFF9BB4E8, true);
         }
     }

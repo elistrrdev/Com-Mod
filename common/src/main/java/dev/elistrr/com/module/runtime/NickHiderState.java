@@ -3,14 +3,24 @@ package dev.elistrr.com.module.runtime;
 import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.config.ModuleConfigs;
 
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 public final class NickHiderState {
     private static volatile String localPlayerName = "";
     private static volatile boolean inComGui = false;
-    private static volatile String lastSuffix = "Player";
-    private static final Map<String, String> OTHER_NAME_MAP = new LinkedHashMap<String, String>();
+    private static final int MAX_NAMES = 2000;
+    private static final int MAX_TEXTS = 4096;
+    private static final Map<String, Integer> OTHER_NAMES = new LinkedHashMap<String, Integer>();
+    private static final Map<String, String> TEXTS = new HashMap<String, String>();
+    private static int nextNumber = 1;
+    private static long listSignature = 0L;
+    private static String usedName = "";
+    private static String usedNick = "";
+    private static String usedSuffix = "";
 
     private NickHiderState() {
     }
@@ -37,62 +47,125 @@ public final class NickHiderState {
         inComGui = open;
     }
 
+    public static boolean listChanged(Collection<?> players, Collection<?> infos) {
+        long signature = add(add(1L, players), infos);
+        if (signature == listSignature) {
+            return false;
+        }
+        listSignature = signature;
+        return true;
+    }
+
+    private static long add(long signature, Collection<?> list) {
+        if (list == null) {
+            return signature * 31L;
+        }
+        for (Object o : list) {
+            signature = signature * 31L + System.identityHashCode(o);
+        }
+        return signature * 31L + list.size();
+    }
+
     public static void registerOtherPlayer(String name) {
-        if (name == null || name.isEmpty() || name.equalsIgnoreCase(localPlayerName)) {
+        if (name == null || name.length() < 3 || name.equalsIgnoreCase(localPlayerName)) {
             return;
         }
-        String suffix = cfg().customSuffix == null || cfg().customSuffix.trim().isEmpty() ? "Player" : cfg().customSuffix.trim();
-        synchronized (OTHER_NAME_MAP) {
-            if (!suffix.equals(lastSuffix)) {
-                OTHER_NAME_MAP.clear();
-                lastSuffix = suffix;
+        for (int i = 0; i < name.length(); i++) {
+            if (!isIdentChar(name.charAt(i))) {
+                return;
             }
-            if (!OTHER_NAME_MAP.containsKey(name)) {
-                if (OTHER_NAME_MAP.size() > 200) {
-                    OTHER_NAME_MAP.clear();
-                }
-                OTHER_NAME_MAP.put(name, suffix + (OTHER_NAME_MAP.size() + 1));
+        }
+        String key = name.toLowerCase(Locale.ROOT);
+        synchronized (TEXTS) {
+            if (OTHER_NAMES.containsKey(key)) {
+                return;
             }
+            if (OTHER_NAMES.size() >= MAX_NAMES) {
+                OTHER_NAMES.remove(OTHER_NAMES.keySet().iterator().next());
+            }
+            OTHER_NAMES.put(key, Integer.valueOf(nextNumber++));
+            TEXTS.clear();
         }
     }
 
     public static void clearOthers() {
-        synchronized (OTHER_NAME_MAP) {
-            OTHER_NAME_MAP.clear();
+        synchronized (TEXTS) {
+            if (OTHER_NAMES.isEmpty() && listSignature == 0L) {
+                return;
+            }
+            OTHER_NAMES.clear();
+            TEXTS.clear();
+            nextNumber = 1;
+            listSignature = 0L;
         }
     }
 
     public static String transformText(String text) {
-        if (!isEnabled() || text == null || text.isEmpty()) {
+        if (text == null || text.isEmpty() || !isEnabled()) {
             return text;
         }
         ModuleConfigs.NickHiderConfig c = cfg();
-        String out = text;
-        if (c.hideName && !localPlayerName.isEmpty()) {
-            String nick = (c.nickname == null || c.nickname.isEmpty()) ? "You" : c.nickname;
-            if (containsIgnoreCase(out, localPlayerName)) {
-                out = replaceIgnoreCase(out, localPlayerName, nick);
+        String name = c.hideName ? localPlayerName : "";
+        String nick = c.nickname == null || c.nickname.isEmpty() ? "You" : c.nickname;
+        String suffix = !c.hideOthersNames ? "" : c.customSuffix == null || c.customSuffix.trim().isEmpty() ? "Player" : c.customSuffix.trim();
+        synchronized (TEXTS) {
+            if (!name.equals(usedName) || !nick.equals(usedNick) || !suffix.equals(usedSuffix)) {
+                usedName = name;
+                usedNick = nick;
+                usedSuffix = suffix;
+                TEXTS.clear();
             }
-        }
-        if (c.hideOthersNames && !OTHER_NAME_MAP.isEmpty()) {
-            String suffix = c.customSuffix == null || c.customSuffix.trim().isEmpty() ? "Player" : c.customSuffix.trim();
-            synchronized (OTHER_NAME_MAP) {
-                if (!suffix.equals(lastSuffix)) {
-                    int idx = 1;
-                    for (Map.Entry<String, String> e : OTHER_NAME_MAP.entrySet()) {
-                        e.setValue(suffix + idx++);
-                    }
-                    lastSuffix = suffix;
-                }
-                for (Map.Entry<String, String> e : OTHER_NAME_MAP.entrySet()) {
-                    String orig = e.getKey();
-                    if (orig.length() >= 3 && containsIgnoreCase(out, orig)) {
-                        out = replaceIgnoreCase(out, orig, e.getValue());
-                    }
-                }
+            if (name.isEmpty() && (suffix.isEmpty() || OTHER_NAMES.isEmpty())) {
+                return text;
             }
+            String out = TEXTS.get(text);
+            if (out == null) {
+                out = replaceNames(text, name, nick, suffix);
+                if (TEXTS.size() >= MAX_TEXTS) {
+                    TEXTS.clear();
+                }
+                TEXTS.put(text, out);
+            }
+            return out;
         }
-        return out;
+    }
+
+    private static String replaceNames(String text, String name, String nick, String suffix) {
+        StringBuilder sb = null;
+        int len = text.length();
+        int copied = 0;
+        int i = 0;
+        while (i < len) {
+            char ch = text.charAt(i);
+            if (ch == '\u00a7') {
+                i += 2;
+                continue;
+            }
+            if (!isIdentChar(ch)) {
+                i++;
+                continue;
+            }
+            int end = i + 1;
+            while (end < len && isIdentChar(text.charAt(end))) {
+                end++;
+            }
+            String replacement = null;
+            if (end - i == name.length() && text.regionMatches(true, i, name, 0, name.length())) {
+                replacement = nick;
+            } else if (!suffix.isEmpty() && end - i >= 3) {
+                Integer number = OTHER_NAMES.get(text.substring(i, end).toLowerCase(Locale.ROOT));
+                replacement = number == null ? null : suffix + number;
+            }
+            if (replacement != null) {
+                if (sb == null) {
+                    sb = new StringBuilder(len + 8);
+                }
+                sb.append(text, copied, i).append(replacement);
+                copied = end;
+            }
+            i = end;
+        }
+        return sb == null ? text : sb.append(text, copied, len).toString();
     }
 
     public static boolean shouldHideSkin(boolean isLocalPlayer) {
@@ -101,49 +174,6 @@ public final class NickHiderState {
         }
         ModuleConfigs.NickHiderConfig c = cfg();
         return isLocalPlayer ? c.hideOwnSkin : c.hideOthersSkins;
-    }
-
-    private static boolean containsIgnoreCase(String hay, String needle) {
-        int nl = needle.length();
-        int max = hay.length() - nl;
-        for (int i = 0; i <= max; i++) {
-            if (hay.regionMatches(true, i, needle, 0, nl)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static String replaceIgnoreCase(String hay, String needle, String replacement) {
-        StringBuilder sb = null;
-        int nl = needle.length();
-        int len = hay.length();
-        int i = 0;
-        while (i <= len - nl) {
-            if (hay.regionMatches(true, i, needle, 0, nl)) {
-                boolean leftIsMcFormat = i >= 2 && hay.charAt(i - 2) == '\u00a7';
-                boolean leftOk = i == 0 || leftIsMcFormat || !isIdentChar(hay.charAt(i - 1));
-                boolean rightOk = i + nl == len || !isIdentChar(hay.charAt(i + nl));
-                if (leftOk && rightOk) {
-                    if (sb == null) {
-                        sb = new StringBuilder(len + 8);
-                        sb.append(hay, 0, i);
-                    }
-                    sb.append(replacement);
-                    i += nl;
-                    continue;
-                }
-            }
-            if (sb != null) {
-                sb.append(hay.charAt(i));
-            }
-            i++;
-        }
-        if (sb == null) {
-            return hay;
-        }
-        sb.append(hay, i, len);
-        return sb.toString();
     }
 
     private static boolean isIdentChar(char c) {

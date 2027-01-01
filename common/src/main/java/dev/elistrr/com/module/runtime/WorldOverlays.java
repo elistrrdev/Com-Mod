@@ -20,6 +20,8 @@ public final class WorldOverlays {
     private static final Mc.M STATE_META = Mc.m("afh.c", "ahb.e", Mc.V18 ? new Object[]{"alz"} : new Object[]{int.class, int.class, int.class});
     private static final Mc.M BLOCK_BY_ID = Mc.m("afh.c", "aji.e", int.class);
 
+    private static final Mc.C POS = Mc.c("cj", "cj", int.class, int.class, int.class);
+
     private static final Object[] BLOCKS = new Object[5];
     private static final int[] LISTS = new int[3];
     private static final int[][] FOUND = new int[3][512];
@@ -29,6 +31,7 @@ public final class WorldOverlays {
     private static Object scanWorld;
     private static boolean ready = false;
     private static int cursor = TOTAL;
+    private static final boolean[] WANTED = new boolean[3];
     private static int originX;
     private static int originY;
     private static int originZ;
@@ -48,7 +51,10 @@ public final class WorldOverlays {
     }
 
     public static void tick(Object world, Object player) {
-        if (world == null || player == null || !(wants(WATER) || wants(LAVA) || wants(BARRIER))) {
+        for (int type = 0; type < WANTED.length; type++) {
+            WANTED[type] = wants(type);
+        }
+        if (world == null || player == null || !(WANTED[WATER] || WANTED[LAVA] || WANTED[BARRIER])) {
             Arrays.fill(SHOWN, 0);
             Arrays.fill(HASH, 0);
             cursor = TOTAL;
@@ -106,7 +112,7 @@ public final class WorldOverlays {
         Object block;
         Object state = null;
         if (Mc.V18) {
-            Object pos = Mc.create("cj", "cj", new Object[]{int.class, int.class, int.class}, Integer.valueOf(x), Integer.valueOf(y), Integer.valueOf(z));
+            Object pos = POS.create(Integer.valueOf(x), Integer.valueOf(y), Integer.valueOf(z));
             state = STATE_AT.call(world, pos);
             block = state == null ? null : STATE_BLOCK.call(state);
         } else {
@@ -116,8 +122,11 @@ public final class WorldOverlays {
             return -1;
         }
         int type = block == BLOCKS[0] || block == BLOCKS[1] ? WATER : block == BLOCKS[2] || block == BLOCKS[3] ? LAVA : block == BLOCKS[4] ? BARRIER : -1;
-        if (type < 0 || !wants(type) || type == BARRIER) {
-            return type >= 0 && wants(type) ? type : -1;
+        if (type < 0 || !WANTED[type]) {
+            return -1;
+        }
+        if (type == BARRIER) {
+            return type;
         }
         int meta = Mc.V18 ? STATE_META.callInt(block, state) : STATE_META.callInt(world, Integer.valueOf(x), Integer.valueOf(y), Integer.valueOf(z));
         return meta == 0 ? type : -1;

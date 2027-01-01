@@ -2,6 +2,7 @@ package dev.elistrr.com.v1_7_10.mixin;
 
 import dev.elistrr.com.config.ModuleConfigs;
 import dev.elistrr.com.module.runtime.ChatExtras;
+import dev.elistrr.com.module.runtime.ChatLines;
 import dev.elistrr.com.module.runtime.ChatState;
 import org.lwjgl.input.Keyboard;
 import org.spongepowered.asm.mixin.Mixin;
@@ -24,8 +25,6 @@ public abstract class GuiChatMixin {
     private static Method mSetMaxLen;
     private static Method mIsSingleplayer;
     private static Method mGetChatGui;
-    private static Method mGetChatComp;
-    private static Method mGetUnformatted;
     private static Method mDrawRect;
     private static Method mFrDraw;
 
@@ -52,8 +51,6 @@ public abstract class GuiChatMixin {
         mSetMaxLen = bcd.getMethod("f", int.class);
         mIsSingleplayer = bao.getMethod("F");
         mGetChatGui = bbv.getMethod("b");
-        mGetChatComp = bcc.getMethod("a", int.class, int.class);
-        mGetUnformatted = fj.getMethod("c");
         mDrawRect = bbw.getMethod("a", int.class, int.class, int.class, int.class, int.class);
         mFrDraw = bbu.getMethod("a", String.class, int.class, int.class, int.class, boolean.class);
         comGcInit = true;
@@ -111,17 +108,16 @@ public abstract class GuiChatMixin {
             if (c.hoverImagePreview || c.timestampsOnHover) {
                 Object ig = fIngame.get(mc);
                 Object chat = ig == null ? null : mGetChatGui.invoke(ig);
-                Object comp = chat == null ? null : mGetChatComp.invoke(chat, Integer.valueOf(mouseX), Integer.valueOf(mouseY));
-                if (comp != null) {
-                    String plain = String.valueOf(mGetUnformatted.invoke(comp));
+                Object line = ChatLines.lineAt(chat, org.lwjgl.input.Mouse.getX(), org.lwjgl.input.Mouse.getY());
+                if (line != null) {
                     if (c.hoverImagePreview) {
-                        String url = ChatExtras.findImageUrl(plain);
+                        String url = ChatExtras.findImageUrl(ChatLines.messageOf(chat, line));
                         if (url != null) {
                             ChatExtras.drawHoverImagePreview(url, mouseX, mouseY, sw, sh);
                         }
                     }
                     if (c.timestampsOnHover) {
-                        String ts = ChatExtras.getHoverTimestamp(plain);
+                        String ts = ChatExtras.getHoverTimestamp(line);
                         if (!ts.isEmpty()) {
                             mDrawRect.invoke(null, Integer.valueOf(mouseX + 6), Integer.valueOf(mouseY - 12), Integer.valueOf(mouseX + 46), Integer.valueOf(mouseY - 1), Integer.valueOf(0xCC0E1014));
                             mFrDraw.invoke(fr, ts, Integer.valueOf(mouseX + 9), Integer.valueOf(mouseY - 10), Integer.valueOf(0xFFCCCCCC), Boolean.TRUE);
@@ -226,17 +222,16 @@ public abstract class GuiChatMixin {
                 boolean rmbCopy = c.rightClickToCopy && button == 1;
                 boolean keyCopy = false;
                 if (button == 0 && c.copyChatKey != null && !"NONE".equalsIgnoreCase(c.copyChatKey)) {
-                    int code = Keyboard.getKeyIndex(c.copyChatKey.toUpperCase());
-                    keyCopy = code > 0 && Keyboard.isKeyDown(code);
+                    keyCopy = dev.elistrr.com.module.runtime.KeyHandling.isBindDown(c.copyChatKey);
                 }
                 if (rmbCopy || keyCopy) {
                     Object mc = fMc.get(this);
                     Object ig = mc == null ? null : fIngame.get(mc);
                     Object chat = ig == null ? null : mGetChatGui.invoke(ig);
                     if (chat != null) {
-                        Object comp = mGetChatComp.invoke(chat, Integer.valueOf(mouseX), Integer.valueOf(mouseY));
-                        if (comp != null) {
-                            ChatState.copyToClipboard(String.valueOf(mGetUnformatted.invoke(comp)));
+                        Object line = ChatLines.lineAt(chat, org.lwjgl.input.Mouse.getX(), org.lwjgl.input.Mouse.getY());
+                        if (line != null) {
+                            ChatState.copyToClipboard(ChatLines.messageOf(chat, line));
                             ci.cancel();
                         }
                     }

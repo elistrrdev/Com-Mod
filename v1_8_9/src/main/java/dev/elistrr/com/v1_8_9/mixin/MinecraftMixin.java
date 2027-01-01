@@ -140,7 +140,7 @@ public abstract class MinecraftMixin {
         mGetServerData = mcClass.getMethod("D");
         fServerIp = Class.forName("bde").getField("b");
         mGetServerIcon = Class.forName("bde").getMethod("c");
-        fHurtTime = livingClass.getField("ax");
+        fHurtTime = livingClass.getField("au");
         cPlayerEnt = Class.forName("wn");
         fMopEntity = mopClass.getField("d");
         fMopHitVec = mopClass.getField("c");
@@ -500,8 +500,7 @@ public abstract class MinecraftMixin {
             }
 
             String keyName = ComRuntime.getProfiles().getActiveProfile().settings.keyModMenu;
-            int keyCode = Keyboard.getKeyIndex(keyName);
-            boolean down = keyCode > 0 && Keyboard.isKeyDown(keyCode);
+            boolean down = dev.elistrr.com.module.runtime.KeyHandling.isBindDown(keyName);
             if (down && !comModKeyWasDown) {
                 if (inWorldNoGui) {
                     ComDebug.log("1.8.9 opening HUD editor via " + keyName);

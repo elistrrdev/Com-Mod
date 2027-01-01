@@ -2,11 +2,11 @@ package dev.elistrr.com.module.runtime;
 
 import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.config.ModuleConfigs;
-import org.lwjgl.input.Keyboard;
 
 public final class FreelookState {
     private static boolean active = false;
     private static boolean keyWasDown = false;
+    private static boolean blockedKeyWasDown = false;
     private static int savedPerspective = 0;
     private static float cameraYaw = 0.0f;
     private static float cameraPitch = 0.0f;
@@ -21,7 +21,7 @@ public final class FreelookState {
     }
 
     public static boolean isEnabled() {
-        return ComRuntime.isModuleEnabled("freelook");
+        return ComRuntime.isModuleEnabled("freelook") && !ServerTools.isOnHypixel();
     }
 
     public static ModuleConfigs.FreelookConfig cfg() {
@@ -29,7 +29,7 @@ public final class FreelookState {
     }
 
     public static boolean isActive() {
-        return active && isEnabled();
+        return active;
     }
 
     public static float getCameraYaw() {
@@ -76,16 +76,16 @@ public final class FreelookState {
             if (active && !isEnabled()) {
                 active = false;
             }
+            boolean blocked = inWorldNoGui && ServerTools.isOnHypixel() && ComRuntime.isModuleEnabled("freelook") && KeyHandling.isBindDown(cfg().freelookKey);
+            if (blocked && !blockedKeyWasDown) {
+                ComNotifications.show("Freelook is off", "Hypixel does not allow it", 0xFFE0A030, 3000L);
+            }
+            blockedKeyWasDown = blocked;
             keyWasDown = false;
             return;
         }
         ModuleConfigs.FreelookConfig c = cfg();
-        int code = 0;
-        if (c.freelookKey != null && !c.freelookKey.trim().isEmpty() && !"NONE".equalsIgnoreCase(c.freelookKey.trim())) {
-            code = Keyboard.getKeyIndex(c.freelookKey.trim().toUpperCase());
-        }
-        boolean down = code > 0 && Keyboard.isKeyDown(code);
-
+        boolean down = KeyHandling.isBindDown(c.freelookKey);
         if (c.toggleFreelook) {
             if (down && !keyWasDown) {
                 if (!active) {

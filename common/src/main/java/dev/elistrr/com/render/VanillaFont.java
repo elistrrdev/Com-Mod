@@ -12,6 +12,8 @@ public final class VanillaFont {
     private static boolean loaded = false;
     private static final int CELL = 10;
     private static final float ROUND_UP = 0.4f;
+    private static final char FORMAT = '\u00a7';
+    private static final String CODES = "0123456789abcdef";
     private static int textureId = -1;
     private static int smallTexture = -1;
     private static BufferedImage source = null;
@@ -95,8 +97,16 @@ public final class VanillaFont {
         }
         ensureLoaded();
         float total = 0.0f;
+        boolean bold = false;
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
+            if (c == FORMAT && i + 1 < text.length()) {
+                bold = isBold(text.charAt(++i), bold);
+                continue;
+            }
+            if (bold) {
+                total += 1.0f;
+            }
             if (c < 256) {
                 total += CHAR_WIDTH[c];
             } else {
@@ -104,6 +114,26 @@ public final class VanillaFont {
             }
         }
         return total * fit(scale);
+    }
+
+    private static boolean isBold(char code, boolean bold) {
+        char c = Character.toLowerCase(code);
+        return c == 'l' || bold && c != 'r' && CODES.indexOf(c) < 0;
+    }
+
+    private static void format(char code, int argb, boolean shadow) {
+        char c = Character.toLowerCase(code);
+        int index = CODES.indexOf(c);
+        if (c == 'r') {
+            ComGL.color(argb);
+        } else if (index >= 0) {
+            int base = (index >> 3 & 1) * 85;
+            int red = (index >> 2 & 1) * 170 + base + (index == 6 ? 85 : 0);
+            int green = (index >> 1 & 1) * 170 + base;
+            int blue = (index & 1) * 170 + base;
+            int rgb = red << 16 | green << 8 | blue;
+            ComGL.color(argb & 0xFF000000 | (shadow ? (rgb & 0x00FCFCFC) >> 2 : rgb));
+        }
     }
 
     public static float getLineHeight(float scale) {
@@ -138,9 +168,9 @@ public final class VanillaFont {
             int alpha = (argb >>> 24) & 0xFF;
             int shRgb = ((argb & 0x00FCFCFC) >> 2);
             int shCol = (alpha << 24) | shRgb;
-            drawPass(text, x + 1.0f * scale, y + 1.0f * scale, scale, shCol);
+            drawPass(text, x + 1.0f * scale, y + 1.0f * scale, scale, shCol, true);
         }
-        drawPass(text, x, y, scale, argb);
+        drawPass(text, x, y, scale, argb, false);
         GL11.glDisable(GL11.GL_TEXTURE_2D);
     }
 
@@ -156,13 +186,13 @@ public final class VanillaFont {
         int startX = Math.round(x * ps);
         int startY = Math.round(y * ps);
         if (shadow) {
-            drawSmallPass(text, startX + px, startY + px, px, ps, (argb & 0xFF000000) | ((argb & 0x00FCFCFC) >> 2));
+            drawSmallPass(text, startX + px, startY + px, px, ps, (argb & 0xFF000000) | ((argb & 0x00FCFCFC) >> 2), true);
         }
-        drawSmallPass(text, startX, startY, px, ps, argb);
+        drawSmallPass(text, startX, startY, px, ps, argb, false);
         GL11.glDisable(GL11.GL_TEXTURE_2D);
     }
 
-    private static void drawSmallPass(String text, float x, float y, float px, float ps, int argb) {
+    private static void drawSmallPass(String text, float x, float y, float px, float ps, int argb, boolean shadow) {
         ComGL.color(argb);
         float size = CELL * px / ps;
         float top = (y - px) / ps;
@@ -171,6 +201,10 @@ public final class VanillaFont {
         GL11.glBegin(GL11.GL_QUADS);
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
+            if (c == FORMAT && i + 1 < text.length()) {
+                format(text.charAt(++i), argb, shadow);
+                continue;
+            }
             int idx = c < 256 ? c : '?';
             if (idx != 32) {
                 float u = (idx % 16) * step;
@@ -221,33 +255,59 @@ public final class VanillaFont {
         return texture;
     }
 
-    private static void drawPass(String text, float x, float y, float scale, int argb) {
+    private static void drawPass(String text, float x, float y, float scale, int argb, boolean shadow) {
         ComGL.color(argb);
-        float penX = x;
-        float glyphSize = 8.0f * scale;
-        float uvStep = 1.0f / 16.0f;
+        Object key = text.indexOf(FORMAT) < 0 ? text : text + (shadow ? "\u0001" : "\u0002") + argb + "/" + ComGL.getFade();
+        GL11.glPushMatrix();
+        GL11.glTranslatef(x, y, 0.0f);
+        GL11.glScalef(scale, scale, 1.0f);
+        if (!DrawLists.call(key)) {
+            boolean recorded = DrawLists.begin(key);
+            drawGlyphs(text, argb, shadow);
+            if (recorded) {
+                DrawLists.end();
+            }
+        }
+        GL11.glPopMatrix();
+    }
+
+    private static void drawGlyphs(String text, int argb, boolean shadow) {
+        int pen = 0;
+        boolean bold = false;
         GL11.glBegin(GL11.GL_QUADS);
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
+            if (c == FORMAT && i + 1 < text.length()) {
+                char code = text.charAt(++i);
+                format(code, argb, shadow);
+                bold = isBold(code, bold);
+                continue;
+            }
             int idx = c < 256 ? c : '?';
             if (idx != 32) {
-                int col = idx % 16;
-                int row = idx / 16;
-                float u0 = col * uvStep;
-                float v0 = row * uvStep;
-                float u1 = u0 + uvStep - 0.0005f;
-                float v1 = v0 + uvStep - 0.0005f;
-                GL11.glTexCoord2f(u0, v0);
-                GL11.glVertex2f(penX, y);
-                GL11.glTexCoord2f(u0, v1);
-                GL11.glVertex2f(penX, y + glyphSize);
-                GL11.glTexCoord2f(u1, v1);
-                GL11.glVertex2f(penX + glyphSize, y + glyphSize);
-                GL11.glTexCoord2f(u1, v0);
-                GL11.glVertex2f(penX + glyphSize, y);
+                drawGlyph(idx, pen);
+                if (bold) {
+                    drawGlyph(idx, pen + 1);
+                }
             }
-            penX += CHAR_WIDTH[idx] * scale;
+            pen += CHAR_WIDTH[idx] + (bold ? 1 : 0);
         }
         GL11.glEnd();
+    }
+
+    private static void drawGlyph(int idx, int x) {
+        float step = 1.0f / 16.0f;
+        float u0 = (idx % 16) * step;
+        float v0 = (idx / 16) * step;
+        float u1 = u0 + step - 0.0005f;
+        float v1 = v0 + step - 0.0005f;
+        GL11.glTexCoord2f(u0, v0);
+        GL11.glVertex2f(x, 0.0f);
+        GL11.glTexCoord2f(u0, v1);
+        GL11.glVertex2f(x, 8.0f);
+        GL11.glTexCoord2f(u1, v1);
+        GL11.glVertex2f(x + 8.0f, 8.0f);
+        GL11.glTexCoord2f(u1, v0);
+        GL11.glVertex2f(x + 8.0f, 0.0f);
     }
 }

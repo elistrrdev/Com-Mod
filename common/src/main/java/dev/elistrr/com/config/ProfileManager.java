@@ -20,6 +20,7 @@ public class ProfileManager {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private final List<ProfileData> profiles = new ArrayList<ProfileData>();
     private int activeIndex = 0;
+    private volatile ProfileData active = null;
 
     public ProfileManager() {
         loadDefaultStore();
@@ -105,17 +106,24 @@ public class ProfileManager {
         return new ArrayList<ProfileData>(profiles);
     }
 
-    public synchronized ProfileData getActiveProfile() {
+    public ProfileData getActiveProfile() {
+        ProfileData known = active;
+        return known == null ? findActiveProfile() : known;
+    }
+
+    private synchronized ProfileData findActiveProfile() {
         ensureAtLeastOne();
         if (activeIndex < 0 || activeIndex >= profiles.size()) {
             activeIndex = 0;
         }
-        return profiles.get(activeIndex);
+        active = profiles.get(activeIndex);
+        return active;
     }
 
     public synchronized void setActiveIndex(int index) {
         if (index >= 0 && index < profiles.size()) {
             this.activeIndex = index;
+            active = null;
             dev.elistrr.com.module.runtime.ToggleSprintSneakController.loadFromProfile();
             saveDefaultStore();
         }
@@ -131,6 +139,7 @@ public class ProfileManager {
         next.name = "Profile " + number;
         profiles.add(next);
         activeIndex = profiles.size() - 1;
+        active = null;
         saveDefaultStore();
         return next;
     }
@@ -149,6 +158,7 @@ public class ProfileManager {
             return false;
         }
         profiles.remove(index);
+        active = null;
         if (activeIndex >= profiles.size()) {
             activeIndex = profiles.size() - 1;
         } else if (activeIndex > index) {
@@ -186,6 +196,7 @@ public class ProfileManager {
             synchronized (this) {
                 profiles.add(loaded);
                 activeIndex = profiles.size() - 1;
+                active = null;
                 saveDefaultStore();
             }
             dev.elistrr.com.ComRuntime.getHud().loadPositionsFromProfile();

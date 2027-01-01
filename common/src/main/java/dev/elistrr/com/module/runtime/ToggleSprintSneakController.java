@@ -82,13 +82,13 @@ public final class ToggleSprintSneakController {
         ModuleConfigs.ToggleSprintSneakConfig cfg = ComRuntime.getModuleConfigs().toggleSprintSneak;
 
         boolean sprintKeyDown = cfg.overrideSprintKey && !"NONE".equalsIgnoreCase(cfg.sprintKey)
-            ? ZoomController.isKeyDownByName(cfg.sprintKey)
+            ? KeyHandling.isBindDown(cfg.sprintKey)
             : vanillaSprintDown;
         boolean sneakKeyDown = cfg.overrideSneakKey && !"NONE".equalsIgnoreCase(cfg.sneakKey)
-            ? ZoomController.isKeyDownByName(cfg.sneakKey)
+            ? KeyHandling.isBindDown(cfg.sneakKey)
             : vanillaSneakDown;
         boolean flyKeyDown = cfg.flyBoostKeyEnabled && !"NONE".equalsIgnoreCase(cfg.flyBoostKey)
-            ? ZoomController.isKeyDownByName(cfg.flyBoostKey)
+            ? KeyHandling.isBindDown(cfg.flyBoostKey)
             : sprintKeyDown;
 
         boolean stateChanged = false;
@@ -204,7 +204,7 @@ public final class ToggleSprintSneakController {
             return 1.0f;
         }
         boolean boostHeld = cfg.flyBoostKeyEnabled && !"NONE".equalsIgnoreCase(cfg.flyBoostKey)
-            ? ZoomController.isKeyDownByName(cfg.flyBoostKey)
+            ? KeyHandling.isBindDown(cfg.flyBoostKey)
             : (vanillaSprintHeld || sprintToggled);
         boolean active = cfg.toggleFlyBoost ? flyBoostToggled : boostHeld;
         if (active != lastFlyBoostActive) {

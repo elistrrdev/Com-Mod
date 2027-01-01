@@ -8,6 +8,7 @@ import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 
 public final class GuiTint {
+    private static final FloatBuffer COLOR = BufferUtils.createFloatBuffer(4);
     private static int white = -1;
     private static boolean active = false;
 
@@ -42,8 +43,8 @@ public final class GuiTint {
 
     private static void enable() {
         int argb = HudRenderer.parseArgb(OverlayState.cfg().guiColor, 0xFFFFFFFF);
-        FloatBuffer col = BufferUtils.createFloatBuffer(4);
-        col.put(((argb >>> 16) & 0xFF) / 255.0f).put(((argb >>> 8) & 0xFF) / 255.0f).put((argb & 0xFF) / 255.0f).put(1.0f).flip();
+        COLOR.clear();
+        COLOR.put(((argb >>> 16) & 0xFF) / 255.0f).put(((argb >>> 8) & 0xFF) / 255.0f).put((argb & 0xFF) / 255.0f).put(1.0f).flip();
         GL13.glActiveTexture(GL13.GL_TEXTURE2);
         if (white <= 0) {
             white = GL11.glGenTextures();
@@ -65,7 +66,7 @@ public final class GuiTint {
         GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_COMBINE_ALPHA, GL11.GL_REPLACE);
         GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_SOURCE0_ALPHA, GL13.GL_PREVIOUS);
         GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_OPERAND0_ALPHA, GL11.GL_SRC_ALPHA);
-        GL11.glTexEnv(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_COLOR, col);
+        GL11.glTexEnv(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_COLOR, COLOR);
         GL13.glActiveTexture(GL13.GL_TEXTURE0);
     }
 

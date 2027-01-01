@@ -103,7 +103,9 @@ public final class OverlayState {
     private static volatile Object fireBlock;
     private static volatile boolean foliageHidden = false;
     private static volatile float fireScale = 1.0f;
-    private static String chunkKey = null;
+    private static volatile java.util.IdentityHashMap<Object, Object> stateBlocks = new java.util.IdentityHashMap<Object, Object>();
+    private static boolean chunkHide = false;
+    private static float chunkFire = 1.0f;
     private static boolean horseHidden = false;
     public static boolean allNametagsHidden = false;
 
@@ -127,14 +129,28 @@ public final class OverlayState {
         }
         foliageHidden = hide;
         fireScale = fire;
-        String key = hide + "/" + fire;
-        boolean changed = chunkKey == null ? hide || fire != 1.0f : !key.equals(chunkKey);
-        chunkKey = key;
+        boolean changed = hide != chunkHide || fire != chunkFire;
+        chunkHide = hide;
+        chunkFire = fire;
         return changed;
     }
 
+    private static Object blockOf(Object state) {
+        Object block = stateBlocks.get(state);
+        if (block != null || state == null) {
+            return block;
+        }
+        block = STATE_BLOCK.call(state);
+        synchronized (FOLIAGE) {
+            java.util.IdentityHashMap<Object, Object> next = new java.util.IdentityHashMap<Object, Object>(stateBlocks);
+            next.put(state, block);
+            stateBlocks = next;
+        }
+        return block;
+    }
+
     public static boolean beginBlock(Object stateOrBlock, Object buffer) {
-        Object block = Mc.V18 ? STATE_BLOCK.call(stateOrBlock) : stateOrBlock;
+        Object block = Mc.V18 ? blockOf(stateOrBlock) : stateOrBlock;
         int[] start = BLOCK_START.get();
         start[0] = -1;
         if (hidesBlock(block)) {

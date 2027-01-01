@@ -8,13 +8,20 @@ import java.util.Locale;
 
 public final class ComboReachState {
     private static final long COMBO_TIMEOUT_MS = 3000L;
-    private static final long COMBO_HIT_COOLDOWN_MS = 450L;
+    private static final long CONFIRM_MS = 1000L;
+    private static final Mc.F HURT_TIME = Mc.f("pr.au", "sv.ax");
     private static final long REACH_TIMEOUT_MS = 2500L;
 
     private static int comboCount = 0;
     private static int lastTargetId = Integer.MIN_VALUE;
     private static long lastComboHitMs = 0L;
     private static int lastPlayerHurtTime = 0;
+    private static Object attacked = null;
+    private static int attackedId = Integer.MIN_VALUE;
+    private static int attackedHurtTime = 0;
+    private static long attackedMs = 0L;
+    private static long shownReach = -1L;
+    private static String shownReachText = "";
 
     private static double lastReach = 0.0;
     private static long lastReachMs = 0L;
@@ -25,24 +32,40 @@ public final class ComboReachState {
     private ComboReachState() {
     }
 
-    public static void recordAttack(int targetId, double reachDist) {
+    public static void recordAttack(Object target, int targetId, double reachDist) {
         long now = System.currentTimeMillis();
         if (reachDist > 0.0 && reachDist < 12.0) {
             lastReach = reachDist;
             lastReachMs = now;
         }
-        if (lastTargetId != targetId || (now - lastComboHitMs) > COMBO_TIMEOUT_MS) {
-            comboCount = 1;
-            lastTargetId = targetId;
+        if (target != attacked) {
+            attacked = target;
+            attackedId = targetId;
+            attackedHurtTime = HURT_TIME.getInt(target);
+        }
+        attackedMs = now;
+    }
+
+    private static void confirmHit() {
+        if (attacked == null) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        int hurtTime = HURT_TIME.getInt(attacked);
+        if (hurtTime > attackedHurtTime && now - attackedMs <= CONFIRM_MS) {
+            comboCount = attackedId == lastTargetId && now - lastComboHitMs <= COMBO_TIMEOUT_MS ? comboCount + 1 : 1;
+            lastTargetId = attackedId;
             lastComboHitMs = now;
-        } else if ((now - lastComboHitMs) >= COMBO_HIT_COOLDOWN_MS) {
-            comboCount++;
-            lastComboHitMs = now;
+        }
+        attackedHurtTime = hurtTime;
+        if (now - attackedMs > COMBO_TIMEOUT_MS) {
+            attacked = null;
         }
     }
 
     public static void updateHurtTime(int hurtTime) {
-        if (hurtTime > 0 && lastPlayerHurtTime == 0) {
+        confirmHit();
+        if (hurtTime > lastPlayerHurtTime) {
             comboCount = 0;
             lastTargetId = Integer.MIN_VALUE;
             lastComboHitMs = 0L;
@@ -102,8 +125,13 @@ public final class ComboReachState {
     public static String getReachText(boolean preview) {
         ModuleConfigs.ReachDisplayConfig cfg = ComRuntime.getModuleConfigs().reachDisplay;
         double r = getReach(preview);
-        String num = String.format(Locale.US, "%.2f", Double.valueOf(r));
-        return cfg.reverseOrder ? ("blocks " + num) : (num + " blocks");
+        long wanted = Math.round(r * 100.0) * 2L + (cfg.reverseOrder ? 1L : 0L);
+        if (wanted != shownReach) {
+            shownReach = wanted;
+            String num = String.format(Locale.US, "%.2f", Double.valueOf(r));
+            shownReachText = cfg.reverseOrder ? ("blocks " + num) : (num + " blocks");
+        }
+        return shownReachText;
     }
 
     public static boolean shouldHideReach(boolean preview) {

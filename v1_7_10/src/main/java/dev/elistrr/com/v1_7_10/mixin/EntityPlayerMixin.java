@@ -87,7 +87,7 @@ public abstract class EntityPlayerMixin {
                         dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
                     }
                     int tid = ((Integer) mGetEntityId.invoke(target)).intValue();
-                    ComboReachState.recordAttack(tid, dist);
+                    ComboReachState.recordAttack(target, tid, dist);
                 }
             } catch (Throwable ignored) {
             }

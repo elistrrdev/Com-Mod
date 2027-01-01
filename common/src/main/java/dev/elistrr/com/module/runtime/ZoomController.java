@@ -3,8 +3,6 @@ package dev.elistrr.com.module.runtime;
 import dev.elistrr.com.ComDebug;
 import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.config.ModuleConfigs;
-import org.lwjgl.input.Keyboard;
-import org.lwjgl.input.Mouse;
 
 public final class ZoomController {
     private static boolean toggled = false;
@@ -23,23 +21,6 @@ public final class ZoomController {
         return zooming && ComRuntime.isModuleEnabled("zoom");
     }
 
-    public static boolean isKeyDownByName(String keyName) {
-        if (keyName == null || keyName.trim().isEmpty() || "NONE".equalsIgnoreCase(keyName.trim())) {
-            return false;
-        }
-        String k = keyName.trim().toUpperCase();
-        if (k.startsWith("MOUSE") || k.startsWith("BUTTON")) {
-            try {
-                int idx = Integer.parseInt(k.replaceAll("[^0-9]", ""));
-                return idx >= 0 && idx < Mouse.getButtonCount() && Mouse.isButtonDown(idx);
-            } catch (Throwable ignored) {
-                return false;
-            }
-        }
-        int code = Keyboard.getKeyIndex(k);
-        return code > 0 && Keyboard.isKeyDown(code);
-    }
-
     public static void updateInput(boolean inWorldNoGui) {
         if (!ComRuntime.isModuleEnabled("zoom")) {
             if (zooming) {
@@ -53,7 +34,7 @@ public final class ZoomController {
         }
 
         ModuleConfigs.ZoomConfig cfg = ComRuntime.getModuleConfigs().zoom;
-        boolean down = inWorldNoGui && isKeyDownByName(cfg.zoomKey);
+        boolean down = inWorldNoGui && KeyHandling.isBindDown(cfg.zoomKey);
         boolean prevZooming = zooming;
 
         if (cfg.toggleZoom) {

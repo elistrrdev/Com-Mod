@@ -464,8 +464,7 @@ public abstract class MinecraftMixin {
             }
 
             String keyName = ComRuntime.getProfiles().getActiveProfile().settings.keyModMenu;
-            int keyCode = Keyboard.getKeyIndex(keyName);
-            boolean down = keyCode > 0 && Keyboard.isKeyDown(keyCode);
+            boolean down = dev.elistrr.com.module.runtime.KeyHandling.isBindDown(keyName);
             if (down && !comModKeyWasDown) {
                 if (inWorldNoGui) {
                     ComDebug.log("1.7.10 opening HUD editor via " + keyName);

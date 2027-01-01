@@ -6,26 +6,77 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 
 public final class ComDebug {
-    private static final Object LOCK = new Object();
+    private static final String LOG_PATH = System.getProperty("com.debug.log");
     private static final SimpleDateFormat FMT = new SimpleDateFormat("HH:mm:ss.SSS");
+    private static final Object FILE_LOCK = new Object();
+    private static final StringBuilder PENDING = new StringBuilder();
+    private static boolean started = false;
 
     private ComDebug() {
     }
 
+    public static boolean isEnabled() {
+        return LOG_PATH != null && !LOG_PATH.trim().isEmpty();
+    }
+
     public static void log(String message) {
-        String path = System.getProperty("com.debug.log");
-        if (path == null || path.trim().isEmpty()) {
+        if (!isEnabled()) {
             return;
         }
-        synchronized (LOCK) {
-            File f = new File(path);
+        synchronized (PENDING) {
+            PENDING.append('[').append(FMT.format(new Date())).append("] ").append(message).append('\n');
+            if (!started) {
+                start();
+            }
+            PENDING.notify();
+        }
+    }
+
+    private static void start() {
+        started = true;
+        Thread writer = new Thread("Com-Mod log") {
+            @Override
+            public void run() {
+                try {
+                    while (true) {
+                        synchronized (PENDING) {
+                            while (PENDING.length() == 0) {
+                                PENDING.wait();
+                            }
+                        }
+                        flush();
+                    }
+                } catch (InterruptedException ignored) {
+                }
+            }
+        };
+        writer.setDaemon(true);
+        writer.start();
+        Runtime.getRuntime().addShutdownHook(new Thread("Com-Mod log end") {
+            @Override
+            public void run() {
+                flush();
+            }
+        });
+    }
+
+    private static void flush() {
+        synchronized (FILE_LOCK) {
+            String text;
+            synchronized (PENDING) {
+                text = PENDING.toString();
+                PENDING.setLength(0);
+            }
+            if (text.isEmpty()) {
+                return;
+            }
+            File f = new File(LOG_PATH);
             File parent = f.getParentFile();
             if (parent != null && !parent.exists()) {
                 parent.mkdirs();
             }
             try (FileWriter w = new FileWriter(f, true)) {
-                w.write("[" + FMT.format(new Date()) + "] " + message + "\n");
-                w.flush();
+                w.write(text);
             } catch (Throwable ignored) {
             }
         }

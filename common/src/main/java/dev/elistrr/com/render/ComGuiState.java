@@ -140,6 +140,16 @@ public final class ComGuiState {
     }
 
     public static boolean mouseClicked(int scaledW, int scaledH, int displayW, int displayH, int mouseX, int mouseY, int button) {
+        if (button > 0 && isMenuOpen() && ComModGuiRenderer.captureMouseKey(button)) {
+            return false;
+        }
+        if (button > 0 && dev.elistrr.com.module.runtime.KeyHandling.isMouse(dev.elistrr.com.ComRuntime.getProfiles().getActiveProfile().settings.keyModMenu, button)) {
+            if (view == View.HUD_EDITOR) {
+                setView(View.MODS);
+                return false;
+            }
+            return true;
+        }
         if (view == View.HUD_EDITOR) {
             ComHudEditorRenderer.mouseClicked(scaledW, scaledH, mouseX, mouseY, button);
             return false;

@@ -126,7 +126,7 @@ public abstract class GuiScreenMixin {
                 ci.cancel();
                 return;
             }
-            int modKey = Keyboard.getKeyIndex(ComRuntime.getProfiles().getActiveProfile().settings.keyModMenu);
+            int modKey = dev.elistrr.com.module.runtime.KeyHandling.codeOf(ComRuntime.getProfiles().getActiveProfile().settings.keyModMenu);
             if (ComGuiState.getView() == ComGuiState.View.HUD_EDITOR && (keyCode == Keyboard.KEY_RSHIFT || (modKey > 0 && keyCode == modKey))) {
                 ComGuiState.setView(ComGuiState.View.MODS);
                 ci.cancel();

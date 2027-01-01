@@ -1,5 +1,6 @@
 package dev.elistrr.com.render;
 
+import dev.elistrr.com.module.runtime.KeyHandling;
 import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.config.ComSettings;
 import org.lwjgl.input.Keyboard;
@@ -270,6 +271,16 @@ public final class ComSettingsRenderer {
         draggingScrollbar = false;
     }
 
+    static boolean captureMouseKey(int button) {
+        if (capturingKeyId == null) {
+            return false;
+        }
+        setKeybindValue(ComRuntime.getProfiles().getActiveProfile().settings, capturingKeyId, KeyHandling.mouseName(button));
+        ComRuntime.getProfiles().saveDefaultStore();
+        capturingKeyId = null;
+        return true;
+    }
+
     public static boolean handleKeyTyped(char typedChar, int keyCode) {
         ComSettings s = ComRuntime.getProfiles().getActiveProfile().settings;
         boolean ctrlDown = Keyboard.isKeyDown(29) || Keyboard.isKeyDown(157);
@@ -476,7 +487,7 @@ public final class ComSettingsRenderer {
                 ComGL.drawRoundedRect(btnX, y + 1.5f, btnW, 12.0f, ComUi.RADIUS, 0x45343A45);
                 ComFont.semibold().drawCenteredString(row.strGet.get(), btnX + btnW * 0.5f, y + 4.35f, 6.3f, 0x66A8B0BE);
             } else {
-                ComUi.pill(btnX, y + 1.5f, btnW, 12.0f, capturing ? "PRESS..." : row.strGet.get(), 6.3f, capturing, hover);
+                ComUi.pill(btnX, y + 1.5f, btnW, 12.0f, capturing ? "PRESS..." : KeyHandling.label(row.strGet.get()), 6.3f, capturing, hover);
             }
             return;
         }

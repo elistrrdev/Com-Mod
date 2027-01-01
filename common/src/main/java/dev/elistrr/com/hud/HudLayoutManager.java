@@ -9,6 +9,8 @@ import java.util.List;
 public class HudLayoutManager {
     private static final float SNAP_THRESHOLD = 4.0f;
     private final List<HudElement> elements = new ArrayList<HudElement>();
+    private final List<HudElement> shared = Collections.unmodifiableList(elements);
+    private final java.util.Map<String, HudElement> byId = new java.util.HashMap<String, HudElement>();
     private float snapLineX = -1.0f;
     private float snapLineY = -1.0f;
 
@@ -65,7 +67,18 @@ public class HudLayoutManager {
     }
 
     public List<HudElement> getAll() {
-        return Collections.unmodifiableList(elements);
+        return shared;
+    }
+
+    public HudElement get(String id) {
+        HudElement known = byId.get(id);
+        if (known == null && byId.isEmpty()) {
+            for (HudElement el : elements) {
+                byId.put(el.getModuleId(), el);
+            }
+            known = byId.get(id);
+        }
+        return known;
     }
 
     public List<HudElement> getVisibleElements() {

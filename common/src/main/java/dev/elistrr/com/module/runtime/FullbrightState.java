@@ -2,7 +2,6 @@ package dev.elistrr.com.module.runtime;
 
 import dev.elistrr.com.ComRuntime;
 import dev.elistrr.com.config.ModuleConfigs;
-import org.lwjgl.input.Keyboard;
 
 public final class FullbrightState {
     private static boolean keyWasDown = false;
@@ -31,12 +30,7 @@ public final class FullbrightState {
 
     public static void updateKeys(boolean inWorldNoGui) {
         String keyName = cfg().toggleKey;
-        if (keyName == null || keyName.trim().isEmpty() || "NONE".equalsIgnoreCase(keyName.trim())) {
-            keyWasDown = false;
-            return;
-        }
-        int code = Keyboard.getKeyIndex(keyName.trim().toUpperCase());
-        boolean down = inWorldNoGui && code > 0 && Keyboard.isKeyDown(code);
+        boolean down = inWorldNoGui && KeyHandling.isBindDown(keyName);
         if (down && !keyWasDown) {
             ComRuntime.setModuleEnabled("lighting", !ComRuntime.isModuleEnabled("lighting"));
         }
