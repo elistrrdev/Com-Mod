@@ -154,6 +154,10 @@ public final class ModuleSnapshots {
         return (int) (time / 24000L) + 1;
     }
 
+    static void forgetWorld() {
+        readPlayer = null;
+    }
+
     public static boolean isDue(Object player) {
         long now = System.nanoTime();
         if (player == readPlayer && now - readNanos >= 0L && now - readNanos < READ_EVERY_NANOS) {

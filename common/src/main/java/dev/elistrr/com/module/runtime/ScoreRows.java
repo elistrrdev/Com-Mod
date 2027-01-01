@@ -17,6 +17,11 @@ public final class ScoreRows {
     private ScoreRows() {
     }
 
+    static void forgetWorld() {
+        source = null;
+        builtMs = 0L;
+    }
+
     public static boolean isFresh(Object objective, boolean hideNumbers) {
         long now = System.currentTimeMillis();
         if (objective == source && hideNumbers == withoutNumbers && now >= builtMs && now - builtMs < LIFE_MS) {

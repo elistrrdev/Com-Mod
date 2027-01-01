@@ -46,6 +46,10 @@ public final class ComboReachState {
         attackedMs = now;
     }
 
+    static void forgetWorld() {
+        attacked = null;
+    }
+
     private static void confirmHit() {
         if (attacked == null) {
             return;

@@ -6,6 +6,7 @@ import dev.elistrr.com.module.runtime.CpsTracker;
 import dev.elistrr.com.module.runtime.ModuleSnapshots;
 import dev.elistrr.com.module.runtime.ToggleSprintSneakController;
 import dev.elistrr.com.module.runtime.WaypointManager;
+import dev.elistrr.com.module.runtime.WorldChange;
 import dev.elistrr.com.module.runtime.ZoomController;
 import dev.elistrr.com.render.ComGuiState;
 import dev.elistrr.com.v1_7_10.SavesFolder;
@@ -512,6 +513,11 @@ public abstract class MinecraftMixin {
         } catch (Throwable ex) {
             ComDebug.log("1.7.10 redirect toggleFullscreen error: " + ex);
         }
+    }
+
+    @Inject(method = "a(Lbjf;Ljava/lang/String;)V", at = @At("RETURN"), remap = false)
+    private void comForgetOldWorld(CallbackInfo ci) {
+        WorldChange.forget();
     }
 
     @Inject(method = "l()V", at = @At("TAIL"), remap = false)

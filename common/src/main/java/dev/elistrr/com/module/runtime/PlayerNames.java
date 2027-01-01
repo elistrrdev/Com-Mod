@@ -29,6 +29,10 @@ public final class PlayerNames {
     private PlayerNames() {
     }
 
+    static void forgetWorld() {
+        namedPlayer = null;
+    }
+
     public static void update(Object mc, Object world, Object player) {
         if (player != namedPlayer) {
             namedPlayer = player;

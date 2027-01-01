@@ -241,6 +241,7 @@ public abstract class EntityRendererMixin {
             fPrevPitch.setFloat(comSaveEntity, comSavePrevPitch);
         } catch (Throwable ignored) {
         }
+        comSaveEntity = null;
     }
 
     @Inject(method = "i(F)V", at = @At("HEAD"), remap = false)

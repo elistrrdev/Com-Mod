@@ -54,7 +54,6 @@ public abstract class RenderMixin {
 
     @Inject(method = "a(Lpk;Ljava/lang/String;DDDI)V", at = @At("HEAD"), cancellable = true, remap = false)
     private void comNametagHead(@Coerce Object entity, String str, double x, double y, double z, int maxDist, CallbackInfo ci) {
-        comCurrentLabelEntity = entity;
         if (dev.elistrr.com.module.runtime.OverlayState.allNametagsHidden) {
             ci.cancel();
             return;
@@ -70,6 +69,12 @@ public abstract class RenderMixin {
         } catch (Throwable ignored) {
             comLabelIsLocal = false;
         }
+        comCurrentLabelEntity = entity;
+    }
+
+    @Inject(method = "a(Lpk;Ljava/lang/String;DDDI)V", at = @At("RETURN"), remap = false)
+    private void comNametagReturn(CallbackInfo ci) {
+        comCurrentLabelEntity = null;
     }
 
     @Redirect(

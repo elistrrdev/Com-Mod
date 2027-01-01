@@ -50,6 +50,11 @@ public final class WorldOverlays {
         return type == WATER ? c.waterSourceOutline : type == LAVA ? c.lavaSourceOutline : c.barrierOutlines && Mc.V18;
     }
 
+    static void forgetWorld() {
+        scanWorld = null;
+        ready = false;
+    }
+
     public static void tick(Object world, Object player) {
         for (int type = 0; type < WANTED.length; type++) {
             WANTED[type] = wants(type);
