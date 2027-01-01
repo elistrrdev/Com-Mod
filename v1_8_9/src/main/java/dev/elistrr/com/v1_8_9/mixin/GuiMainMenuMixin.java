@@ -126,9 +126,9 @@ public abstract class GuiMainMenuMixin {
                 mDisplayGui.invoke(mc, cSelectWorld.newInstance(this));
             } else if (action == ComStartMenuRenderer.Action.MULTIPLAYER) {
                 mDisplayGui.invoke(mc, cMultiplayer.newInstance(this));
-            } else if (action == ComStartMenuRenderer.Action.MODS) {
+            } else if (action == ComStartMenuRenderer.Action.MODS || action == ComStartMenuRenderer.Action.COSMETICS) {
                 Object screen = ComScreenFactory.create(cGuiScreen);
-                ComGuiState.open(screen, ComGuiState.View.MODS, this);
+                ComGuiState.open(screen, action == ComStartMenuRenderer.Action.MODS ? ComGuiState.View.MODS : ComGuiState.View.COSMETICS, this);
                 mDisplayGui.invoke(mc, screen);
             } else if (action == ComStartMenuRenderer.Action.OPTIONS) {
                 mDisplayGui.invoke(mc, cOptions.newInstance(this, gs));

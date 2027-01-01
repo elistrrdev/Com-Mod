@@ -14,6 +14,7 @@
     "EntityRendererMixin",
     "EntityPlayerSPMixin",
     "RendererLivingEntityMixin",
+    "RenderPlayerMixin",
     "InventoryEffectRendererMixin",
     "GuiNewChatMixin",
     "GuiChatMixin",

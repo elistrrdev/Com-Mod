@@ -1,5 +1,6 @@
 package dev.elistrr.com.v1_7_10.mixin;
 
+import dev.elistrr.com.cosmetics.CosmeticRenderer;
 import dev.elistrr.com.module.runtime.NickHiderState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -15,6 +16,13 @@ public abstract class AbstractClientPlayerMixin {
     private static Object steveSkinLoc = null;
     private static Method mMcGet;
     private static Field fMcPlayer;
+
+    @Inject(method = "n()Z", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comHideCape(CallbackInfoReturnable<Boolean> cir) {
+        if (CosmeticRenderer.hidesCape(this)) {
+            cir.setReturnValue(Boolean.FALSE);
+        }
+    }
 
     @Inject(method = "r()Lbqx;", at = @At("HEAD"), cancellable = true, remap = false)
     private void comNickHiderSkin(CallbackInfoReturnable<Object> cir) {

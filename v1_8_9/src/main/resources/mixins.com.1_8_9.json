@@ -19,6 +19,7 @@
     "RendererLivingEntityMixin",
     "InventoryEffectRendererMixin",
     "LayerCapeMixin",
+    "LayerDeadmau5HeadMixin",
     "GuiNewChatMixin",
     "GuiChatMixin",
     "GuiPlayerTabOverlayMixin",

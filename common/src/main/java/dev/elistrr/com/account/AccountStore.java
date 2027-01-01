@@ -27,6 +27,10 @@ final class AccountStore {
         return new File(new File(dataFolder(), "avatars"), uuid.replace("-", "") + ".bgra");
     }
 
+    static File skinFile(String uuid, boolean slim) {
+        return new File(new File(dataFolder(), "avatars"), uuid + (slim ? ".slim.png" : ".png"));
+    }
+
     private static File file() {
         return new File(new File(dataFolder(), "config"), "accounts.dat");
     }

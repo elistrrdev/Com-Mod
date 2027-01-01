@@ -3,12 +3,15 @@ package dev.elistrr.com.render;
 import dev.elistrr.com.ComConstants;
 import dev.elistrr.com.account.AccountManager;
 
+import java.util.Arrays;
+
 public final class ComStartMenuRenderer {
     public enum Action {
         NONE,
         SINGLEPLAYER,
         MULTIPLAYER,
         MODS,
+        COSMETICS,
         OPTIONS,
         LANGUAGE,
         ACCOUNT,
@@ -24,6 +27,7 @@ public final class ComStartMenuRenderer {
     private static final float BUTTON_H = 30.0f;
     private static final float ICON = 26.0f;
     private static final float ICON_GAP = 6.0f;
+    private static final Action[] ICONS = {Action.MODS, Action.COSMETICS, Action.OPTIONS, Action.LANGUAGE};
     private static final float EDGE = 10.0f;
     private static final float RADIUS = 4.0f;
     private static final int GLASS = 0xD014181F;
@@ -58,6 +62,7 @@ public final class ComStartMenuRenderer {
             drawButton(l, l.playY + BUTTON_H + ICON_GAP, "Multiplayer", hover == Action.MULTIPLAYER);
 
             drawIconButton(l, Action.MODS, "Mods", hover);
+            drawIconButton(l, Action.COSMETICS, "Cosmetics", hover);
             drawIconButton(l, Action.OPTIONS, "Options", hover);
             drawIconButton(l, Action.LANGUAGE, "Language", hover);
 
@@ -116,6 +121,8 @@ public final class ComStartMenuRenderer {
         ComGL.drawRoundedRect(x, l.iconY, ICON, ICON, RADIUS, hover ? GLASS_HOVER : GLASS);
         if (action == Action.MODS) {
             ComGL.drawModsIcon(cx, cy, 13.0f, color);
+        } else if (action == Action.COSMETICS) {
+            ComGL.drawHangerIcon(cx, cy, 14.5f, color);
         } else if (action == Action.OPTIONS) {
             ComGL.drawOptionsIcon(cx, cy, 14.0f, color);
         } else {
@@ -168,8 +175,9 @@ public final class ComStartMenuRenderer {
         }
 
         float iconX(Action action) {
-            int index = action == Action.MODS ? 0 : action == Action.OPTIONS ? 1 : 2;
-            return centerX - ICON * 1.5f - ICON_GAP + index * (ICON + ICON_GAP);
+            float step = ICON + ICON_GAP;
+            float left = centerX - (ICONS.length * step - ICON_GAP) * 0.5f;
+            return left + Arrays.asList(ICONS).indexOf(action) * step;
         }
 
         Action actionAt(float mx, float my) {
@@ -179,8 +187,7 @@ public final class ComStartMenuRenderer {
             if (inside(mx, my, playX, playY + BUTTON_H + ICON_GAP, BUTTON_W, BUTTON_H)) {
                 return Action.MULTIPLAYER;
             }
-            Action[] icons = {Action.MODS, Action.OPTIONS, Action.LANGUAGE};
-            for (Action action : icons) {
+            for (Action action : ICONS) {
                 if (inside(mx, my, iconX(action), iconY, ICON, ICON)) {
                     return action;
                 }

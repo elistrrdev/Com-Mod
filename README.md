@@ -27,6 +27,7 @@
 - **47 mods** - FPS, CPS, Key Strokes, Armor Status, Potion Effects, Scoreboard, Crosshair, Zoom, Freelook, Waypoints, 1.7 Visuals, Nick Hider and more.
 - **HUD editor** - drag, resize and snap everything on your screen. Hold <kbd>Left Shift</kbd> to move without snapping.
 - **Mods menu** - search, favorites, profiles and the settings of every mod.
+- **Cosmetics** - 206 capes, 142 wings and 37 hats, only you see them.
 - **Menus** - own main menu and pause menu, with an account switcher.
 
 ## How to use it

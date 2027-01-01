@@ -146,34 +146,43 @@ final class MicrosoftLogin {
         return new Account(name, uuid, token, refreshToken);
     }
 
-    static boolean downloadHead(String uuid) throws IOException {
+    static AccountSkin downloadSkin(String uuid) throws IOException {
         Web.Reply profile = Web.get("https://sessionserver.mojang.com/session/minecraft/profile/" + uuid.replace("-", ""), null);
         if (profile.status != 200) {
-            return false;
+            return null;
         }
         String skin = "";
+        boolean slim = false;
         try {
             for (JsonElement property : profile.json().getAsJsonArray("properties")) {
                 JsonObject o = property.getAsJsonObject();
                 if ("textures".equals(text(o, "name"))) {
                     String json = new String(Base64.getDecoder().decode(text(o, "value")), StandardCharsets.UTF_8);
-                    skin = new JsonParser().parse(json).getAsJsonObject().getAsJsonObject("textures").getAsJsonObject("SKIN").get("url").getAsString();
+                    JsonObject found = new JsonParser().parse(json).getAsJsonObject().getAsJsonObject("textures").getAsJsonObject("SKIN");
+                    skin = found.get("url").getAsString();
+                    slim = found.has("metadata") && "slim".equals(text(found.getAsJsonObject("metadata"), "model"));
                 }
             }
         } catch (RuntimeException ex) {
-            return false;
+            return null;
         }
         skin = skin.replace("http://", "https://");
         if (!skin.startsWith("https://textures.minecraft.net/")) {
-            return false;
+            return null;
         }
         BufferedImage image = ImageIO.read(new ByteArrayInputStream(Web.get(skin, null).body));
-        if (image == null || image.getWidth() < 64 || image.getHeight() < 32) {
+        return image == null || image.getWidth() < 64 || image.getHeight() < 32 ? null : new AccountSkin(image, slim);
+    }
+
+    static boolean downloadHead(String uuid) throws IOException {
+        AccountSkin skin = downloadSkin(uuid);
+        if (skin == null) {
             return false;
         }
+        AccountSkin.store(uuid, skin);
         File file = AccountStore.headFile(uuid);
         Files.createDirectories(file.getParentFile().toPath());
-        Files.write(file.toPath(), head(image));
+        Files.write(file.toPath(), head(skin.image));
         return true;
     }
 

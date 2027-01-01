@@ -9,7 +9,8 @@ public final class ComGuiState {
         MODS,
         SETTINGS,
         WAYPOINTS,
-        MODULE_SETTINGS
+        MODULE_SETTINGS,
+        COSMETICS
     }
 
     private static Object activeScreen = null;
@@ -95,7 +96,7 @@ public final class ComGuiState {
     }
 
     public static boolean isMenuOpen() {
-        return view == View.MODS || view == View.SETTINGS || view == View.WAYPOINTS || view == View.MODULE_SETTINGS;
+        return view == View.MODS || view == View.SETTINGS || view == View.WAYPOINTS || view == View.MODULE_SETTINGS || view == View.COSMETICS;
     }
 
     public static Object close() {
@@ -111,6 +112,7 @@ public final class ComGuiState {
         ComHudEditorRenderer.resetInteraction();
         ComModGuiRenderer.resetFocus();
         RingAnimator.reset();
+        dev.elistrr.com.cosmetics.CosmeticTextures.releaseThumbs();
         dev.elistrr.com.ComRuntime.getProfiles().saveDefaultStore();
         return back;
     }
@@ -162,7 +164,7 @@ public final class ComGuiState {
             if (button == 0 && ComModGuiRenderer.clickBehindMenu(scaledW, scaledH, displayW, displayH, mouseX, mouseY)) {
                 return false;
             }
-            if (button == 0 && ComCursor.isOverButton()) {
+            if (button == 0 && ComCursor.isOverButton() && !(view == View.COSMETICS && ComCosmeticsRenderer.isOverPreview())) {
                 UiSound.click();
             }
             ComModGuiRenderer.mouseClicked(scaledW, scaledH, displayW, displayH, mouseX, mouseY, button);

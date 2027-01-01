@@ -75,10 +75,11 @@ public final class ComModGuiRenderer {
         ComSettingsRenderer.resetFocus();
         ComModuleSettingsRenderer.resetFocus();
         ComWaypointsRenderer.resetFocus();
+        ComCosmeticsRenderer.resetFocus();
     }
 
     public static boolean isTyping() {
-        return searchFocused || renamingProfileIdx >= 0 || ComSettingsRenderer.isCapturingInput() || ComModuleSettingsRenderer.isCapturingInput() || ComWaypointsRenderer.isCapturingInput();
+        return searchFocused || renamingProfileIdx >= 0 || ComSettingsRenderer.isCapturingInput() || ComModuleSettingsRenderer.isCapturingInput() || ComWaypointsRenderer.isCapturingInput() || ComCosmeticsRenderer.isCapturingInput();
     }
 
     public static void render(int scaledW, int scaledH, int displayW, int displayH, int mouseX, int mouseY) {
@@ -90,6 +91,8 @@ public final class ComModGuiRenderer {
                 ComSettingsRenderer.handleWheel(wheel);
             } else if (view == ComGuiState.View.WAYPOINTS) {
                 ComWaypointsRenderer.handleWheel(wheel);
+            } else if (view == ComGuiState.View.COSMETICS) {
+                ComCosmeticsRenderer.handleWheel(wheel);
             } else if (view == ComGuiState.View.MODULE_SETTINGS && ModuleRows.isSupported(ComGuiState.getSelectedModuleId())) {
                 ComModuleSettingsRenderer.handleWheel(wheel);
             } else {
@@ -133,18 +136,21 @@ public final class ComModGuiRenderer {
 
         ComGL.drawLogo(p.x + 15.0f, p.y + HEADER_H * 0.5f, 11.0f, 0xFFFFFFFF);
         ComFont.bold().drawString("COM CLIENT", p.x + 26.0f, p.y + (HEADER_H - 10.0f) * 0.5f, 10.0f, 0xFFFFFFFF);
-        float activeX = view == ComGuiState.View.SETTINGS ? p.tabSettingsX : (view == ComGuiState.View.WAYPOINTS ? p.tabWaypointsX : p.tabModsX);
-        float activeW = view == ComGuiState.View.WAYPOINTS ? p.tabWaypointsW : p.tabW;
-        float markX = p.x + Motion.follow("header tab x", activeX - p.x);
-        ComGL.drawRoundedRect(markX, p.tabY, Motion.follow("header tab w", activeW), p.tabH, 3.0f, 0xFF474E59);
-        drawHeaderTab(p.tabModsX, p.tabY, p.tabW, p.tabH, "MODS", view == ComGuiState.View.MODS || view == ComGuiState.View.MODULE_SETTINGS, mx, my);
-        drawHeaderTab(p.tabSettingsX, p.tabY, p.tabW, p.tabH, "SETTINGS", view == ComGuiState.View.SETTINGS, mx, my);
-        drawHeaderTab(p.tabWaypointsX, p.tabY, p.tabWaypointsW, p.tabH, "WAYPOINTS", view == ComGuiState.View.WAYPOINTS, mx, my);
+        boolean cosmetics = view == ComGuiState.View.COSMETICS;
+        if (cosmetics) {
+            drawCosmeticTabs(p, mx, my);
+        } else {
+            drawTabs(p, view, mx, my);
+        }
 
         boolean hoverClose = hit(mx, my, p.closeX, p.closeY, p.closeS, p.closeS);
         ComGL.drawRoundedRect(p.closeX, p.closeY, p.closeS, p.closeS, 3.0f, hoverClose ? ComConstants.COLOR_DISABLED : 0xA01B1E24);
         ComGL.drawCloseIcon(p.closeX + p.closeS * 0.5f, p.closeY + p.closeS * 0.5f, 3.0f, 1.2f, 0xFFFFFFFF);
 
+        if (cosmetics) {
+            drawCosmetics(p, vs, displayW, displayH, mx, my);
+            return;
+        }
         drawSidebar(p, mx, my);
 
         float away = Motion.enter("page", pageNumber(view), false);
@@ -154,6 +160,55 @@ public final class ComModGuiRenderer {
         } finally {
             ComGL.endGroup(fade);
         }
+    }
+
+    private static void drawTabs(Panel p, ComGuiState.View view, int mx, int my) {
+        float activeX = view == ComGuiState.View.SETTINGS ? p.tabSettingsX : (view == ComGuiState.View.WAYPOINTS ? p.tabWaypointsX : p.tabModsX);
+        float activeW = view == ComGuiState.View.WAYPOINTS ? p.tabWaypointsW : p.tabW;
+        drawTabMark(p, activeX, activeW);
+        drawHeaderTab(p.tabModsX, p.tabY, p.tabW, p.tabH, "MODS", view == ComGuiState.View.MODS || view == ComGuiState.View.MODULE_SETTINGS, mx, my);
+        drawHeaderTab(p.tabSettingsX, p.tabY, p.tabW, p.tabH, "SETTINGS", view == ComGuiState.View.SETTINGS, mx, my);
+        drawHeaderTab(p.tabWaypointsX, p.tabY, p.tabWaypointsW, p.tabH, "WAYPOINTS", view == ComGuiState.View.WAYPOINTS, mx, my);
+    }
+
+    private static void drawCosmeticTabs(Panel p, int mx, int my) {
+        int active = ComCosmeticsRenderer.getTab();
+        drawTabMark(p, cosmeticTabX(p, active), ComCosmeticsRenderer.TAB_W);
+        for (int i = 0; i < ComCosmeticsRenderer.TABS.length; i++) {
+            drawHeaderTab(cosmeticTabX(p, i), p.tabY, ComCosmeticsRenderer.TAB_W, p.tabH, ComCosmeticsRenderer.TABS[i], i == active, mx, my);
+        }
+    }
+
+    private static void drawTabMark(Panel p, float x, float w) {
+        float markX = p.x + Motion.follow("header tab x", x - p.x);
+        ComGL.drawRoundedRect(markX, p.tabY, Motion.follow("header tab w", w), p.tabH, 3.0f, 0xFF474E59);
+    }
+
+    private static float cosmeticTabX(Panel p, int index) {
+        float step = ComCosmeticsRenderer.TAB_W + 4.0f;
+        return p.x + (p.w - step * ComCosmeticsRenderer.TABS.length + 4.0f) * 0.5f + index * step;
+    }
+
+    private static void drawCosmetics(Panel p, VirtualSpace vs, int displayW, int displayH, int mx, int my) {
+        float previewW = ComCosmeticsRenderer.PREVIEW_W;
+        ComGL.drawRoundedRectCorners(p.x, p.y + HEADER_H, previewW, p.h - HEADER_H, 0.0f, 0.0f, 0.0f, 6.0f, 0x8016191E);
+        ComCosmeticsRenderer.renderPreview(p.x, p.y + HEADER_H, previewW, p.h - HEADER_H, vs.vw, vs.vh, displayW, displayH, mx, my);
+        ComCosmeticsRenderer.render(p.x + previewW + 6.0f, p.contentY, p.w - previewW - 12.0f, p.contentH, vs.vw, vs.vh, displayW, displayH, mx, my);
+    }
+
+    private static boolean clickCosmetics(Panel p, int mx, int my) {
+        for (int i = 0; i < ComCosmeticsRenderer.TABS.length; i++) {
+            if (hit(mx, my, cosmeticTabX(p, i), p.tabY, ComCosmeticsRenderer.TAB_W, p.tabH)) {
+                ComCosmeticsRenderer.setTab(i);
+                return true;
+            }
+        }
+        float previewW = ComCosmeticsRenderer.PREVIEW_W;
+        if (hit(mx, my, p.x, p.y + HEADER_H, previewW, p.h - HEADER_H)) {
+            ComCosmeticsRenderer.clickPreview(mx, my);
+            return true;
+        }
+        return ComCosmeticsRenderer.mouseClicked(p.x + previewW + 6.0f, p.contentY, p.w - previewW - 12.0f, p.contentH, mx, my);
     }
 
     private static int pageNumber(ComGuiState.View view) {
@@ -582,6 +637,9 @@ public final class ComModGuiRenderer {
         if (hit(mouseX, mouseY, p.closeX, p.closeY, p.closeS, p.closeS)) {
             return false;
         }
+        if (ComGuiState.getView() == ComGuiState.View.COSMETICS) {
+            return clickCosmetics(p, mouseX, mouseY);
+        }
         if (hit(mouseX, mouseY, p.tabModsX, p.tabY, p.tabW, p.tabH)) {
             resetFocus();
             scrollY = 0.0f;
@@ -797,9 +855,13 @@ public final class ComModGuiRenderer {
         ComSettingsRenderer.mouseReleased();
         ComModuleSettingsRenderer.mouseReleased();
         ComColorPicker.mouseReleased();
+        ComCosmeticsRenderer.mouseReleased();
     }
 
     public static boolean handleKeyTyped(char typedChar, int keyCode) {
+        if (ComGuiState.getView() == ComGuiState.View.COSMETICS) {
+            return ComCosmeticsRenderer.handleKeyTyped(typedChar, keyCode);
+        }
         if (ComGuiState.getView() == ComGuiState.View.SETTINGS && ComSettingsRenderer.handleKeyTyped(typedChar, keyCode)) {
             return true;
         }
@@ -932,7 +994,7 @@ public final class ComModGuiRenderer {
         return c >= 32 && c <= 126;
     }
 
-    private static float clamp(float v, float lo, float hi) {
+    static float clamp(float v, float lo, float hi) {
         return Math.max(lo, Math.min(hi, v));
     }
 

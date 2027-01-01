@@ -16,6 +16,7 @@ public final class ComHudEditorRenderer {
     private static final float ICON_BOX = 11.0f;
     private static final float MODS_BTN_W = 82.0f;
     private static final float MODS_BTN_H = 22.0f;
+    private static final float BTN_STEP = MODS_BTN_W + 6.0f;
     private static final float DRAG_START = 2.0f;
 
     private static HudElement draggingElement = null;
@@ -75,10 +76,8 @@ public final class ComHudEditorRenderer {
 
             float bx = cx - MODS_BTN_W * 0.5f;
             float by = cy + 16.0f;
-            boolean hoverMods = hit(mouseX, mouseY, bx, by, MODS_BTN_W, MODS_BTN_H);
-            ComGL.drawRoundedRect(bx, by, MODS_BTN_W, MODS_BTN_H, 4.0f, hoverMods ? 0xB8353942 : 0x96202328);
-            ComGL.drawBorder(bx, by, MODS_BTN_W, MODS_BTN_H, 4.0f, hoverMods ? 0x80FFFFFF : 0x3AFFFFFF);
-            ComFont.semibold().drawCenteredString("MODS", cx, by + (MODS_BTN_H - 9.5f) * 0.5f, 9.5f, hoverMods ? 0xFFFFFFFF : 0xFFE6EAF0);
+            drawMenuButton("MODS", bx, by, hit(mouseX, mouseY, bx, by, MODS_BTN_W, MODS_BTN_H));
+            drawMenuButton("COSMETICS", bx + BTN_STEP, by, hit(mouseX, mouseY, bx + BTN_STEP, by, MODS_BTN_W, MODS_BTN_H));
             ComGL.endGroup(fade);
         } finally {
             ComGL.endOverlay();
@@ -136,7 +135,7 @@ public final class ComHudEditorRenderer {
 
         float modsBtnX = scaledW * 0.5f - MODS_BTN_W * 0.5f;
         float modsBtnY = scaledH * 0.5f + 16.0f;
-        boolean hoverModsBtn = hit(mouseX, mouseY, modsBtnX, modsBtnY, MODS_BTN_W, MODS_BTN_H);
+        boolean hoverModsBtn = hit(mouseX, mouseY, modsBtnX, modsBtnY, MODS_BTN_W, MODS_BTN_H) || hit(mouseX, mouseY, modsBtnX + BTN_STEP, modsBtnY, MODS_BTN_W, MODS_BTN_H);
         boolean hover = draggingElement == el || (interactive && !hoverModsBtn && (hit(mouseX, mouseY, x, y, w, h) || hitSmartControls(sb, mouseX, mouseY)));
         if (customPreview) {
             float pad = "tab_editor".equals(el.getModuleId()) ? el.getScale() : 0.0f;
@@ -173,6 +172,12 @@ public final class ComHudEditorRenderer {
         }
     }
 
+    private static void drawMenuButton(String label, float x, float y, boolean hover) {
+        ComGL.drawRoundedRect(x, y, MODS_BTN_W, MODS_BTN_H, 4.0f, hover ? 0xB8353942 : 0x96202328);
+        ComGL.drawBorder(x, y, MODS_BTN_W, MODS_BTN_H, 4.0f, hover ? 0x80FFFFFF : 0x3AFFFFFF);
+        ComFont.semibold().drawCenteredString(label, x + MODS_BTN_W * 0.5f, y + (MODS_BTN_H - 9.5f) * 0.5f, 9.5f, hover ? 0xFFFFFFFF : 0xFFE6EAF0);
+    }
+
     public static boolean mouseClicked(int scaledW, int scaledH, int mouseX, int mouseY, int button) {
         if (button != 0) {
             return false;
@@ -184,6 +189,11 @@ public final class ComHudEditorRenderer {
         if (hit(mouseX, mouseY, bx, by, MODS_BTN_W, MODS_BTN_H)) {
             UiSound.click();
             ComGuiState.setView(ComGuiState.View.MODS);
+            return true;
+        }
+        if (hit(mouseX, mouseY, bx + BTN_STEP, by, MODS_BTN_W, MODS_BTN_H)) {
+            UiSound.click();
+            ComGuiState.setView(ComGuiState.View.COSMETICS);
             return true;
         }
 

@@ -1,5 +1,6 @@
 package dev.elistrr.com.v1_8_9.mixin;
 
+import dev.elistrr.com.cosmetics.CosmeticRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Coerce;
@@ -21,6 +22,13 @@ public abstract class LayerCapeMixin {
         mIsSneaking = Class.forName("pk").getMethod("av");
         mTranslate = Class.forName("bfl").getMethod("b", float.class, float.class, float.class);
         comInit = true;
+    }
+
+    @Inject(method = "a(Lbet;FFFFFFF)V", at = @At("HEAD"), cancellable = true, remap = false)
+    private void comHideCape(@Coerce Object player, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch, float scale, CallbackInfo ci) {
+        if (CosmeticRenderer.hidesCape(player)) {
+            ci.cancel();
+        }
     }
 
     @Inject(

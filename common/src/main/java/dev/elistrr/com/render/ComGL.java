@@ -60,6 +60,7 @@ public final class ComGL {
     private static int pencilIconTex = -1;
     private static int gridIconTex = -1;
     private static int modsIconTex = -1;
+    private static int hangerIconTex = -1;
     private static int optionsIconTex = -1;
     private static int globeIconTex = -1;
     private static int searchIconTex = -1;
@@ -936,6 +937,13 @@ public final class ComGL {
         drawIconTex(modsIconTex, cx, cy, size, argb);
     }
 
+    public static void drawHangerIcon(float cx, float cy, float size, int argb) {
+        if (hangerIconTex <= 0) {
+            hangerIconTex = bakeHangerTexture();
+        }
+        drawIconTex(hangerIconTex, cx, cy, size, argb);
+    }
+
     public static void drawOptionsIcon(float cx, float cy, float size, int argb) {
         if (optionsIconTex <= 0) {
             optionsIconTex = bakeOptionsTexture();
@@ -974,6 +982,24 @@ public final class ComGL {
         for (int i = 0; i < 4; i++) {
             g.drawRoundRect(14 + (i % 2) * 40, 14 + (i / 2) * 40, 28, 28, 5, 5);
         }
+        g.dispose();
+        return uploadRgbaImage(img, true);
+    }
+
+    private static int bakeHangerTexture() {
+        BufferedImage img = new BufferedImage(96, 96, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createIconGraphics(img);
+        g.setStroke(new BasicStroke(8.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        Path2D.Double hanger = new Path2D.Double();
+        hanger.moveTo(37.0, 26.0);
+        hanger.curveTo(37.0, 8.0, 60.0, 10.0, 59.0, 25.0);
+        hanger.curveTo(58.0, 34.0, 48.0, 34.0, 48.0, 45.0);
+        hanger.lineTo(86.0, 70.0);
+        hanger.curveTo(90.0, 75.0, 87.0, 80.0, 82.0, 80.0);
+        hanger.lineTo(14.0, 80.0);
+        hanger.curveTo(9.0, 80.0, 6.0, 75.0, 10.0, 70.0);
+        hanger.lineTo(48.0, 45.0);
+        g.draw(hanger);
         g.dispose();
         return uploadRgbaImage(img, true);
     }
