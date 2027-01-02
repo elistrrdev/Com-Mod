@@ -322,8 +322,6 @@ hat chef png 1 Chef
 hat com_bandana_black png 1 Com Bandana Black
 hat com_bandana_blue png 1 Com Bandana Blue
 hat com_bandana_red png 1 Com Bandana Red
-hat com_birthday_blue png 1 Com Birthday Blue
-hat com_birthday_pink png 1 Com Birthday Pink
 hat cowboy png 1 Cowboy
 hat cyan_beanie png 1 Cyan Beanie
 hat deal_with_it_sunglasses png 1 Deal with it Sunglasses

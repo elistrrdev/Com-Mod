@@ -81,6 +81,7 @@ public final class CosmeticRenderer {
     private static void bend(Object model) {
         GL11.glTranslatef(0.0f, 0.2f, 0.0f);
         GL11.glRotatef((float) Math.toDegrees(BEND.getDouble(BODY.get(model))), 1.0f, 0.0f, 0.0f);
+        GL11.glTranslatef(0.0f, PIXEL, 0.0f);
     }
 
     public static void render(Object source, Object player, float partial) {
